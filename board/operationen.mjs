@@ -21,15 +21,13 @@ export function entwirf(original,{operations,layout="bottom-up"}) {
             if (schritt.op==="relayout") {
                 platziere(board,automatisch);
                 automatisch.clear();
-                const {columns,compactWidth,upwardSecondary=board.upwardSecondary} = schritt;
+                const {columns,upwardSecondary=board.upwardSecondary} = schritt;
                 if (upwardSecondary!==undefined && typeof upwardSecondary!=="boolean") throw Error("upwardSecondary muss boolesch sein.");
                 delete board.upwardSecondary;
-                if (compactWidth===undefined) board = anordnen(board,{columns:columns===true});
-                else {
-                    if (columns || !Number.isFinite(compactWidth) || compactWidth<320 || compactWidth>4000)
-                        throw Error("Kompakte Anordnung braucht 320–4000 px und das Ziel oben.");
-                    board = lesebaum(board,compactWidth);
-                }
+                merkeStaffelbreite(board,schritt);
+                const staffelt = board.compactWidth!==undefined && columns!==true;
+                if (staffelt) board = lesebaum(board,board.compactWidth);
+                else board = anordnen(board,{columns:columns===true});
                 if (upwardSecondary && !istNetz(board)) board = aufwaertslayout(board);
             } else anwenden(board,schritt,automatisch);
         } catch (fehler) {
@@ -112,6 +110,17 @@ function anwenden(board,schritt,automatisch) {
             return aktualisiereBox(board,teil,werte);
         default: throw Error(`Unbekannte Operation: ${op}`);
     }
+}
+
+function merkeStaffelbreite(board,{columns,compactWidth}) {
+    if (compactWidth===undefined) return;
+    if (compactWidth===false) {
+        delete board.compactWidth;
+        return;
+    }
+    if (columns || !Number.isFinite(compactWidth) || compactWidth<320 || compactWidth>4000)
+        throw Error("Kompakte Anordnung braucht 320–4000 px und das Ziel oben.");
+    board.compactWidth = compactWidth;
 }
 
 function platziereVorlage(board,anfang,{x,y=100}) {

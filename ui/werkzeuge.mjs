@@ -258,7 +258,8 @@ function layout() {
         const {columns,align,levelGap} = daten;
         const werte = achse=>Object.fromEntries(Object.keys(masse.x).map(name=>[name,daten[achse+name]]));
         const layout = {op:"relayout",columns,upwardSecondary:feld("quer").checked && board.edges.some(k=>k.role==="secondary")};
-        if (daten.kompakt) layout.compactWidth = Math.max(320,Math.min(4000,innerWidth-64));
+        layout.compactWidth = false;
+        if (daten.kompakt) layout.compactWidth = board.compactWidth || Math.max(320,Math.min(4000,innerWidth-64));
         sende([{op:"setSpacing",x:werte("x"),y:werte("y"),levelGap,align},layout]);
     });
     const masse = abstaende(board);
@@ -272,7 +273,7 @@ function layout() {
         return;
     }
     zeile("align","Ebenen bündig",!!board.align,"checkbox");
-    zeile("kompakt","Kompakt · Teilbäume staffeln",false,"checkbox");
+    zeile("kompakt","Kompakt · Teilbäume staffeln",!!board.compactWidth,"checkbox");
     zeile("columns","Ziel links",false,"checkbox");
     hinweis("Breite Gruppen nutzen automatisch zwei Reihen, wenn das Platz spart. „Ebenen bündig“ hält Geschwister in einer Reihe. „Kompakt“ staffelt zusätzlich ganze Teilbäume. Fixierte Knoten und feste Gruppen bleiben stehen.");
 }

@@ -271,3 +271,24 @@ function pruefeAnschluesse({nodes,edges}) {
         for (let i=1;i<xs.length;i++) assert(Math.abs(xs[i]-xs[i-1]-Math.min(105,(box.width-26)/xs.length))<1e-6);
     }
 }
+
+test("S107: Das Board merkt sich die Staffelbreite, bis sie ausdrücklich abgeschaltet wird",()=>{
+    const leer = {nodes:[],edges:[],groups:[],strokes:[]};
+    const breite = bild=>Math.max(...bild.nodes.map(k=>k.x+k.width))-Math.min(...bild.nodes.map(k=>k.x));
+    const orte = bild=>bild.nodes.map(k=>[k.id,k.x,k.y]);
+    const gestaffelt = entwirf(leer,{operations:[...softwarequalitaet(),{op:"relayout",compactWidth:1376}]});
+    assert.equal(gestaffelt.compactWidth,1376);
+
+    const erneut = entwirf(gestaffelt,{operations:[{op:"relayout"}]});
+    assert.deepEqual(orte(erneut),orte(gestaffelt),"Ein Anordnen ohne Angabe staffelt wie zuvor.");
+    assert.equal(erneut.compactWidth,1376);
+
+    const spalten = entwirf(gestaffelt,{operations:[{op:"relayout",columns:true}]});
+    assert.equal(spalten.compactWidth,1376,"Ziel links setzt die Staffelung nur für diesen Lauf aus.");
+    assert.throws(()=>entwirf(gestaffelt,{operations:[{op:"relayout",columns:true,compactWidth:1376}]}),/Kompakte Anordnung/);
+
+    const flach = entwirf(gestaffelt,{operations:[{op:"relayout",compactWidth:false}]});
+    assert.equal(flach.compactWidth,undefined);
+    assert(breite(gestaffelt)<breite(flach)*.8,`${breite(gestaffelt)} gegen ${breite(flach)}`);
+    assert.deepEqual(orte(entwirf(flach,{operations:[{op:"relayout"}]})),orte(flach));
+});
