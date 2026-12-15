@@ -37,6 +37,17 @@ Im Editor (`/#editor`) erstellt **Board → Vorlagen** ein bearbeitbares Beispie
 
 Der [LTP-Praxistest](reports/Treeboard%20im%20LTP%20Praxistest.md) dokumentiert den Ausgangsstand vor der Einführung der Darstellungsprofile.
 
+## Zielbaum aus Markdown
+
+Ein Goal Tree, dessen Markdown-Datei einen Übersichtsbaum als eingerückte Liste führt (Abschnitt „Der Baum auf einen Blick“, „Der Baum“ oder „Der Tree“), wird ohne laufenden Server in eine Board-Datei übernommen:
+
+```sh
+node bin/zielbaum.mjs "Goal Tree Thema _v_final.md" "Treeboard Thema.json"
+node bin/zielbaum.mjs "Goal Tree Thema _v_final.md" "Treeboard Thema.json" --pruefen
+```
+
+Der erste Aufruf baut ein leeres Board auf und ordnet es an. Jeder weitere gleicht nur ab: neue Knoten und Pfeile kommen hinzu, geänderte Texte werden übernommen, entfallene Knoten entfernt. Positionen, Ergänzungen, Notizen und Feststellungen bleiben stehen. `--pruefen` schreibt nichts und endet mit Exit-Code 1, wenn Board und Markdown voneinander abweichen. `--anordnen` ordnet nach dem Abgleich neu an. Einzelheiten stehen in der [API-Dokumentation](Dokumentation/API.md#zielbaum-aus-markdown).
+
 ## Bedienung
 
 - **Betrachten:** Ziehen verschiebt den Ausschnitt, das Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.

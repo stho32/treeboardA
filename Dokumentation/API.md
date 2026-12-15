@@ -150,6 +150,29 @@ Automatische Anschlüsse verteilen sich pro Seite für Ein- und Ausgänge nach d
 - `addAnnotation`: `id`, `targetId` eines Knotens oder Pfeils, `type` (`text`, `symbol`, `traffic`), `text` oder `value` (`check`, `question`, `warning` bzw. `red`, `yellow`, `green`). Optional `anchor` (`top`, `right`, `bottom`, `left`), `position` auf dem Pfeil (0 bis 1), `dx`, `dy` und `footnoteId`. `addFootnote` mit `id` und `text`. Über `update` und `remove` ändern oder entfernen.
 - `POST /api/print-layout` erhält z. B. `{"format":"A4","orientation":"auto","margin":10,"mode":"layout","multiPage":true}`. Formate A0–A5, `portrait`, `landscape` oder `auto`, Rand in mm, `keep` oder `layout`. Die Antwort enthält die abgeleitete Zeichnung mit Wegpunkten, Seiten mit Ausschnitten, `references`, `notes`, `fontPt`, `splitGroups`, `oversized` und `issues`. Das Dokument bleibt unverändert.
 
+## Zielbaum aus Markdown
+
+`node bin/zielbaum.mjs "<Baum>.md" "<Board>.json" [--pruefen] [--anordnen]` arbeitet direkt auf der Board-Datei. Das Markdown ist die Quelle, das Board folgt ihm. Läuft für die Datei bereits ein Server, danach `curl -sS "$API/reload" --json '{}'` aufrufen.
+
+**Gelesen wird** der Übersichtsbaum unter einer Überschrift mit „Der Baum auf einen Blick“, „Der Baum“ oder „Der Tree“. Ein ASCII-Baum wird nicht gelesen.
+
+| Zeile im Markdown | Board |
+|---|---|
+| `**ZIEL: …**` als Listenpunkt oder `**Ziel: …**` als Absatz | Knoten `GOAL`, Klasse `goal` |
+| `**CSF #2 — Name:** Aussage`, ein Zusatz ab „Leitsatz:“ entfällt | Knoten `CSF #2`, Klasse `factor`, Pfeil zum Ziel |
+| `NC #107 Text` oder `#107 Text`, eingerückt unter dem Elternknoten | Knoten `NC #107`, Klasse `condition`, Hauptpfeil (`primary`) zum Elternknoten |
+| `#10a Text` (Kennung mit Buchstabe) | Knoten `NC #10a` ohne Klasse, die Kennung steht im Text |
+| `` `→ #300` ``, `` `* → CSF #1` ``, `*(→ 2, 4)*` (Zahl ohne `#` = CSF) | Querpfeil (`secondary`) vom Knoten zum genannten Ziel |
+| `` `* → CSF #1 (#110, #102)` `` | Querpfeile zu den Knoten in der Klammer statt zum CSF |
+| `` `← #400` `` | Querpfeil vom genannten Knoten hierher |
+| `#201 (aus CSF #2)` (Zweitnennung) | Querpfeil vom Knoten zum Elternknoten dieser Zeile, kein zweiter Knoten |
+| `*(→ eigener Zielbaum)*` | Zusatz „(→ eigener Zielbaum)“ am Knotentext |
+| `` `⇄ ZB00014#103` ``, `` `[Einflussbereich]` ``, Zeilen ohne Kennung | nicht übernommen |
+
+**Abgleich.** Zum Baum gehören die Knoten `GOAL`, `CSF #…` und `NC #…` sowie die Pfeile zwischen ihnen. Alles andere im Board bleibt unberührt: Ergänzungen mit ihren Bezügen, Gruppen, Notizen, Feststellungen, Lagebild. Ein neues Board erhält das Profil `goalTree` und Kennungen in der Schreibweise des Baums (`CSF #1`, `NC #100`). Neue Knoten und Pfeile tragen den Hausstil: Textbreite 406 für das Ziel, 290 für einen CSF, 146 für eine Bedingung; Boxen weiß mit Rand `#617291`; Hauptpfeile `#506078` durchgezogen, Querpfeile `#a55420` gestrichelt. Beim ersten Aufbau und bei `--anordnen` gelten `levelGap:46`, die Abstände `10/24/64` und die Staffelung `compactWidth:1314` bzw. die im Board gemerkte Breite. Ein späterer Abgleich ändert Stil und Abstände vorhandener Elemente nicht. Ein Pfeilziel, das im Übersichtsbaum fehlt, wird als Warnung ausgegeben und nicht gezeichnet.
+
+**Exit-Codes:** 0 synchron oder geschrieben, 1 Abweichungen bei `--pruefen` (je Zeile eine: „Fehlt im Board“, „Überzählig im Board“, „Text weicht ab“, „Pfeil fehlt“, „Pfeil überzählig“, „Pfeilrolle weicht ab“), 2 Fehler. Verlängert ein neuer Text eine Box bis in ihren Nachbarn, schreibt der Abgleich nichts und verlangt `--anordnen`. Verweist eine Notiz, eine Feststellung oder ein Lagebild auf einen entfallenen Knoten, scheitert der Abgleich ebenfalls; der Verweis ist vorher im Board zu lösen.
+
 ## Layout prüfen
 
 `POST /api/review` mit einem vollständigen Board (z. B. `board` einer Vorschau) vermisst den Text und berechnet die Pfeilwege wie im Browser. Alternativ reine Geometrie ohne `version` senden: `nodes` mit `id,x,y,width,height`, optional `edges` mit `id,from,to,via`, `groups` mit `id,nodeIds`. Ohne `via` sind reine Geometriekanten direkt. Beispiel:
