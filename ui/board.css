@@ -58,7 +58,7 @@ body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste
 #vorschau{bottom:76px;left:50%;transform:translateX(-50%);padding-left:16px;z-index:2;max-width:96vw}
 #annehmen,#gruppieren{background:#5545c9;color:white}
 #zeichnung .markiert>:first-child{stroke:#6653df;stroke-width:3}
-#zeichnung .vorschlag>*:not(text){stroke-dasharray:6 4;stroke:#6754db}
+#zeichnung .vorschlag>*:not(text):not(.trefferflaeche){stroke-dasharray:6 4;stroke:#6754db}
 #menue{bottom:18px;right:18px}
 #detailsZu{background:#5141c7;color:white;padding:0 16px}
 #ebeneninhalt{overflow-wrap:anywhere;display:flex;flex-direction:column;gap:12px}

@@ -140,6 +140,8 @@ try {
     }
     await aendere(auftrag);
     await seite.locator(".vorschlag[data-id=neu]").waitFor();
+    const trefferflaeche = await seite.locator(".vorschlag[data-id=quer] path").first().evaluate(pfadDomElement=>getComputedStyle(pfadDomElement).stroke);
+    assert.equal(trefferflaeche,"rgba(0, 0, 0, 0)","S108: Die Trefferfläche eines Pfeils bleibt in der Vorschau unsichtbar.");
     await seite.click("#verwerfen");
     await seite.locator("#vorschau").waitFor({state:"hidden"});
     assert.deepEqual(lesen(),basis);

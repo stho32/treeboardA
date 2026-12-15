@@ -246,7 +246,7 @@ function zeichnePfeil(kante,knoten,auswahl,betroffen) {
     let stroke = kante.stroke;
     if (auswahl===kante.id) stroke = "#6653df";
     if (betroffen.has(kante.id)) stroke = "#d13445";
-    svg("path",{d,stroke:"transparent","stroke-width":16,fill:"none"},gruppeDomElement);
+    svg("path",{class:"trefferflaeche",d,stroke:"transparent","stroke-width":16,fill:"none"},gruppeDomElement);
     const pfadDomElement = svg("path",{d,stroke,"stroke-width":2,fill:"none"},gruppeDomElement);
     if (kante.role==="secondary" || kante.type==="conflict") pfadDomElement.setAttribute("stroke-dasharray","7 4");
     if (kante.role==="reference") {
