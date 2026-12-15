@@ -151,7 +151,7 @@ dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
 #meldung{color:#aa2345;white-space:pre-line}
 #inhalt button{height:auto;min-height:34px;text-align:left;background:#f4f5ff;margin:3px 0;display:block;width:100%}
 #inhalt p{white-space:pre-wrap;overflow-x:auto}
-#zeichnung text.kopf,.papier text.kopf{font-size:13px;font-weight:600}
+#zeichnung text.kopf,.papier text.kopf{font-size:13px;font-weight:600;text-anchor:start}
 #zeichnung [data-marke]{cursor:pointer}
 .papier text{font-family:Board,sans-serif;white-space:pre;text-anchor:middle;dominant-baseline:central;fill:#162039;font-kerning:none;font-variant-ligatures:none}
 .papier .beschriftung{paint-order:stroke;stroke:white;stroke-width:6}

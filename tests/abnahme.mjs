@@ -304,6 +304,10 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
         assert.equal(await goal.locator(".aussage").first().evaluate(t=>getComputedStyle(t).fontWeight),"700");
         assert.equal(await goal.locator(".kopf").evaluate(t=>getComputedStyle(t).fontWeight),"700");
         assert.equal(await knoten.locator(".kopf").textContent(),"NC 205");
+        assert(await knoten.evaluate(g=>{
+            const links = g.querySelector(".kopf").getBBox().x-g.firstElementChild.getBBox().x;
+            return links>0 && links<=10;
+        }));
         const ausschnitt = await seite.locator("#zeichnung").getAttribute("transform");
         await knoten.click();
         assert.equal(await knoten.locator(".faltzeichen").textContent(),"...");
@@ -608,6 +612,7 @@ async function ergaenzungsbereich() {
     await seite.goto(url+"/#bildschirm");
     await seite.locator("#zeichnung .trennlinie").waitFor({state:"attached"});
     const pruefeBild = async bereich=>{
+        assert.equal(await bereich.locator("[data-id=s] .kopf").evaluate(t=>getComputedStyle(t).textAnchor),"start");
         const rahmen = bereich.locator("[data-gruppe=g]");
         assert.equal(await rahmen.textContent(),"Workshop");
         const y = Number(await bereich.locator(".trennlinie").getAttribute("y1"));

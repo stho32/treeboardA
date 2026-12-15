@@ -103,8 +103,6 @@ function zeichneWaermekarte(knotenDomElement,box,lage) {
     let y = box.y;
     if (kopfDomElement) {
         kopfDomElement.previousElementSibling.setAttribute("fill",lage.kopf);
-        const platz = box.width-breite-8;
-        kopfDomElement.setAttribute("x",box.x+platz/2);
         y += 11;
     }
     zeichneEbenenmarke(box.id,lage,box.x+box.width-breite-3,y);
@@ -158,7 +156,7 @@ function zeichneMarke(marke) {
         gruppeDomElement.removeAttribute("data-marke");
         gruppeDomElement.setAttribute("pointer-events","none");
         svg("rect",{x,y,width,height,rx:4,fill:marke.color,stroke},gruppeDomElement);
-        beschrifte(gruppeDomElement,marke.lines,cx,cy,"kopf");
+        beschrifte(gruppeDomElement,marke.lines,x+8,cy,"kopf");
         return;
     }
     svg("rect",{x,y,width,height,rx:6,fill:"#fffbe7",stroke},gruppeDomElement);
@@ -208,7 +206,7 @@ function zeichneForm(box,auswahl,betroffen) {
         zeilenabstand = 20;
         versatz = 11;
         svg("rect",{x:x+1,y:y+1,width:width-2,height:21,rx:4,fill:box.headerColor},gruppeDomElement);
-        beschrifte(gruppeDomElement,[kopfzeile(box)],cx,y+11,"kopf");
+        beschrifte(gruppeDomElement,[kopfzeile(box)],x+8,y+11,"kopf");
     }
     if (box.grundbereich) {
         versatz -= box.grundbereich.zusatz/2;
