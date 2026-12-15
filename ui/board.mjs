@@ -2,7 +2,7 @@
 import {zeichne} from "./zeichnung.mjs";
 import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
 import {anordnen,struktur,ordneErgaenzungen} from "./baum.mjs";
-import {istNetz} from "./board/profile.mjs";
+import {istNetz,istZielbaum} from "./board/profile.mjs";
 import {wirkungsnetz,netzausschnitt} from "./layout/netz.mjs";
 import {istErgaenzung} from "./platz.mjs";
 import {vermesse,textgrenze} from "./text.mjs";
@@ -105,7 +105,9 @@ function stelleAnsichtWiederHer(stand) {
 }
 
 function oeffneAnsicht() {
-    waehleRegister(location.hash.slice(1));
+    let register = location.hash.slice(1);
+    if (register==="lagebild" && !istZielbaum(vorschau?.board || board)) register = "";
+    waehleRegister(register);
     eingeklappt.clear();
     schrittweise = false;
     const hierarchie = location.hash==="#hierarchie";
@@ -116,7 +118,7 @@ function oeffneAnsicht() {
     ordneMenue();
     bildschirmmodus(betrachter);
     if (location.hash==="#schrittweise") return allesEinklappen();
-    if (location.hash==="#lagebild" && board.edges.length) {
+    if (register==="lagebild" && board.edges.length) {
         allesEinklappen();
         return naechsteEbene();
     }

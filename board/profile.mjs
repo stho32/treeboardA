@@ -54,3 +54,8 @@ export function aktivesProfil(board) {
 export function istNetz(board) {
     return !!board.treeType && board.treeType!=="goalTree";
 }
+
+export function istZielbaum(board) {
+    if (board.treeType) return board.treeType==="goalTree";
+    return board.nodes.some(n=>n.classId==="goal" || n.role==="goal" || n.id==="GOAL");
+}

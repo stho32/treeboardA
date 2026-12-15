@@ -12,6 +12,18 @@ const basis = aendere(leer,...["GOAL","a","b","c"].map((id,i)=>({op:"addNode",id
 const stand = {op:"addAssessment",id:"heute",subject:"Werk",date:"2026-10-12",scale:"ampel3",
     entries:[{targetId:"a",value:"grün"},{targetId:"b",value:"rot"}]};
 
+test("S105: Bewertungen ruhen beim Profilwechsel und bleiben beim Wechsel zurück erhalten",()=>{
+    const zielbaum = aendere(basis,stand);
+    for (const treeType of ["currentRealityTree","futureRealityTree","prerequisiteTree","transitionTree"]) {
+        const wechsel = {op:"setTreeType",treeType};
+        assert.throws(()=>aendere(basis,wechsel,stand),/Goal Tree/);
+        const netz = aendere(zielbaum,wechsel);
+        assert.throws(()=>aendere(netz,{op:"update",id:stand.id,entries:[]}),/Goal Tree/);
+        const zurueck = aendere(netz,{op:"setTreeType",treeType:"goalTree"});
+        assert.deepEqual(zurueck.assessments,zielbaum.assessments);
+    }
+});
+
 test("S73: Zehntelnoten fließen in Schnitt, Verteilung und Lageindex ein",()=>{
     const bild = {...stand,scale:"schulnoten",entries:[{targetId:"a",value:2.3},{targetId:"b",value:3.5}]};
     const ziel = auswertung(aendere(basis,bild),bild).get("GOAL");

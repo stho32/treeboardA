@@ -399,7 +399,7 @@ async function informationsebenen() {
     assert(!await seite.isVisible("#druckansicht"));
     await seite.click("#hauptmenue");
     assert.equal(await seite.locator("#dateiname").innerText(),"Informationsebenen.json");
-    assert(await seite.locator("#api #ebenenleiste input:disabled").isVisible());
+    assert(!await seite.isVisible("#ebenenleiste"));
     assert(await seite.isVisible("#adresse"));
     assert(await seite.isVisible('#api a[href="/api/docs"]'));
     await seite.keyboard.press("Escape");
@@ -638,7 +638,7 @@ async function raeumlicheNavigation() {
     const positionen = [["mitte",400,300],["fern",850,300],["links",160,320],
         ["oben",430,80],["rechts",600,270],["unten",390,460]];
     const operations = positionen.map(([id,x,y])=>({op:"addNode",id,x,y,text:"Box"}));
-    operations.push({op:"addEdge",id:"querliegend",from:"mitte",to:"fern"},
+    operations.push({op:"setTreeType",treeType:"goalTree"},{op:"addEdge",id:"querliegend",from:"mitte",to:"fern"},
         {op:"addAssessment",id:"lage",date:"2026-12-15",scale:"schulnoten",entries:[]});
     await post("changes",{baseRevision:0,operations});
     await seite.goto(url+"/#bildschirm");
@@ -732,6 +732,11 @@ async function baumprofile() {
         await seite.reload();
         await seite.locator("[data-knoten]").first().waitFor();
         assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),bild.nodes.length);
+        await seite.goto(url+"/#lagebild");
+        await seite.click("#hauptmenue");
+        assert(!await seite.isVisible("#ebenenleiste"));
+        assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),bild.nodes.length);
+        await seite.keyboard.press("Escape");
         if (typ==="prerequisiteTree") assert.equal(await seite.locator("#zeichnung [data-knoten] polygon").count(),1);
         if (typ==="transitionTree") assert.equal(await seite.locator("#zeichnung [data-marke]").count(),2);
         if (typ==="futureRealityTree") {

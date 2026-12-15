@@ -40,7 +40,7 @@ Der [LTP-Praxistest](reports/Treeboard%20im%20LTP%20Praxistest.md) dokumentiert 
 ## Bedienung
 
 - **Betrachten:** Ziehen verschiebt den Ausschnitt, das Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.
-- **Lagebild:** Mit dem Stift im Menü einen Stichtag und eine Skala festlegen. Bei aktivierter Checkbox öffnen Klick oder Enter die Bewertung. Pfeiltasten bewegen den Fokus, Strg+Pfeiltaste speichert und öffnet die nächste Box in dieser Richtung.
+- **Lagebild (nur Goal Tree):** Mit dem Stift im Menü einen Stichtag und eine Skala festlegen. Bei aktivierter Checkbox öffnen Klick oder Enter die Bewertung. Pfeiltasten bewegen den Fokus, Strg+Pfeiltaste speichert und öffnet die nächste Box in dieser Richtung. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
 - **Bearbeiten:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
 - **Automatisieren:** Im Menü die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.
 

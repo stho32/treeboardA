@@ -431,6 +431,10 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
 - [x] **S104 · Transition Tree schrittweise anordnen.** Als Leser möchte ich die Wirkung eines Schrittes als Ausgangslage des nächsten wiedererkennen.
   - **Wenn** ich zwei aufeinanderfolgende Schritte anordne, **dann** stehen aktuelle Realität und Aktion je Schritt nebeneinander, die erwartete Wirkung darüber. Diese dient genau einmal als Realität des Folgeschritts. Ein optionaler Bedarf erhält einen wiederkehrenden Platz je Schritt. Das Endergebnis steht oben.
 
+- [x] **S105 · Lagebild nur im Goal Tree.** Als Leser möchte ich das Lagebild nur bei Zielbäumen nutzen.
+  - **Wenn** ich CRT, FRT, PRT oder TT öffne, auch über `/#lagebild`, **dann** erscheinen weder Lagebildschalter noch Stift, Titel, Noten oder Begründungen. Ein Klick klappt weiterhin den Ast um.
+  - **Wenn** ich das Profil eines bewerteten Goal Trees wechsle, **dann** bleiben die Bewertungen bis zur Rückkehr zum Goal Tree unverändert und gegen Bearbeitung geschützt. Ältere Zielbäume mit erkennbarem Zielknoten behalten das Lagebild.
+
 ## Vorschlag für den technischen Vertrag
 
 | Variante | Vorteil | Nachteil |

@@ -1,5 +1,6 @@
 "use strict";
 import {auswertung,kategorien,offen,schwere,statusnamen,skalen} from "./board/ebenen.mjs";
+import {istZielbaum} from "./board/profile.mjs";
 
 const feld = id=>document.getElementById(id);
 const aktiv = new Set();
@@ -65,6 +66,7 @@ export function waehleRegister(ebene) {
 }
 
 export function lageauswahl(board) {
+    if (!istZielbaum(board)) return {verfuegbar:false};
     const stand = board.assessments?.[0];
     const gruende = new Map();
     if (stand && aktiv.has("lagebild")) {
@@ -72,10 +74,16 @@ export function lageauswahl(board) {
             if (e.note?.trim()) gruende.set(e.targetId,e.note.trim());
         }
     }
-    return {stand,gruende};
+    return {stand,gruende,verfuegbar:true};
 }
 
-export function zeigeEbenen(board,bild,vorschau,{stand}) {
+export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) {
+    feld("ebenenleiste").hidden = !mitLagebild;
+    if (!mitLagebild) {
+        aktiv.delete("lagebild");
+        feld("bewertung").close();
+        if (register==="lagebild") feld("ebenen").close();
+    }
     const titelDomElement = feld("lagetitel");
     titelDomElement.hidden = !stand || !aktiv.has("lagebild");
     titelDomElement.textContent = "";
@@ -83,7 +91,7 @@ export function zeigeEbenen(board,bild,vorschau,{stand}) {
         bild.lagetitel = stichtag(stand);
         titelDomElement.textContent = bild.lagetitel;
     }
-    const verfuegbar = {annotation:board.notes,validierung:board.findings,lagebild:board.assessments};
+    const verfuegbar = {annotation:board.notes,validierung:board.findings,lagebild:mitLagebild && board.assessments};
     for (const eingabeDomElement of feld("ebenenleiste").querySelectorAll("input")) {
         const ebene = eingabeDomElement.value;
         eingabeDomElement.disabled = !verfuegbar[ebene]?.length;
@@ -91,7 +99,7 @@ export function zeigeEbenen(board,bild,vorschau,{stand}) {
         eingabeDomElement.parentElement.title = "";
         if (eingabeDomElement.disabled) eingabeDomElement.parentElement.title = "Für diese Ebene liegen noch keine Daten vor.";
     }
-    const anlegen = !vorschau && board.nodes.length>0;
+    const anlegen = mitLagebild && !vorschau && board.nodes.length>0;
     if (!stand && !anlegen) feld("ebenen").close();
     for (const tasteDomElement of document.querySelectorAll("[data-register]")) {
         const ebene = tasteDomElement.dataset.register;

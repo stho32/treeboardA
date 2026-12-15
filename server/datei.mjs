@@ -2,9 +2,10 @@
 import {accessSync,constants,linkSync,lstatSync,readFileSync,renameSync,unlinkSync,writeFileSync} from "node:fs";
 import {basename,dirname,join} from "node:path";
 import {randomUUID} from "node:crypto";
+import {isDeepStrictEqual} from "node:util";
 import {pruefe} from "../layout/review.mjs";
 import {vermesse,formen} from "../layout/text.mjs";
-import {profil} from "../board/profile.mjs";
+import {profil,istZielbaum} from "../board/profile.mjs";
 import {pruefeGruppen,pruefeRahmen} from "../layout/platz.mjs";
 import {aktualisiereKennungen} from "../board/klassen.mjs";
 import {pruefeZusaetze} from "../board/zusaetze.mjs";
@@ -37,6 +38,8 @@ export function oeffne(pfad) {
         if (entwurf?.revision!==board.revision) konflikt("Veraltete Revision.");
         const neu = {...entwurf,revision:board.revision+1};
         validiere(neu);
+        if (!istZielbaum(neu) && !isDeepStrictEqual(neu.assessments || [],board.assessments || []))
+            throw Error("Das Lagebild ist nur beim Goal Tree aktiv.");
         const text = formatiere(neu);
         schreibe(pfad,text,temp=>{
             if (!lstatSync(pfad).isFile() || readFileSync(pfad,"utf8")!==original)

@@ -26,6 +26,21 @@ async function starte(pfad) {
     }};
 }
 
+test("S105: Vollständiges Speichern darf das ruhende Lagebild nicht ändern",async t=>{
+    const pfad = datei(t);
+    const server = await starte(pfad);
+    t.after(()=>server.stop());
+    const lesen = ()=>JSON.parse(readFileSync(pfad,"utf8"));
+    const speichern = board=>fetch(server.url+"/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(board)});
+    const assessments = [{id:"lage",date:"2026-12-15",scale:"schulnoten",entries:[]}];
+    assert.equal((await speichern({...lesen(),treeType:"goalTree",assessments})).status,200);
+    assert.equal((await speichern({...lesen(),treeType:"transitionTree"})).status,200);
+    const vorher = lesen();
+    assert.equal((await speichern({...vorher,assessments:[]})).status,400);
+    assert.deepEqual(lesen(),vorher);
+    assert.deepEqual(vorher.assessments,assessments);
+});
+
 test("S01/S04: CLI legt Datei an, speichert genau eine Revision und lädt sie erneut",async t=>{
     const pfad = datei(t);
     const server = await starte(pfad);

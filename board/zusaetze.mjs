@@ -1,6 +1,7 @@
 "use strict";
 
 import {entscheideBefund,pruefeEbenen} from "./ebenen.mjs";
+import {istZielbaum} from "../board/profile.mjs";
 
 const sammlungen = {addAnnotation:"annotations",addFootnote:"footnotes",addLogicGroup:"logicGroups",addStroke:"strokes",addTensionGroup:"tensionGroups",
     addNote:"notes",addFinding:"findings",addAssessment:"assessments"};
@@ -12,6 +13,8 @@ export function zusatz(board,{op,id,...werte}) {
     }
     const listen = Object.values(sammlungen);
     const liste = listen.find(name=>board[name]?.some(teil=>teil.id===id));
+    if ((op==="addAssessment" || liste==="assessments") && !istZielbaum(board))
+        throw Error("Das Lagebild ist nur beim Goal Tree aktiv.");
     if (liste) {
         const teil = board[liste].find(e=>e.id===id);
         if (op==="update") {

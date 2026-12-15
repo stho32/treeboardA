@@ -9,7 +9,7 @@ curl -sS "$API/board"
 
 ## Informationsebenen
 
-Im Betrachter schalten die drei Checkboxen über dem Diagramm die Ebenen unabhängig voneinander. Der Pfeil daneben öffnet oder schließt die Details, ohne die Sichtbarkeit zu ändern. Ohne Daten bleiben die jeweiligen Bedienelemente deaktiviert. Druck und PDF übernehmen die sichtbaren Ebenen automatisch. Direkte Einstiege: `/#annotation`, `/#validierung`, `/#lagebild`. `Softwarequalitaet-Ebenen-Demo.json` ist eine separate Kopie mit fiktiven Daten.
+Das Lagebild ist nur im Goal Tree aktiv (`treeType:"goalTree"`). Bei älteren Dateien ohne Profil genügt ein Knoten mit `classId:"goal"`, `role:"goal"` oder `id:"GOAL"`. Ein explizites Profil hat Vorrang. Bei anderen Baumtypen bleiben gespeicherte `assessments` erhalten, sind aber nicht änderbar. Menü, Direkteinstieg `/#lagebild` und Druck zeigen dort kein Lagebild.
 
 Für `POST /api/changes` die aktuelle `baseRevision` und beispielsweise folgende `operations` übergeben (technische IDs aus `GET /api/board`):
 
