@@ -1,0 +1,69 @@
+"use strict";
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {spawn,spawnSync} from "node:child_process";
+import {once} from "node:events";
+
+function datei(t) {
+    const ort = mkdtempSync(join(tmpdir(),"whiteboard-"));
+    t.after(()=>rmSync(ort,{recursive:true,force:true}));
+    return join(ort,"Über uns.json");
+}
+
+async function starte(pfad) {
+    const prozess = spawn(process.execPath,["bin/whiteboard.mjs","--no-browser",pfad],{stdio:["ignore","pipe","inherit"]});
+    const url = await Promise.race([
+        once(prozess.stdout,"data").then(([daten])=>daten.toString().trim()),
+        once(prozess,"exit").then(()=>{throw Error("CLI vorzeitig beendet");})
+    ]);
+    return {url,async stop(){
+        const ende = once(prozess,"exit");
+        prozess.kill();
+        await ende;
+    }};
+}
+
+test("S01/S04: CLI legt Datei an, speichert genau eine Revision und lädt sie erneut",async t=>{
+    const pfad = datei(t);
+    const server = await starte(pfad);
+    const lesen = ()=>JSON.parse(readFileSync(pfad,"utf8"));
+    const speichern = board=>fetch(server.url+"/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(board)});
+    const board = lesen();
+    assert.equal(board.revision,0);
+    board.nodes.push({id:"a",shape:"rect",text:"Grüße",x:1,y:2,width:87,height:42,fill:"#ffffff",stroke:"#123456",maxWidth:280});
+    try {
+        const antwort = await speichern(board);
+        assert.equal(antwort.status,200);
+        const [box] = (await antwort.json()).nodes;
+        assert.equal(box.height,41);
+        assert(box.width>60 && box.width<85);
+        board.nodes[0] = box;
+        assert.equal((await speichern(board)).status,409);
+        assert.deepEqual(lesen(),{...board,revision:1});
+    } finally {await server.stop();}
+    const neu = await starte(pfad);
+    try {
+        assert.deepEqual(await (await fetch(neu.url+"/api/board")).json(),{...board,revision:1});
+        const extern = {...lesen(),revision:2};
+        extern.nodes[0].text = "Externe Änderung";
+        writeFileSync(pfad,JSON.stringify(extern));
+        const antwort = await fetch(neu.url+"/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({...board,revision:1})});
+        assert.equal(antwort.status,409);
+        assert.deepEqual(lesen(),extern);
+    } finally {await neu.stop();}
+});
+
+test("S01: unbekanntes oder defektes Format wird nicht überschrieben",t=>{
+    const pfad = datei(t);
+    for (const inhalt of ["{", '{"version":99}', '{"version":1,"nodes":{}}']) {
+        writeFileSync(pfad,inhalt);
+        const start = spawnSync(process.execPath,["bin/whiteboard.mjs",pfad,"--no-browser"],{timeout:3000});
+        assert.equal(start.status,1);
+        assert.match(start.stderr.toString(),/Datei|Version|Format/);
+        assert.equal(readFileSync(pfad,"utf8"),inhalt);
+    }
+});

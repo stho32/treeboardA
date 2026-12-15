@@ -1,0 +1,981 @@
+"use strict";
+import {zeichne} from "./zeichnung.mjs";
+import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
+import {anordnen,struktur,ordneErgaenzungen} from "./baum.mjs";
+import {istErgaenzung} from "./platz.mjs";
+import {vermesse,textgrenze} from "./text.mjs";
+import {entferne} from "./gruppen.mjs";
+import {entwirf} from "./board/operationen.mjs";
+import {bindeDialoge,oeffne} from "./werkzeuge.mjs";
+import {bindeDruck} from "./druck.mjs";
+import {bindePanel,lageauswahl,zeigeEbenen,waehleRegister,waehleBewertung} from "./panel.mjs";
+
+const feld = id=>document.getElementById(id);
+const flaecheDomElement = feld("flaeche");
+const eigenschaftenDomElement = document.querySelector("aside");
+const verlauf = [];
+const wiederholen = [];
+const ansicht = {x:0,y:0,zoom:1};
+let board;
+let auswahl;
+let werkzeug = "wahl";
+let quelle;
+let zug;
+let letzterKlick;
+let leertaste = false;
+let schreiben = false;
+let stand = 0;
+let gesichert = 0;
+let timer;
+let markierung = [];
+let vorschau;
+let wartend;
+let entscheidet = false;
+let bildschirm = false;
+let betrachter = true;
+let vergleich;
+let sichtbar;
+const eingeklappt = new Map();
+let schrittweise = false;
+
+async function starte() {
+    await document.fonts.load("1em Board");
+    const antwort = await fetch("/api/board");
+    if (!antwort.ok) throw Error("Board konnte nicht geladen werden.");
+    board = await antwort.json();
+    document.title = feld("name").textContent = decodeURIComponent(antwort.headers.get("X-Board-Name"));
+    feld("dateiname").textContent = document.title;
+    feld("status").textContent = "Gespeichert";
+    bindeWerkzeuge();
+    bindeEigenschaften();
+    bindeAnsicht();
+    feld("erneut").onclick = speichere;
+    feld("kopie").onclick = sichereKopie;
+    bindeZusammenarbeit();
+    bindeDruck(druckstand);
+    bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung);
+    bindeDialoge({lesen:()=>({board,teil:ausgewaehlt(),auswahl:markierung}),anwenden,zeige,
+        gesichert:()=>stand===gesichert && !schreiben});
+    feld("bildschirm").onclick = ()=>bildschirmmodus(!bildschirm);
+    feld("quer").onchange = ()=>waehle();
+    feld("alleZu").onclick = allesEinklappen;
+    feld("weiter").onclick = naechsteEbene;
+    feld("alleAuf").onclick = ()=>{
+        eingeklappt.clear();
+        if (schrittweise) {
+            schrittweise = false;
+            einpassen();
+        } else aktualisiere();
+    };
+    feld("druckansicht").onclick = ()=>{
+        feld("api").hidePopover();
+        oeffne("drucken");
+    };
+    let fensterbreite = innerWidth;
+    window.addEventListener("resize",()=>{
+        ansicht.x += (innerWidth-fensterbreite)/2;
+        fensterbreite = innerWidth;
+        zeigeAnsicht();
+    });
+    window.onbeforeunload = ereignis=>{
+        if (betrachter && !feld("druck").hidden && !vorschau) {
+            history.replaceState({datei:document.title,revision:board.revision,hash:location.hash,
+                quer:feld("quer").checked,ansicht,schrittweise,eingeklappt},"");
+        }
+        if (stand!==gesichert || zug) ereignis.preventDefault();
+    };
+    const druckansicht = history.state;
+    if (druckansicht) history.replaceState(null,"");
+    if (druckansicht?.datei===document.title && druckansicht.revision===board.revision && druckansicht.hash===location.hash)
+        stelleAnsichtWiederHer(druckansicht);
+    else oeffneAnsicht();
+    window.addEventListener("hashchange",oeffneAnsicht);
+}
+
+function stelleAnsichtWiederHer(stand) {
+    ordneMenue();
+    feld("quer").checked = stand.quer;
+    schrittweise = stand.schrittweise;
+    for (const [id,anker] of stand.eingeklappt) eingeklappt.set(id,anker);
+    bildschirmmodus(true);
+    Object.assign(ansicht,stand.ansicht);
+    zeigeAnsicht();
+}
+
+function oeffneAnsicht() {
+    waehleRegister(location.hash.slice(1));
+    eingeklappt.clear();
+    schrittweise = false;
+    const hierarchie = location.hash==="#hierarchie";
+    const gruppe = new URLSearchParams(location.hash.slice(1)).get("gruppe");
+    feld("quer").checked = !hierarchie;
+    betrachter = location.hash!=="#editor";
+    document.body.classList.toggle("betrachter",betrachter);
+    ordneMenue();
+    bildschirmmodus(betrachter);
+    if (location.hash==="#schrittweise") return allesEinklappen();
+    if (location.hash==="#lagebild" && board.edges.length) {
+        allesEinklappen();
+        return naechsteEbene();
+    }
+    if (location.hash==="#aufwaerts") return einpassen();
+    if (hierarchie) einpassen();
+    else if (gruppe && board.nodes.some(k=>k.id===gruppe)) zeigeFamilie(gruppe);
+    else startansicht();
+}
+
+function ordneMenue() {
+    const menueDomElement = feld("api");
+    if (menueDomElement.matches(":popover-open")) menueDomElement.hidePopover();
+    menueDomElement.toggleAttribute("popover",betrachter);
+    const zoomDomElement = document.querySelector("footer");
+    if (betrachter) feld("ansichtsoptionen").append(feld("menue"),zoomDomElement);
+    else feld("hinweis").before(feld("menue"),zoomDomElement);
+}
+
+function fokussiereZiel(id) {
+    const original = vorschau?.board || board;
+    const kante = original.edges.find(k=>k.id===id);
+    if (kante?.role==="secondary") feld("quer").checked = true;
+    const ziele = new Set([id,kante?.from,kante?.to]);
+    const nachfolger = bestimmeNachfolger(original,original.edges);
+    for (const eltern of eingeklappt.keys()) {
+        if ([...alleNachfolger(eltern,nachfolger)].some(kind=>ziele.has(kind))) eingeklappt.delete(eltern);
+    }
+    if (!eingeklappt.size) schrittweise = false;
+    aktualisiere();
+    const zielDomElement = [...feld("zeichnung").querySelectorAll("[data-id]")].find(g=>g.dataset.id===id);
+    if (!zielDomElement) return;
+    zielDomElement.classList.add("verfolgt");
+    const teile = [zielDomElement.getBBox(),...sichtbar.nodes.filter(n=>ziele.has(n.id))];
+    const x = Math.min(...teile.map(t=>t.x));
+    const y = Math.min(...teile.map(t=>t.y));
+    const width = Math.max(...teile.map(t=>t.x+t.width))-x;
+    const height = Math.max(...teile.map(t=>t.y+t.height))-y;
+    ansicht.zoom = Math.min(1.35,innerWidth/(width+110),Math.max(100,innerHeight-280)/(height+40));
+    ansicht.x = innerWidth/2-(x+width/2)*ansicht.zoom;
+    ansicht.y = innerHeight/2-(y+height/2)*ansicht.zoom;
+    zeigeAnsicht();
+}
+
+function zeigeFamilie(id) {
+    const kinder = sichtbar.edges.filter(k=>k.to===id && k.role!=="secondary").map(k=>k.from);
+    const familie = sichtbar.nodes.filter(k=>k.id===id || kinder.includes(k.id));
+    const links = Math.min(...familie.map(k=>k.x));
+    const rechts = Math.max(...familie.map(k=>k.x+k.width));
+    const oben = Math.min(...familie.map(k=>k.y));
+    const unten = Math.max(...familie.map(k=>k.y+k.height));
+    ansicht.zoom = Math.min(1.5,innerWidth/(rechts-links+110),Math.max(100,innerHeight-210)/(unten-oben));
+    ansicht.x = (innerWidth-(links+rechts)*ansicht.zoom)/2;
+    ansicht.y = (innerHeight-(oben+unten)*ansicht.zoom)/2;
+    zeigeAnsicht();
+}
+
+function anwenden(operations) {
+    const vorher = board;
+    board = entwirf(board,{operations});
+    waehle(auswahl);
+    merke(vorher);
+    if (operations.some(s=>["insertTemplate","relayout"].includes(s.op))) startansicht();
+}
+
+function zeige(id) {
+    waehle(id);
+    const teilDomElement = [...feld("zeichnung").querySelectorAll("[data-id]")].find(element=>element.dataset.id===id);
+    if (!teilDomElement) return;
+    const {x,y,width,height} = teilDomElement.getBBox();
+    Object.assign(ansicht,{x:(innerWidth-230)/2-x-width/2,y:innerHeight/2-y-height/2,zoom:1});
+    zeigeAnsicht();
+}
+
+function bildschirmmodus(aktiv) {
+    if (vorschau || zug) return;
+    bildschirm = aktiv;
+    document.body.classList.toggle("lesen",aktiv);
+    feld("bildschirm").textContent = "Nur lesen";
+    if (aktiv) feld("bildschirm").textContent = "Bearbeiten";
+    document.querySelector("nav").inert = aktiv;
+    feld("aktionen").disabled = aktiv;
+    wechsle("wahl");
+}
+
+function druckstand() {
+    // Beim Neuanordnen für Papier sind berechnete Kurven keine manuellen Wegpunkte.
+    const original = vorschau?.board || board;
+    const ids = new Set(sichtbar.edges.map(k=>k.id));
+    const edges = original.edges.filter(k=>ids.has(k.id));
+    return structuredClone({...sichtbar,edges,routed:false});
+}
+
+function ausschnitt(quelle,nodes,edges) {
+    const ids = new Set([...edges,...nodes].map(teil=>teil.id));
+    const annotations = quelle.annotations?.filter(a=>ids.has(a.targetId));
+    const footnotes = quelle.footnotes?.filter(f=>annotations?.some(a=>a.footnoteId===f.id));
+    const logicGroups = quelle.logicGroups?.filter(g=>g.edgeIds.every(id=>ids.has(id)));
+    const groups = quelle.groups.map(g=>({...g,nodeIds:g.nodeIds.filter(id=>ids.has(id))})).filter(g=>g.nodeIds.length);
+    const tensionGroups = quelle.tensionGroups?.map(g=>({...g,nodeIds:g.nodeIds.filter(id=>ids.has(id)),
+        edgeIds:g.edgeIds?.filter(id=>ids.has(id))})).filter(g=>g.nodeIds.length);
+    return {...quelle,nodes,edges,annotations,footnotes,logicGroups,groups,tensionGroups};
+}
+
+function allesEinklappen() {
+    eingeklappt.clear();
+    schrittweise = true;
+    const {kinder} = struktur(vorschau?.board || board);
+    for (const [id,ids] of kinder) {
+        if (ids.length) eingeklappt.set(id,{id});
+    }
+    einpassen();
+}
+
+function naechsteEbene() {
+    // Nur die vor dem Klick sichtbaren Knoten öffnen, nie deren neue Kinder.
+    for (const knoten of sichtbar.nodes) eingeklappt.delete(knoten.id);
+    if (!eingeklappt.size) schrittweise = false;
+    einpassen();
+}
+
+function verdeckteNachfolger(nachfolger) {
+    const verborgen = new Set();
+    for (const id of eingeklappt.keys()) {
+        for (const ziel of alleNachfolger(id,nachfolger)) verborgen.add(ziel);
+    }
+    return verborgen;
+}
+
+function alleNachfolger(id,nachfolger) {
+    const erreicht = new Set([id]);
+    for (const knoten of erreicht) {
+        for (const kind of nachfolger.get(knoten) || []) erreicht.add(kind);
+    }
+    erreicht.delete(id);
+    return erreicht;
+}
+
+function ordneAusschnitt(original,edges,verborgen,gruende) {
+    const nodes = original.nodes.filter(n=>!verborgen.has(n.id)).map(n=>{
+        if (!gruende?.has(n.id)) return n;
+        const box = {...n,lagegrund:gruende.get(n.id)};
+        vermesse(box);
+        return box;
+    });
+    const pfeile = edges.filter(k=>!verborgen.has(k.from) && !verborgen.has(k.to));
+    const teil = ausschnitt(original,nodes,pfeile);
+    const kompakt = !teil.align && nodes.some(n=>n.astabstand);
+    const layout = anordnen(teil,{columns:teil.columns,kompakt});
+    const bild = richteQuerverbindungenAus(layout);
+    if (!teil.groups.length && !teil.strokes.length && !nodes.some(n=>n.fixed) && !pfeile.some(k=>k.via?.length))
+        verankereFaltknopf(bild.nodes);
+    return bild;
+}
+
+function verankereFaltknopf(nodes) {
+    const anker = [...eingeklappt.values()].findLast(a=>a.x!==undefined && nodes.some(n=>n.id===a.id));
+    if (!anker) return;
+    const neu = nodes.find(n=>n.id===anker.id);
+    const dx = anker.x-neu.x, dy = anker.y-neu.y;
+    for (const n of nodes) {
+        n.x += dx;
+        n.y += dy;
+    }
+}
+
+function aktiviereKnoten(id) {
+    if (sichtbar.bewerten) return waehleBewertung(id);
+    if (eingeklappt.has(id)) eingeklappt.delete(id);
+    else if (schrittweise) {
+        eingeklappt.set(id,{id});
+        for (const kind of alleNachfolger(id,sichtbar.faltbar)) {
+            if (sichtbar.faltbar.get(kind).length) eingeklappt.set(kind,{id:kind});
+        }
+    }
+    else {
+        const {x,y} = sichtbar.nodes.find(n=>n.id===id);
+        eingeklappt.set(id,{id,x,y});
+    }
+    if (schrittweise) {
+        if (!eingeklappt.size) schrittweise = false;
+        einpassen();
+    } else aktualisiere();
+}
+
+function startansicht() {
+    const {nodes,columns} = sichtbar;
+    const ziel = nodes.find(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL");
+    if (!ziel || columns) return einpassen();
+    const breite = innerWidth-64;
+    const links = Math.min(...nodes.map(box=>box.x));
+    const rechts = Math.max(...nodes.map(box=>box.x+box.width));
+    const mitte = ziel.x+ziel.width/2;
+    ansicht.zoom = Math.max(.875,Math.min(1,breite/(2*Math.max(rechts-mitte,mitte-links)+40)));
+    ansicht.x = innerWidth/2-mitte*ansicht.zoom;
+    ansicht.y = 96-Math.min(...nodes.map(box=>box.y))*ansicht.zoom;
+    zeigeAnsicht();
+}
+
+function richteQuerverbindungenAus(bild) {
+    if (!bild.edges.some(k=>k.role==="secondary")) return bild;
+    return aufwaertslayout(bild);
+}
+
+function bestimmeNachfolger(original,edges) {
+    // Eine Querverbindung darf in der Präsentation keine Hierarchieebene überspringen.
+    if (schrittweise) return struktur(original).kinder;
+    const nachfolger = new Map(original.nodes.map(n=>[n.id,[]]));
+    for (const k of edges) if (k.role!=="reference") nachfolger.get(k.to).push(k.from);
+    return nachfolger;
+}
+
+function ansichtsLayout(original,gruende) {
+    let edges = original.edges;
+    if (!feld("quer").checked) edges = edges.filter(k=>k.role!=="secondary");
+    const nachfolger = bestimmeNachfolger(original,edges);
+    const verborgen = verdeckteNachfolger(nachfolger);
+    for (const box of original.nodes.filter(istErgaenzung)) {
+        const bezuege = edges.filter(k=>k.from===box.id);
+        if (bezuege.length && bezuege.every(k=>verborgen.has(k.to))) verborgen.add(box.id);
+    }
+    let bild;
+    if (verborgen.size || gruende?.size) bild = mitWegen(ordneAusschnitt(original,edges,verborgen,gruende));
+    else if (edges!==original.edges) bild = ausschnitt(original,original.nodes,edges);
+    else if (!original.edges.some(k=>k.role==="secondary")) bild = original;
+    else {
+        if (!betrachter || vergleich?.original!==original) vergleich = {original,bild:mitWegen(aufwaertslayout(original))};
+        bild = vergleich.bild;
+    }
+    if (!betrachter) return bild;
+    return {...bild,faltbar:nachfolger,eingeklappt};
+}
+
+function aktualisiere() {
+    const original = vorschau?.board || board;
+    feld("querwahl").hidden = !original.edges.some(k=>k.role==="secondary");
+    const lage = betrachter && lageauswahl(original);
+    sichtbar = ansichtsLayout(original,lage.gruende);
+    if (betrachter) sichtbar.markierungen = zeigeEbenen(original,sichtbar,!!vorschau,lage);
+    feld("alleZu").hidden = !betrachter || !original.edges.length;
+    feld("alleZu").disabled = schrittweise && !sichtbar.edges.some(k=>k.role!=="secondary");
+    feld("weiter").hidden = !schrittweise;
+    feld("alleAuf").hidden = !eingeklappt.size;
+    const anzahl = zeichne(sichtbar,auswahl);
+    for (const teilDomElement of document.querySelectorAll("#zeichnung [data-id]")) {
+        const id = teilDomElement.dataset.id;
+        teilDomElement.classList.toggle("markiert",markierung.includes(id) && id!==auswahl);
+        if (vorschau) markiereVorschlag(teilDomElement,id,vorschau.board);
+    }
+    feld("vorschau").hidden = !vorschau;
+    feld("leer").hidden = !!vorschau || board.nodes.length>0 || board.strokes.length>0 || werkzeug!=="wahl";
+    feld("zurueck").disabled = !!(vorschau || bildschirm) || !verlauf.length;
+    feld("vor").disabled = !!(vorschau || bildschirm) || !wiederholen.length;
+    feld("menue").hidden = !!vorschau && !betrachter;
+    let hinweis = "";
+    if (werkzeug==="pfeil") {
+        hinweis = "Startform anklicken";
+        if (quelle) hinweis = "Zielform anklicken";
+    } else if (auswahl) hinweis = "Doppelklick: Text · Umschalt + Klick: Mehrfachauswahl";
+    if (anzahl) hinweis = `${anzahl} Konflikte · Rot markiert`;
+    if (bildschirm) hinweis = "Klick: Nachfolger ein-/ausklappen · Ziehen: Ansicht verschieben";
+    if (schrittweise) hinweis = `${sichtbar.nodes.length} von ${original.nodes.length} Knoten sichtbar`;
+    if (sichtbar.routed) {
+        const ruecklaeufe = sichtbar.edges.filter(ruecklauf).length;
+        if (ruecklaeufe===1) hinweis = "Eine Querverbindung mit Rücklauf";
+        if (ruecklaeufe>1) hinweis = `${ruecklaeufe} Querverbindungen mit Rücklauf`;
+    }
+    if (sichtbar.bewerten) hinweis = "Pfeiltasten: navigieren · Enter oder Klick: bewerten";
+    feld("hinweis").textContent = hinweis;
+}
+
+function ausgewaehlt() {
+    return [...board.nodes,...board.edges,...board.strokes].find(teil=>teil.id===auswahl);
+}
+
+function waehle(id) {
+    auswahl = id;
+    const gruppe = board.groups.find(g=>g.nodeIds.includes(id));
+    markierung = gruppe?.nodeIds.slice() || [];
+    if (!gruppe && id) markierung = [id];
+    feld("aufloesen").hidden = !gruppe;
+    feld("gruppenname").parentElement.hidden = !gruppe;
+    feld("gruppenname").value = gruppe?.label || "";
+    feld("gruppieren").hidden = true;
+    const teil = ausgewaehlt();
+    eigenschaftenDomElement.hidden = !teil || werkzeug!=="wahl";
+    if (teil) {
+        let art = "Pfeil";
+        if (teil.points) art = "Strich";
+        feld("art").textContent = {rect:"Rechteck",roundRect:"Rechteck",ellipse:"Ellipse",diamond:"Raute",text:"Freitext"}[teil.shape] || art;
+        feld("text").parentElement.hidden = !!teil.points;
+        feld("kennung").hidden = feld("fixierung").hidden = !teil.shape;
+        feld("fixierung").textContent = "Fixieren";
+        if (teil.fixed) feld("fixierung").textContent = "Fixierung lösen";
+        feld("logik").hidden = feld("rolle").hidden = !teil.from || teil.role==="reference";
+        feld("rolle").textContent = "Als Nebenpfeil";
+        if (teil.role==="secondary") feld("rolle").textContent = "Als Hauptpfeil";
+        feld("anmerkung").hidden = !!teil.points;
+        feld("breite").hidden = feld("fuellung").hidden = !teil.shape;
+        for (const name of ["text","fill","stroke","maxWidth"]) {
+            if (teil[name]!==undefined) feld(name).value = teil[name];
+        }
+    }
+    aktualisiere();
+}
+
+function bindeWerkzeuge() {
+    feld("gruppieren").onclick = ()=>gruppiere(true);
+    feld("aufloesen").onclick = ()=>gruppiere(false);
+    for (const tasteDomElement of document.querySelectorAll("[data-werkzeug]"))
+        tasteDomElement.onclick = ()=>wechsle(tasteDomElement.dataset.werkzeug);
+    feld("anfang").onclick = ()=>erstelle("rect",punkt(innerWidth/2,innerHeight/2));
+    flaecheDomElement.onpointerdown = beginne;
+    flaecheDomElement.onpointermove = ziehe;
+    flaecheDomElement.onpointerup = ()=>beende(false);
+    flaecheDomElement.onpointercancel = ()=>beende(true);
+    feld("loeschen").onclick = loesche;
+    feld("zurueck").onclick = ()=>wechsleStand(verlauf,wiederholen);
+    feld("vor").onclick = ()=>wechsleStand(wiederholen,verlauf);
+    window.onkeydown = taste;
+    window.onkeyup = ereignis=>{
+        if (ereignis.code==="Space") leertaste = false;
+    };
+    window.onblur = ()=>{leertaste = false;};
+}
+
+function erweitereAuswahl(id) {
+    if (ausgewaehlt()?.from && board.edges.some(k=>k.id===id)) {
+        if (markierung.includes(id) && id!==auswahl) markierung = markierung.filter(k=>k!==id);
+        else if (!markierung.includes(id)) markierung.push(id);
+        return aktualisiere();
+    }
+    if (!ausgewaehlt()?.shape || !board.nodes.some(box=>box.id===id)) return waehle(id);
+    if (board.groups.some(g=>g.nodeIds.includes(id) || g.nodeIds.includes(auswahl))) return waehle(id);
+    if (markierung.includes(id) && id!==auswahl) markierung = markierung.filter(teil=>teil!==id);
+    else if (!markierung.includes(id)) markierung.push(id);
+    feld("gruppieren").hidden = markierung.length<2;
+    aktualisiere();
+}
+
+function gruppiere(bilden) {
+    const vorher = structuredClone(board);
+    if (bilden) board.groups.push({id:crypto.randomUUID(),nodeIds:markierung.slice(),label:"Gruppe"});
+    else board.groups = board.groups.filter(g=>!g.nodeIds.includes(auswahl));
+    waehle(auswahl);
+    merke(vorher);
+}
+
+function taste(ereignis) {
+    if (document.querySelector("dialog[open]") || !feld("druck").hidden) return;
+    if (bildschirm) {
+        if (sichtbar?.bewerten) navigiereBaum(ereignis);
+        if (!betrachter && ereignis.key==="Escape") bildschirmmodus(false);
+        return;
+    }
+    if (vorschau || entscheidet) return;
+    if (ereignis.key==="Escape") {
+        ereignis.target.blur();
+        beende(true);
+        wechsle("wahl");
+        return;
+    }
+    if (ereignis.target.matches("input,textarea") || zug) return;
+    const name = ereignis.key.toLowerCase();
+    if (ereignis.ctrlKey || ereignis.metaKey) {
+        if (!["z","y"].includes(name)) return;
+        ereignis.preventDefault();
+        if (name==="y" || ereignis.shiftKey) wechsleStand(wiederholen,verlauf);
+        else wechsleStand(verlauf,wiederholen);
+        return;
+    }
+    if (name===" ") {
+        ereignis.preventDefault();
+        leertaste = true;
+    }
+    if (name==="delete" || name==="backspace") loesche();
+    const kuerzel = {v:"wahl",r:"rect",e:"ellipse",d:"diamond",p:"pfeil"};
+    if (Object.hasOwn(kuerzel,name)) wechsle(kuerzel[name]);
+}
+
+function wechsle(neu) {
+    quelle = undefined;
+    werkzeug = neu;
+    flaecheDomElement.classList.toggle("hand",neu==="hand");
+    flaecheDomElement.classList.toggle("zeichnen",!["hand","wahl"].includes(neu));
+    for (const tasteDomElement of document.querySelectorAll("[data-werkzeug]"))
+        tasteDomElement.setAttribute("aria-pressed",String(neu===tasteDomElement.dataset.werkzeug));
+    waehle();
+}
+
+function beginne(ereignis) {
+    if (ereignis.target.closest("[data-ebene]")) return;
+    if (zug || entscheidet || ereignis.button>1) return;
+    const {clientX,clientY,target} = ereignis;
+    const id = target.closest("[data-id]")?.dataset.id;
+    const hand = !!(vorschau || bildschirm) || leertaste || werkzeug==="hand" || ereignis.button===1;
+    const marke = target.closest("[data-marke]")?.dataset.marke;
+    if (!hand && marke && werkzeug==="wahl") {
+        if (board.logicGroups?.some(g=>g.id===marke)) return oeffne("logik",marke);
+        if (board.annotations?.find(a=>a.id===marke)?.footnoteId) return oeffne("noten");
+        return oeffne("anmerkung",marke);
+    }
+    if (!hand && ["linie","stift"].includes(werkzeug)) {
+        flaecheDomElement.setPointerCapture(ereignis.pointerId);
+        const start = punkt(clientX,clientY);
+        const strich = {id:crypto.randomUUID(),stroke:"#39435a",points:[start,start]};
+        zug = {strich,vorher:structuredClone(board)};
+        board.strokes.push(strich);
+        return;
+    }
+    if (!hand && werkzeug==="wahl" && ereignis.shiftKey && id) return erweitereAuswahl(id);
+    if (!hand && werkzeug==="pfeil") return verbinde(id);
+    if (!hand && werkzeug!=="wahl") return erstelle(werkzeug,punkt(clientX,clientY));
+    const griff = target.classList.contains("griff");
+    if (!hand && !griff && !ausgewaehlt()?.points && doppelklick(id,ereignis)) {
+        ereignis.preventDefault();
+        bearbeite();
+        return;
+    }
+    if (!hand) waehle(id);
+    if (!hand && !ausgewaehlt()?.shape && !ausgewaehlt()?.points) return;
+    if (!hand && board.nodes.some(box=>box.fixed && markierung.includes(box.id))) return;
+    flaecheDomElement.setPointerCapture(ereignis.pointerId);
+    zug = {hand,griff,clientX,clientY,ansicht:{...ansicht},vorher:structuredClone(board),box:{...ausgewaehlt()}};
+    if (betrachter && ereignis.button===0 && target.closest("[data-knoten][role=button]")) zug.knotenziel = id;
+}
+
+// Das Neuzeichnen der Auswahl ersetzt das ursprüngliche SVG-Klickziel.
+function doppelklick(id,{clientX,clientY,timeStamp}) {
+    const alt = letzterKlick;
+    letzterKlick = {id,clientX,clientY,timeStamp};
+    return id && id===auswahl && alt?.id===id && timeStamp-alt.timeStamp<450 &&
+        Math.hypot(clientX-alt.clientX,clientY-alt.clientY)<5;
+}
+
+function ziehe(ereignis) {
+    if (!zug) return;
+    if (zug.strich) {
+        const p = punkt(ereignis.clientX,ereignis.clientY);
+        if (werkzeug==="linie") zug.strich.points[1] = p;
+        else zug.strich.points.push(p);
+        return aktualisiere();
+    }
+    const dx = ereignis.clientX-zug.clientX;
+    const dy = ereignis.clientY-zug.clientY;
+    if (zug.hand) {
+        if (zug.knotenziel && Math.hypot(dx,dy)<4) return;
+        delete zug.knotenziel;
+        ansicht.x = zug.ansicht.x+dx;
+        ansicht.y = zug.ansicht.y+dy;
+        zeigeAnsicht();
+        return;
+    }
+    const box = ausgewaehlt();
+    if (box.points) {
+        box.points = zug.box.points.map(p=>({x:p.x+dx/ansicht.zoom,y:p.y+dy/ansicht.zoom}));
+    } else if (zug.griff) {
+        box.maxWidth = textgrenze(zug.box,zug.box.width+dx/ansicht.zoom);
+        feld("maxWidth").value = box.maxWidth;
+        vermesse(box);
+    } else {
+        for (const [index,teil] of board.nodes.entries()) {
+            if (!markierung.includes(teil.id)) continue;
+            teil.x = zug.vorher.nodes[index].x+dx/ansicht.zoom;
+            teil.y = zug.vorher.nodes[index].y+dy/ansicht.zoom;
+        }
+    }
+    aktualisiere();
+}
+
+function beende(abbruch) {
+    if (!zug) return;
+    const {hand,vorher,box,strich,knotenziel} = zug;
+    zug = undefined;
+    if (!abbruch && knotenziel) aktiviereKnoten(knotenziel);
+    if (hand) return verarbeiteWartendes();
+    if (abbruch) {
+        board = {...vorher,revision:board.revision};
+        waehle(auswahl);
+    } else if (strich) {
+        wechsle("wahl");
+        waehle(strich.id);
+        merke(vorher);
+    } else if (JSON.stringify(box)!==JSON.stringify(ausgewaehlt())) merke(vorher);
+    verarbeiteWartendes();
+}
+
+function erstelle(shape,position) {
+    const vorher = structuredClone(board);
+    const box = {id:crypto.randomUUID(),shape,text:"Aussage",maxWidth:280,fill:"#edeaff",stroke:"#5545c9"};
+    vermesse(box);
+    box.x = position.x-box.width/2;
+    box.y = position.y-box.height/2;
+    board.nodes.push(box);
+    schliesseAb(vorher,box.id);
+}
+
+function verbinde(id) {
+    if (!board.nodes.some(box=>box.id===id) || id===quelle) return;
+    if (!quelle) {
+        quelle = id;
+        waehle(id);
+        return;
+    }
+    if (istErgaenzung(board.nodes.find(n=>n.id===id))) return;
+    const vorher = structuredClone(board);
+    const kante = {id:crypto.randomUUID(),from:quelle,to:id,type:"arrow",text:"",stroke:"#39435a"};
+    if (istErgaenzung(board.nodes.find(n=>n.id===quelle))) kante.role = "reference";
+    board.edges.push(kante);
+    schliesseAb(vorher,kante.id);
+}
+
+function schliesseAb(vorher,id) {
+    wechsle("wahl");
+    waehle(id);
+    merke(vorher);
+    bearbeite();
+}
+
+function bearbeite() {
+    feld("text").focus();
+    feld("text").select();
+}
+
+function loesche() {
+    if (!auswahl) return;
+    const vorher = structuredClone(board);
+    entferne(board,auswahl);
+    waehle();
+    merke(vorher);
+}
+
+function bindeEigenschaften() {
+    for (const eingabeDomElement of eigenschaftenDomElement.querySelectorAll("input,textarea")) {
+        let begonnen = false;
+        eingabeDomElement.onblur = ()=>{
+            begonnen = false;
+            if (!eingabeDomElement.validity.valid || (eingabeDomElement.type==="number" && !eingabeDomElement.value))
+                waehle(auswahl);
+        };
+        eingabeDomElement.oninput = ()=>{
+            if (!eingabeDomElement.validity.valid) return;
+            let wert = eingabeDomElement.value;
+            if (eingabeDomElement.type==="number") {
+                if (!wert) return;
+                wert = Number(wert);
+            }
+            const vorher = structuredClone(board);
+            if (eingabeDomElement.id==="gruppenname") board.groups.find(g=>g.nodeIds.includes(auswahl)).label = wert;
+            else {
+                const teil = ausgewaehlt();
+                teil[eingabeDomElement.id] = wert;
+                if (teil.shape) vermesse(teil);
+            }
+            merke(vorher,begonnen);
+            begonnen = true;
+        };
+    }
+}
+
+function merke(vorher,fortsetzung=false) {
+    try {
+        ordneErgaenzungen(board);
+    } catch (fehler) {
+        board = vorher;
+        waehle(auswahl);
+        feld("hinweis").textContent = fehler.message;
+        return;
+    }
+    if (!fortsetzung) verlauf.push(vorher);
+    if (verlauf.length>100) verlauf.shift();
+    wiederholen.length = 0;
+    geaendert();
+}
+
+function wechsleStand(von,nach) {
+    if (!von.length) return;
+    nach.push(board);
+    board = {...von.pop(),revision:board.revision};
+    wechsle("wahl");
+    geaendert();
+}
+
+function geaendert() {
+    stand++;
+    aktualisiere();
+    feld("status").textContent = "Ungespeichert";
+    clearTimeout(timer);
+    timer = setTimeout(speichere,220);
+}
+
+async function speichere() {
+    if (schreiben || stand===gesichert) return;
+    if (zug) {
+        timer = setTimeout(speichere,150);
+        return;
+    }
+    schreiben = true;
+    const nummer = stand;
+    feld("status").textContent = "Speichert …";
+    try {
+        const antwort = await fetch("/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(board)});
+        const daten = await antwort.json();
+        if (!antwort.ok) throw Error(daten.error);
+        board.revision = daten.revision;
+        gesichert = nummer;
+        feld("fehler").hidden = true;
+        if (stand===gesichert) feld("status").textContent = "Gespeichert";
+        else timer = setTimeout(speichere,100);
+    } catch (fehler) {
+        feld("status").textContent = "Nicht gespeichert";
+        feld("fehler").hidden = false;
+        feld("fehler").querySelector("span").textContent = fehler.message;
+    } finally {
+        schreiben = false;
+        verarbeiteWartendes();
+    }
+}
+
+function bindeZusammenarbeit() {
+    const strom = new EventSource("/api/events");
+    strom.onmessage = ereignis=>{
+        wartend = JSON.parse(ereignis.data);
+        verarbeiteWartendes();
+    };
+    feld("adresse").onclick = async ()=>{
+        try {
+            await navigator.clipboard.writeText(location.origin+"/api");
+            feld("adresse").textContent = "Kopiert";
+            setTimeout(()=>{feld("adresse").textContent = "API kopieren";},1500);
+        } catch {window.prompt("API-Adresse",location.origin+"/api");}
+    };
+    feld("annehmen").onclick = ()=>entscheide("apply");
+    feld("verwerfen").onclick = ()=>entscheide("discard");
+    feld("laden").onclick = ()=>entscheide("reload");
+}
+
+function verarbeiteWartendes() {
+    if (!wartend || schreiben || entscheidet || zug || stand!==gesichert) return;
+    const {board:neu,preview} = wartend;
+    wartend = undefined;
+    if (neu.revision<board.revision) return;
+    const geaendert = neu.revision>board.revision;
+    if (!geaendert && !preview && !vorschau) return;
+    const warLeer = !board.nodes.length;
+    if (geaendert) {
+        verlauf.length = wiederholen.length = 0;
+        if (neu.revision===board.revision+1) verlauf.push(board);
+        board = neu;
+    }
+    vorschau = preview;
+    document.querySelector("nav").inert = !!preview || !!bildschirm;
+    if (preview) {
+        const differenz = preview.board.nodes.length-board.nodes.length;
+        feld("vorschau").querySelector("span").textContent = `Vorschau · ${preview.board.nodes.length} Formen (${differenz}) · ${preview.board.edges.length} Pfeile`;
+    }
+    wechsle("wahl");
+    if (warLeer) startansicht();
+}
+
+function markiereVorschlag(teilDomElement,id,sichtbar) {
+    const alt = [...board.nodes,...board.edges,...board.strokes].find(teil=>teil.id===id);
+    const neu = [...sichtbar.nodes,...sichtbar.edges,...sichtbar.strokes].find(teil=>teil.id===id);
+    teilDomElement.classList.toggle("vorschlag",JSON.stringify(alt)!==JSON.stringify(neu));
+}
+
+async function entscheide(mode) {
+    if (entscheidet || schreiben) return;
+    let url = "/api/changes";
+    if (mode==="reload") {
+        if (!confirm("Lokalen Entwurf verwerfen und Datei neu laden?")) return;
+        clearTimeout(timer);
+        url = "/api/reload";
+    }
+    entscheidet = true;
+    try {
+        const body = JSON.stringify({mode,baseRevision:board.revision,previewId:vorschau?.previewId});
+        const antwort = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body});
+        const daten = await antwort.json();
+        if (!antwort.ok) throw Error(daten.error);
+        if (mode==="reload") {
+            board = daten;
+            gesichert = stand;
+            verlauf.length = wiederholen.length = 0;
+            vorschau = null;
+            document.querySelector("nav").inert = false;
+            feld("status").textContent = "Gespeichert";
+            wechsle("wahl");
+            einpassen();
+        } else if (!wartend) {
+            let neu = board;
+            if (mode==="apply") neu = daten;
+            wartend = {board:neu,preview:null};
+        }
+        feld("fehler").hidden = true;
+    } catch (fehler) {
+        feld("fehler").hidden = false;
+        feld("fehler").querySelector("span").textContent = fehler.message;
+    } finally {
+        entscheidet = false;
+        verarbeiteWartendes();
+    }
+}
+
+function sichereKopie() {
+    const linkDomElement = document.createElement("a");
+    linkDomElement.href = URL.createObjectURL(new Blob([JSON.stringify(board,null,2)],{type:"application/json"}));
+    linkDomElement.download = "Whiteboard-Kopie.json";
+    linkDomElement.click();
+    setTimeout(()=>URL.revokeObjectURL(linkDomElement.href),1000);
+}
+
+function zeigeNachbarn(id) {
+    const rollen = new Map([[id,"fokus"]]);
+    for (const k of sichtbar.edges) {
+        if (k.to===id) {
+            rollen.set(k.id,"nachfolger");
+            rollen.set(k.from,"nachfolger");
+        }
+        if (k.from===id) {
+            rollen.set(k.id,"vorgaenger");
+            rollen.set(k.to,"vorgaenger");
+        }
+    }
+    for (const teilDomElement of feld("zeichnung").querySelectorAll("[data-knoten],[data-kante],[data-bruecke]")) {
+        const rolle = rollen.get(teilDomElement.dataset.id || teilDomElement.dataset.bruecke);
+        if (rolle) teilDomElement.classList.add(rolle);
+    }
+}
+
+function navigiereBaum(ereignis) {
+    if (ereignis.altKey || ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey) return;
+    if (ereignis.target.closest("input:not([type=checkbox]),textarea,select,[contenteditable]")) return;
+    if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(ereignis.key)) return;
+    ereignis.preventDefault();
+    const id = ereignis.target.closest("[data-knoten]")?.dataset.id;
+    fokussiereBewertung(navigationsziel(id,ereignis.key));
+}
+
+function navigationsziel(id,taste) {
+    const boxen = sichtbar.nodes;
+    if (!boxen.length) return;
+    const start = boxen.find(n=>n.id===id) || boxen[0];
+    if (taste==="Home") return boxen[0].id;
+    if (taste==="End") return boxen.at(-1).id;
+    const richtungen = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+    if (!Object.hasOwn(richtungen,taste)) return start.id;
+    const [x,y] = richtungen[taste];
+    let ziel = start;
+    let abstand = Infinity;
+    for (const box of boxen) {
+        const dx = box.x-start.x+(box.width-start.width)/2;
+        const dy = box.y-start.y+(box.height-start.height)/2;
+        // Ein leicht versetzter Nachbar rechts gehört nicht zur Richtung „unten“.
+        const vorwaerts = dx*x+dy*y;
+        if (vorwaerts<=0 || Math.abs(dx*y-dy*x)>vorwaerts) continue;
+        const entfernung = Math.hypot(dx,dy);
+        if (entfernung>=abstand) continue;
+        ziel = box;
+        abstand = entfernung;
+    }
+    return ziel.id;
+}
+
+function fokussiereBewertung(id) {
+    if (!id || !sichtbar.bewerten) return;
+    const knotenDomElement = [...feld("zeichnung").querySelectorAll("[data-knoten]")].find(g=>g.dataset.id===id);
+    if (!knotenDomElement) return;
+    knotenDomElement.focus({preventScroll:true});
+    const boxRect = knotenDomElement.getBoundingClientRect();
+    const oben = feld("lagetitel").getBoundingClientRect().bottom+18;
+    const unten = innerHeight-125;
+    const breite = innerWidth;
+    if (boxRect.left<20 || boxRect.right>breite-20) ansicht.x += (breite-boxRect.left-boxRect.right)/2;
+    if (boxRect.top<oben || boxRect.bottom>unten) ansicht.y += (oben+unten-boxRect.top-boxRect.bottom)/2;
+    zeigeAnsicht();
+}
+
+function weiterNachBewertung(id,richtung,gespeichert) {
+    // Die HTTP-Antwort kann vor dem Live-Update eintreffen.
+    if (gespeichert && gespeichert.revision>board.revision) {
+        wartend = {board:gespeichert,preview:null};
+        verarbeiteWartendes();
+    }
+    if (!sichtbar.bewerten || !board.nodes.some(n=>n.id===id)) return;
+    const weiter = navigationsziel(id,richtung);
+    fokussiereBewertung(weiter);
+    if (richtung && weiter!==id) waehleBewertung(weiter);
+}
+
+function bindeAnsicht() {
+    feld("zeichnung").addEventListener("keydown",ereignis=>{
+        if (ereignis.key!=="Enter" && ereignis.key!==" ") return;
+        const knotenDomElement = ereignis.target.closest("[data-knoten][role=button]");
+        if (!knotenDomElement || ereignis.repeat) return;
+        ereignis.preventDefault();
+        const id = knotenDomElement.dataset.id;
+        aktiviereKnoten(id);
+        if (feld("bewertung").open) return;
+        for (const teilDomElement of feld("zeichnung").querySelectorAll("[data-knoten]"))
+            if (teilDomElement.dataset.id===id) teilDomElement.focus({preventScroll:true});
+    });
+    feld("zeichnung").addEventListener("pointerover",ereignis=>{
+        if (zug) return;
+        const knotenDomElement = ereignis.target.closest("[data-knoten]");
+        if (knotenDomElement) return zeigeNachbarn(knotenDomElement.dataset.id);
+        const kanteDomElement = ereignis.target.closest("[data-kante]");
+        if (!kanteDomElement) return;
+        const quelle = vorschau?.board || board;
+        const kante = quelle.edges.find(k=>k.id===kanteDomElement.dataset.id);
+        for (const teilDomElement of feld("zeichnung").querySelectorAll("[data-id]")) {
+            if ([kante.from,kante.to,kante.id].includes(teilDomElement.dataset.id))
+                teilDomElement.classList.add("verfolgt");
+        }
+    });
+    feld("zeichnung").addEventListener("pointerout",ereignis=>{
+        for (const teilDomElement of feld("zeichnung").querySelectorAll(".verfolgt,.vorgaenger,.nachfolger,.fokus"))
+            teilDomElement.classList.remove("verfolgt","vorgaenger","nachfolger","fokus");
+    });
+    feld("passen").onclick = einpassen;
+    feld("kleiner").onclick = ()=>zoome(ansicht.zoom/1.2);
+    feld("groesser").onclick = ()=>zoome(ansicht.zoom*1.2);
+    feld("zoom").onclick = ()=>zoome(1);
+    flaecheDomElement.addEventListener("wheel",ereignis=>{
+        ereignis.preventDefault();
+        if (bildschirm && !ereignis.ctrlKey) {
+            ansicht.x -= ereignis.deltaX;
+            ansicht.y -= ereignis.deltaY;
+            return zeigeAnsicht();
+        }
+        zoome(ansicht.zoom*Math.exp(-ereignis.deltaY*.001),ereignis.clientX,ereignis.clientY);
+    },{passive:false});
+}
+
+function punkt(x,y) {
+    return {x:(x-ansicht.x)/ansicht.zoom,y:(y-ansicht.y)/ansicht.zoom};
+}
+
+function zoome(zoom,x=innerWidth/2,y=innerHeight/2) {
+    const ort = punkt(x,y);
+    ansicht.zoom = Math.max(.01,Math.min(6,zoom));
+    ansicht.x = x-ort.x*ansicht.zoom;
+    ansicht.y = y-ort.y*ansicht.zoom;
+    zeigeAnsicht();
+}
+
+function einpassen() {
+    if (!(vorschau?.board || board).nodes.length && !board.strokes.length) return;
+    waehle();
+    const {x,y,width,height} = feld("zeichnung").getBBox();
+    ansicht.zoom = Math.min(1,(innerWidth-80)/width,Math.max(40,innerHeight-320)/height);
+    ansicht.x = innerWidth/2-(x+width/2)*ansicht.zoom;
+    ansicht.y = innerHeight/2-(y+height/2)*ansicht.zoom;
+    zeigeAnsicht();
+}
+
+function zeigeAnsicht() {
+    const {x,y,zoom} = ansicht;
+    const transformation = `translate(${x} ${y}) scale(${zoom})`;
+    feld("zeichnung").setAttribute("transform",transformation);
+    feld("raster").setAttribute("patternTransform",transformation);
+    feld("zoom").textContent = Math.round(zoom*100)+" %";
+}
+
+starte().catch(fehler=>{feld("status").textContent = fehler.message;});

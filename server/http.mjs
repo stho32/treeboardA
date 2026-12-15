@@ -1,0 +1,124 @@
+"use strict";
+import {createServer} from "node:http";
+import {once} from "node:events";
+import {readFileSync} from "node:fs";
+import {begutachte} from "../layout/review.mjs";
+import {masse} from "../layout/schrift.mjs";
+import {sitzung} from "./sitzung.mjs";
+import {validiere} from "./datei.mjs";
+import {mitWegen} from "../layout/wege.mjs";
+import {drucklayout} from "../layout/druck.mjs";
+import {vorlagen} from "../board/vorlagen.mjs";
+
+export async function starte(datei,port=0) {
+    const gemeinsam = sitzung(datei);
+    const server = createServer(async (anfrage,antwort)=>{
+        try {
+            await beantworte(anfrage,antwort,gemeinsam,server.address().port);
+        } catch (fehler) {
+            let status = fehler.status || 400;
+            let error = fehler.message;
+            if (fehler.syscall) {
+                status = 500;
+                error = `Dateizugriff fehlgeschlagen (${fehler.code}).`;
+            }
+            sende(antwort,status,{error,revision:datei.lesen().revision,issues:fehler.issues});
+        }
+    });
+    server.listen(port,"127.0.0.1");
+    await once(server,"listening");
+    return `http://127.0.0.1:${server.address().port}`;
+}
+
+async function beantworte(anfrage,antwort,datei,port) {
+    const host = `127.0.0.1:${port}`;
+    const {method,url,headers} = anfrage;
+    antwort.setHeader("Cache-Control","no-store");
+    antwort.setHeader("Content-Security-Policy","default-src 'self'; frame-ancestors 'none'; object-src 'none'");
+    if (headers.host!==host || (headers.origin && headers.origin!==`http://${host}`))
+        return sende(antwort,403,{error:"Nur lokaler Zugriff."});
+    if (method==="GET") return liefere(url,antwort,datei);
+    const speichern = method==="PUT" && url==="/api/board";
+    const pruefen = method==="POST" && url==="/api/review";
+    const aendern = method==="POST" && url==="/api/changes";
+    const laden = method==="POST" && url==="/api/reload";
+    const drucken = method==="POST" && url==="/api/print-layout";
+    if (!speichern && !pruefen && !aendern && !laden && !drucken) return sende(antwort,404,{error:"Unbekannte Operation."});
+    if (headers["content-type"]?.split(";")[0]!=="application/json")
+        return sende(antwort,415,{error:"JSON erwartet."});
+    const daten = await liesJson(anfrage);
+    if (drucken) return sende(antwort,200,drucklayout(datei.lesen(),daten));
+    if (pruefen) return sende(antwort,200,bericht(daten));
+    if (aendern) return sende(antwort,200,datei.aendern(daten));
+    if (laden) return sende(antwort,200,datei.neuLaden());
+    sende(antwort,200,datei.speichern(daten));
+}
+
+function bericht(daten) {
+    if (daten.version===undefined) return begutachte(daten);
+    validiere(daten);
+    return begutachte(daten,mitWegen);
+}
+
+function liefere(url,antwort,datei) {
+    if (url==="/api/templates") return sende(antwort,200,vorlagen());
+    if (url.startsWith("/api/board?label=")) {
+        const label = new URL(url,"http://localhost").searchParams.get("label");
+        return sende(antwort,200,datei.lesen().nodes.filter(box=>box.label===label));
+    }
+    if (url==="/api/events") return datei.verbinde(antwort);
+    if (url==="/schrift.mjs" || url==="/layout/schrift.mjs") {
+        antwort.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});
+        antwort.end(`export const masse = ${JSON.stringify(masse)};`);
+        return;
+    }
+    if (url==="/api/board") {
+        antwort.setHeader("X-Board-Name",encodeURIComponent(datei.name));
+        return sende(antwort,200,datei.lesen());
+    }
+    const dateien = new Map([
+        ["/",["ui/index.html","text/html"]],
+        ["/board.css",["ui/board.css","text/css"]],
+        ["/favicon.ico",["ui/favicon.svg","image/svg+xml"]],
+        ["/board.mjs",["ui/board.mjs","text/javascript"]],
+        ["/ebenen.mjs",["board/ebenen.mjs","text/javascript"]],
+        ["/panel.mjs",["ui/panel.mjs","text/javascript"]],
+        ["/api/docs",["Dokumentation/API.md","text/plain"]],
+        ["/gruppen.mjs",["board/gruppen.mjs","text/javascript"]],
+        ["/zusaetze.mjs",["board/zusaetze.mjs","text/javascript"]],
+        ["/marken.mjs",["layout/marken.mjs","text/javascript"]],
+        ["/baum.mjs",["layout/baum.mjs","text/javascript"]],
+        ["/werkzeuge.mjs",["ui/werkzeuge.mjs","text/javascript"]],
+        ["/druck.mjs",["ui/druck.mjs","text/javascript"]],
+        ["/platz.mjs",["layout/platz.mjs","text/javascript"]],
+        ["/zeichnung.mjs",["ui/zeichnung.mjs","text/javascript"]],
+        ["/text.mjs",["layout/text.mjs","text/javascript"]],
+        ["/schrift.ttf",["node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf","font/ttf"]],
+        ["/review.mjs",["layout/review.mjs","text/javascript"]],
+        ["/wege.mjs",["layout/wege.mjs","text/javascript"]]
+    ]);
+    for (const name of ["board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
+        "layout/baum","layout/platz","layout/review","layout/marken","layout/text","layout/wege","layout/druck"])
+        dateien.set(`/${name}.mjs`,[`${name}.mjs`,"text/javascript"]);
+    if (!dateien.has(url)) return sende(antwort,404,{error:"Nicht gefunden."});
+    const [pfad,typ] = dateien.get(url);
+    const inhalt = readFileSync(new URL("../"+pfad,import.meta.url));
+    antwort.writeHead(200,{"Content-Type":typ+"; charset=utf-8"});
+    antwort.end(inhalt);
+}
+
+async function liesJson(anfrage) {
+    const teile = [];
+    let groesse = 0;
+    for await (const teil of anfrage) {
+        groesse += teil.length;
+        if (groesse>2_000_000) throw Object.assign(Error("Maximal 2 MB."),{status:413});
+        teile.push(teil);
+    }
+    return JSON.parse(Buffer.concat(teile).toString("utf8"));
+}
+
+function sende(antwort,status,inhalt) {
+    antwort.writeHead(status,{"Content-Type":"application/json; charset=utf-8"});
+    antwort.end(JSON.stringify(inhalt));
+}

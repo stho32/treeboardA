@@ -1,0 +1,171 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:#242939;background:#f8f9fc;font:14px/1.45 system-ui,sans-serif;overflow:hidden}
+#flaeche{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+@font-face{font-family:Board;src:url(/schrift.ttf) format("truetype")}
+#zeichnung text{font-family:Board,sans-serif;font-kerning:none;font-variant-ligatures:none;white-space:pre;fill:#162039;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#zeichnung .beschriftung{paint-order:stroke;stroke:#f8f9fc;stroke-width:6;stroke-linejoin:round}
+#zeichnung [data-id]{cursor:move}
+#zeichnung [data-kante]{cursor:pointer}
+#flaeche.hand,#flaeche.hand *{cursor:grab}
+#flaeche.zeichnen,#flaeche.zeichnen *{cursor:crosshair}
+#zeichnung .griff{cursor:ew-resize}
+.leiste{position:fixed;display:flex;align-items:center;gap:4px;padding:6px;border:1px solid #dfe3ed;border-radius:14px;background:white;box-shadow:0 3px 14px #2532540c,0 1px 3px #25325409}
+header{top:18px;left:18px}
+.logo{width:32px;margin:0 7px}
+header div{margin-right:10px;max-width:18vw}
+header strong,small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+small{font-size:11px;color:#68738c}
+button,textarea,input{font:inherit;color:inherit;border:1px solid #dce1ec;background:white;border-radius:8px;padding:7px}
+button{cursor:pointer;background:transparent;border:none;height:36px;min-width:36px;display:grid;place-items:center}
+button:disabled{opacity:.3;cursor:default}
+button:hover:enabled{background:#f0f2f8}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:#eae7ff;color:#5141c7}
+button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+nav,#fehler,#hinweis,#leer{left:50%;transform:translateX(-50%);position:fixed}
+nav{top:18px}
+nav button{width:42px;height:42px}
+#leer{top:45%;text-align:center;pointer-events:none;width:min(90%,420px)}
+h1{font-size:23px;margin:0;letter-spacing:-.7px}
+p{color:#626d84;margin:8px 0 20px}
+#anfang{background:#5545c9;color:white;margin:auto;padding:0 17px;pointer-events:auto}
+#anfang:hover{background:#4938b6}
+aside{right:18px;top:94px;width:232px;max-height:calc(100% - 180px);overflow:auto}
+aside.leiste{display:grid;gap:14px;padding:16px}
+label{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#515e75}
+label:first-of-type{display:block}
+textarea{resize:vertical;width:100%;margin-top:5px;color:#212940;font-size:15px}
+input{width:72px}
+input[type=color]{height:32px;padding:2px}
+#loeschen,#fehler{color:#b03141}
+#loeschen{background:#fff3f4}
+footer{bottom:18px;left:18px}
+#hinweis{bottom:24px;padding:6px 12px;border-radius:9px;color:#4f5970;background:#f8f9fc;text-align:center;pointer-events:none}
+#fehler{top:86px;width:max-content;max-width:95vw;flex-wrap:wrap}
+#fehler button{background:#fff3f4}
+#hauptmenue,#api{top:18px;right:18px}
+#hauptmenue{width:44px;height:44px;justify-content:center}
+body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste),body.betrachter header,#api[popover]:not(:popover-open){display:none}
+#api:popover-open{inset:70px 18px auto auto;margin:0;width:min(278px,94vw);max-height:calc(100dvh - 84px);overflow:auto;flex-direction:column;align-items:stretch;color:inherit;padding:10px;gap:2px;box-shadow:0 10px 38px #24304a26}
+#dateiname{padding:6px 10px 12px;overflow-wrap:anywhere}
+#ansichtsoptionen{border-block:1px solid #e4e7ef;padding:6px 0;margin-bottom:4px}
+#ansichtsoptionen .leiste{position:static;border:0;box-shadow:none;padding:0;gap:2px;justify-content:space-between}
+#ansichtsoptionen #menue{flex-direction:column;align-items:stretch}
+#api:popover-open>:is(button,a),#ansichtsoptionen #menue>:is(button,label):not(#bildschirm){display:flex;justify-content:flex-start;align-items:center;padding:0 10px;min-height:36px;font-size:14px;text-decoration:none;border-radius:8px;cursor:pointer}
+#api:popover-open a:hover,#querwahl:hover{background:#f0f2f8}
+#ansichtsoptionen #zoom{min-width:64px}
+#api a{color:#5545c9}
+#vorschau{bottom:76px;left:50%;transform:translateX(-50%);padding-left:16px;z-index:2;max-width:96vw}
+#annehmen,#gruppieren{background:#5545c9;color:white}
+#zeichnung .markiert>:first-child{stroke:#6653df;stroke-width:3}
+#zeichnung .vorschlag>*:not(text){stroke-dasharray:6 4;stroke:#6754db}
+#menue{bottom:18px;right:18px}
+#detailsZu{background:#5141c7;color:white;padding:0 16px}
+#ebeneninhalt{overflow-wrap:anywhere;display:flex;flex-direction:column;gap:12px}
+#ebeneninhalt>div:empty{display:none}
+#ebeneninhalt>*{flex:none}
+#ebeneninhalt :is(h2,h3,p){margin:0;white-space:pre-line}
+#ebeneninhalt h2{font-size:19px}
+#ebeneninhalt h3{font-size:14px}
+#ebeneninhalt article{padding:12px;border:1px solid #dde2eb;border-radius:12px;display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#ebeneninhalt label{display:flex;gap:6px;align-items:center;font-size:13px;color:#485577}
+#ebeneninhalt :is(select,textarea){min-width:0;flex:1;padding:7px;border-radius:7px;border:1px solid #dce1ec;background:white;font:inherit}
+#ebeneninhalt input{width:auto;accent-color:#5545c9}
+#ebeneninhalt label input:not([type=checkbox]){min-width:0;flex:1}
+#ebeneninhalt #anlegen,#wertSpeichern{justify-items:center;background:#5141c7;color:white}
+#ebeneninhalt button{height:auto;min-height:34px;background:#f1f0fc;color:#4332ac;text-align:left;justify-items:start;padding:8px 11px}
+#ebeneninhalt button:hover{background:#e5e1ff}
+#ebeneninhalt :is(#naechsterBefund,#entscheiden){background:#5545c9;color:white;justify-items:center}
+#ebeneninhalt .vorschlagsbox{border:2px dashed #aa7616;padding:10px;border-radius:8px;background:#fffbeb}
+#ebeneninhalt .kennzahl{background:#f1f4fb;padding:12px;border-radius:10px;font-weight:600;white-space:pre-line}
+#zeichnung [data-ebene]:not([data-ebene=lagebild]){cursor:pointer}
+#zeichnung [data-ebene=lagebild]{cursor:default}
+#zeichnung [data-ebene] text,.papier [data-ebene] text{fill:white;font:bold 12px Board,sans-serif;pointer-events:none}
+#zeichnung [data-ebene][role=button]:is(:focus,:hover) rect{stroke:#19213e;stroke-width:2}
+#weiter{background:#5545c9;color:white;padding:0 12px}
+#weiter:hover{background:#4938b6}
+body.betrachter #hinweis{bottom:76px}
+@media(max-width:850px){
+ body.betrachter #hinweis{display:none}
+}
+#querwahl{gap:7px;padding:0 10px}
+#querwahl input{width:auto;accent-color:#5545c9}
+body.lesen nav,body.lesen #aktionen,body.lesen header button{display:none}
+body.betrachter :is(#bildschirm,#anfang,aside),body:not(.betrachter) :is(#lagetitel,#druckansicht){display:none}
+#lagetitel{pointer-events:none;top:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:10px 18px;text-align:center;font-size:18px;line-height:1.2;letter-spacing:-.3px}
+body:has(#druck:not([hidden])) :is(#lagetitel,#ebenen,#api,#hauptmenue,#ebenenleiste){display:none}
+#ebenenleiste{display:flex;align-items:center;padding:0 10px 4px}
+#ebenenleiste button{padding:0;color:#5141c7}
+#ebenenleiste label{flex:1;justify-content:flex-start;gap:7px;cursor:pointer;padding:8px 0;font-size:14px}
+#ebenenleiste input{width:auto;accent-color:#5545c9}
+#ebenenleiste label:has(:checked){color:#5141c7}
+#ebenenleiste label:has(:disabled){color:#788399;cursor:default}
+#zeichnung text.grundtext,.papier text.grundtext{font-size:13px;font-weight:400;fill:#344155}
+#zeichnung .ziel text.grundtext,.papier .ziel text.grundtext{font-weight:400}
+.vorgaenger{--richtung:#006cae}
+.nachfolger{--richtung:#b54009}
+.fokus{--richtung:#6334cc}
+#zeichnung [data-kante]:is(.vorgaenger,.nachfolger) :is(path:nth-child(2),.spitze),#zeichnung [data-bruecke]:is(.vorgaenger,.nachfolger) path:last-child{stroke:var(--richtung);stroke-width:4;opacity:1;stroke-dasharray:none}
+#zeichnung [data-knoten]:is(.vorgaenger,.nachfolger,.fokus)>:first-child{stroke:var(--richtung);stroke-width:4;stroke-dasharray:none;fill:color-mix(in srgb,var(--richtung) 10%,white)}
+#zeichnung [data-knoten]:is(.vorgaenger,.nachfolger,.fokus)>rect:nth-child(2){fill:color-mix(in srgb,var(--richtung) 22%,white)}
+#zeichnung [data-knoten].fokus>:first-child{stroke-width:5;fill:#eee8ff}
+#zeichnung [data-kante].vorgaenger path:nth-child(2),#zeichnung [data-knoten].vorgaenger>:first-child{stroke-dasharray:10 4}
+#zeichnung [data-kante]:is(.vorgaenger,.nachfolger) .spitze{stroke-width:3}
+@media(max-width:600px){
+ #lagetitel{top:58px;padding:6px 12px;font-size:16px}
+}
+body.lesen #zeichnung [data-id]{cursor:grab}
+body.lesen #zeichnung [data-knoten][role=button]{cursor:pointer}
+#zeichnung .faltzeichen text,.papier .faltzeichen text{font-size:21px;font-weight:700;fill:white;letter-spacing:1px}
+#zeichnung [data-knoten].ziel text,.papier [data-knoten].ziel text{font-weight:700}
+@media(max-width:1260px){body.betrachter #hinweis{bottom:76px}}
+#zeichnung [data-neben] path{opacity:.72}
+#zeichnung [data-neben] path:hover{opacity:1}
+#zeichnung [data-kante].verfolgt path:nth-child(2),#zeichnung .verfolgt:not([data-kante])>:first-child{stroke:#5032da;stroke-width:4;opacity:1}
+#zeichnung [data-kante].verfolgt .spitze{stroke:#5032da;stroke-width:3;opacity:1}
+#zeichnung .vorschlag .spitze{stroke-dasharray:none}
+select{background:white;border:1px solid #dce1ec;border-radius:8px;color:inherit;padding:8px;font:inherit;max-width:100%}
+aside.leiste{gap:6px}
+aside button{background:#f4f4fc;font-size:13px;height:32px}
+dialog{width:min(94vw,480px);max-height:88vh;overflow:auto;border:0;border-radius:16px;box-shadow:0 12px 50px #20233930;color:inherit;padding:22px}
+dialog::backdrop{background:#17163642}
+dialog h2{margin:0 0 18px;font-size:19px}
+dialog label,dialog label:first-of-type{display:flex;gap:12px;margin:9px 0}
+dialog :is(input,select,textarea){width:60%;margin:0}
+dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
+.abschluss{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+#bewertung{width:min(94vw,520px);overflow-wrap:anywhere}
+#bewertung h2{margin-bottom:3px}
+#bewertungStand,#notenfeld p{font-size:13px;color:#596580}
+#bewertungKnoten{margin:18px 0;padding:14px;background:#f3f2fd;border-radius:10px;font-size:16px;white-space:pre-line}
+#bewertungKennung{display:block;color:#5141c7;font-size:13px;margin-bottom:4px}
+#bewertung label{font-weight:600}
+#bewertung textarea{width:100%}
+#bewertung .abschluss{flex-wrap:wrap}
+#bewertungFehler{color:#aa2345}
+#bewertungTasten{margin-top:10px;font-size:12px;color:#596580}
+#ebeneninhalt #lageReset{color:#a7293d;background:#fff2f3;justify-items:center}
+#zeichnung [data-knoten]:focus{outline:4px solid #5133cb;outline-offset:3px}
+#zeichnung [data-knoten].wirdBewertet>:first-child{stroke:#5141c7;stroke-width:5}
+#anwenden,#ausgeben{background:#5545c9;color:white;padding:6px 15px}
+#meldung{color:#aa2345;white-space:pre-line}
+#inhalt button{height:auto;min-height:34px;text-align:left;background:#f4f5ff;margin:3px 0;display:block;width:100%}
+#inhalt p{white-space:pre-wrap;overflow-x:auto}
+#zeichnung text.kopf,.papier text.kopf{font-size:13px;font-weight:600}
+#zeichnung [data-marke]{cursor:pointer}
+.papier text{font-family:Board,sans-serif;white-space:pre;text-anchor:middle;dominant-baseline:central;fill:#162039;font-kerning:none;font-variant-ligatures:none}
+.papier .beschriftung{paint-order:stroke;stroke:white;stroke-width:6}
+#druck{position:fixed;inset:0;z-index:5;overflow:auto;background:#e6e8ed}
+#druckleiste{position:sticky;top:0;flex-wrap:wrap;justify-content:center;gap:12px;border-radius:0}
+#druckinfo{width:100%;text-align:center}
+.papier{display:block;background:white;margin:20px auto;box-shadow:0 2px 12px #19203a25}
+@media(max-width:1100px){nav button{width:36px}#hinweis{bottom:76px}}
+@media(max-width:600px){#menue{bottom:72px}nav button{min-width:28px;width:30px;padding:3px}#hinweis{bottom:132px}}
+@media print{
+ body{overflow:visible;background:white;margin:0;print-color-adjust:exact}
+ body>:not(#druck),#druckleiste{display:none!important}
+ #druck{position:static;background:white;overflow:visible}
+ .papier{margin:0;box-shadow:none;break-after:page}
+ .papier:last-child{break-after:auto}
+}
+@media(max-width:980px){nav{top:84px}aside{top:150px;max-height:calc(100% - 220px)}header div{max-width:44vw}#hinweis{bottom:78px;width:90%}#fehler{top:148px}}

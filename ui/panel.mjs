@@ -1,0 +1,455 @@
+"use strict";
+import {auswertung,kategorien,offen,schwere,statusnamen,skalen} from "./board/ebenen.mjs";
+
+const feld = id=>document.getElementById(id);
+const aktiv = new Set();
+const inhaltDomElement = feld("ebeneninhalt");
+let register = "annotation";
+let ziel;
+let befundId;
+let bewertungskontext;
+let filter = "offen";
+let zeichneNeu;
+let fokussiere;
+
+export function bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung) {
+    zeichneNeu = aktualisiere;
+    fokussiere = fokussiereZiel;
+    bindeBewertung(weiterNachBewertung);
+    for (const eingabeDomElement of feld("ebenenleiste").querySelectorAll("input"))
+        eingabeDomElement.onchange = ()=>schalteEbene(eingabeDomElement.value,eingabeDomElement.checked);
+    feld("detailsZu").onclick = ()=>feld("ebenen").close();
+    feld("ebenen").onclose = ()=>feld("hauptmenue").focus();
+    for (const tasteDomElement of document.querySelectorAll("[data-register]"))
+        tasteDomElement.onclick = ()=>{
+            feld("api").hidePopover();
+            oeffne(tasteDomElement.dataset.register);
+        };
+    feld("zeichnung").addEventListener("click",aktiviereMarke);
+    feld("zeichnung").addEventListener("keydown",ereignis=>{
+        if (["Enter"," "].includes(ereignis.key)) aktiviereMarke(ereignis);
+    });
+}
+
+function schalteEbene(ebene,anzeigen) {
+    if (anzeigen) aktiv.add(ebene);
+    else aktiv.delete(ebene);
+    zeichneNeu();
+}
+
+function aktiviereMarke(ereignis) {
+    const markeDomElement = ereignis.target.closest("[data-ebene]");
+    if (!markeDomElement) return;
+    ereignis.preventDefault();
+    const {ebene,ziel:id} = markeDomElement.dataset;
+    if (ebene==="lagebild") return;
+    oeffne(ebene,id);
+}
+
+function oeffne(ebene,id) {
+    register = ebene;
+    feld("ebenen").showModal();
+    befundId = undefined;
+    ziel = id;
+    zeichneNeu();
+    inhaltDomElement.scrollTop = 0;
+    inhaltDomElement.querySelector("input:enabled")?.focus();
+}
+
+export function waehleRegister(ebene) {
+    ziel = befundId = undefined;
+    feld("ebenen").close();
+    if (ebene!=="lagebild") return;
+    register = ebene;
+    aktiv.add(register);
+}
+
+export function lageauswahl(board) {
+    const stand = board.assessments?.[0];
+    const gruende = new Map();
+    if (stand && aktiv.has("lagebild")) {
+        for (const e of stand.entries) {
+            if (e.note?.trim()) gruende.set(e.targetId,e.note.trim());
+        }
+    }
+    return {stand,gruende};
+}
+
+export function zeigeEbenen(board,bild,vorschau,{stand}) {
+    const titelDomElement = feld("lagetitel");
+    titelDomElement.hidden = !stand || !aktiv.has("lagebild");
+    titelDomElement.textContent = "";
+    if (!titelDomElement.hidden) {
+        bild.lagetitel = stichtag(stand);
+        titelDomElement.textContent = bild.lagetitel;
+    }
+    const verfuegbar = {annotation:board.notes,validierung:board.findings,lagebild:board.assessments};
+    for (const eingabeDomElement of feld("ebenenleiste").querySelectorAll("input")) {
+        const ebene = eingabeDomElement.value;
+        eingabeDomElement.disabled = !verfuegbar[ebene]?.length;
+        eingabeDomElement.checked = !eingabeDomElement.disabled && aktiv.has(ebene);
+        eingabeDomElement.parentElement.title = "";
+        if (eingabeDomElement.disabled) eingabeDomElement.parentElement.title = "Für diese Ebene liegen noch keine Daten vor.";
+    }
+    const anlegen = !vorschau && board.nodes.length>0;
+    if (!stand && !anlegen) feld("ebenen").close();
+    for (const tasteDomElement of document.querySelectorAll("[data-register]")) {
+        const ebene = tasteDomElement.dataset.register;
+        tasteDomElement.disabled = !verfuegbar[ebene]?.length && !(ebene==="lagebild" && anlegen);
+    }
+    bewertungskontext = undefined;
+    if (!feld("ebenen").open && !aktiv.size) return;
+    bild.bewerten = aktiv.has("lagebild") && !!stand && !vorschau;
+    const werte = auswertung(board,stand);
+    if (bild.bewerten) bewertungskontext = {board,werte,stand};
+    if (feld("ebenen").open) {
+        inhaltDomElement.replaceChildren();
+        if (register==="annotation") notizen(board);
+        else if (register==="validierung") pruefung(board,werte,vorschau);
+        else if (!stand) erstesLagebild(board);
+        else lagebild(board,stand,vorschau);
+    }
+    return markierungen(board,bild,werte,stand);
+}
+
+function text(tag,inhalt,elternDomElement=inhaltDomElement) {
+    const teilDomElement = document.createElement(tag);
+    teilDomElement.textContent = inhalt;
+    elternDomElement.append(teilDomElement);
+    return teilDomElement;
+}
+
+function taste(titel,aktion,elternDomElement) {
+    const tasteDomElement = text("button",titel,elternDomElement);
+    tasteDomElement.type = "button";
+    tasteDomElement.onclick = aktion;
+    return tasteDomElement;
+}
+
+function auswahl(id,titel,optionen,wert,aktion,elternDomElement) {
+    const listeDomElement = text("select","",text("label",titel,elternDomElement));
+    listeDomElement.id = id;
+    for (const [schluessel,name] of optionen) listeDomElement.add(new Option(name,schluessel));
+    listeDomElement.value = wert;
+    listeDomElement.onchange = ()=>aktion(listeDomElement.value);
+}
+
+function bezeichnung(board,id) {
+    const kante = board.edges.find(k=>k.id===id);
+    if (kante) return `${kante.from} → ${kante.to}`;
+    return id;
+}
+
+function springe(id) {
+    ziel = id;
+    fokussiere(id);
+    inhaltDomElement.scrollTop = 0;
+}
+
+function notizen(board) {
+    if (ziel) taste("Alle Annotationen",()=>oeffne(register));
+    for (const n of board.notes.filter(n=>!ziel || n.targetId===ziel)) {
+        const karteDomElement = text("article","");
+        taste(bezeichnung(board,n.targetId),()=>springe(n.targetId),karteDomElement);
+        text("h3",kategorien[n.kind],karteDomElement);
+        const stand = board.assessments?.find(s=>s.id===n.assessmentId);
+        if (stand) text("p",stichtag(stand),karteDomElement);
+        text("p",n.text,karteDomElement);
+    }
+}
+
+function pruefung(board,werte,vorschau) {
+    const alle = board.findings;
+    const geprueft = new Set(alle.map(f=>f.targetId)).size;
+    text("div",`${alle.filter(offen).length} offen · ${geprueft} von ${board.nodes.length+board.edges.length} Elementen geprüft`).className = "kennzahl";
+    const ast = werte.get(ziel);
+    if (ast) {
+        text("p",`${bezeichnung(board,ziel)} · ${ast.geprueft}/${ast.umfang} geprüft · ${ast.offen.length} offen`);
+        taste("Gesamter Baum",()=>oeffne(register));
+    }
+    auswahl("prueffilter","Status",[["offen","Offen"],["entschieden","Entschieden"],["passed","Ohne Einwand"],["alle","Alle"]],filter,wert=>{
+        filter = wert;
+        befundId = undefined;
+        zeichneNeu();
+    });
+    let grundlage = alle;
+    if (ast) grundlage = ast.alle;
+    const liste = grundlage.filter(passtZumFilter);
+    const aktuell = alle.find(f=>f.id===befundId);
+    const weiterDomElement = taste("Nächster Befund",()=>{
+        const index = liste.indexOf(aktuell);
+        zeigeBefund(liste[(index+1)%liste.length]);
+    });
+    weiterDomElement.id = "naechsterBefund";
+    weiterDomElement.disabled = !liste.length;
+    if (aktuell) befundkarte(board,aktuell,vorschau);
+    else if (ast && liste.length===1) befundkarte(board,liste[0],vorschau);
+    for (const f of liste)
+        taste(`${bezeichnung(board,f.targetId)} · ${schwere[f.severity]} · ${f.criterion}`,()=>zeigeBefund(f));
+    if (!liste.length) text("p","Keine weiteren Befunde für diesen Filter.");
+}
+
+function passtZumFilter(f) {
+    if (filter==="alle") return true;
+    if (filter==="offen") return offen(f);
+    if (filter==="passed") return f.status==="passed";
+    return !offen(f) && f.status!=="passed";
+}
+
+function zeigeBefund(f) {
+    befundId = f.id;
+    fokussiere(f.targetId);
+    inhaltDomElement.scrollTop = 0;
+}
+
+function befundkarte(board,f,vorschau) {
+    const karteDomElement = text("article","");
+    text("h3",`${bezeichnung(board,f.targetId)} · ${f.criterion}`,karteDomElement);
+    text("strong",f.question,karteDomElement);
+    if (f.counterexample) text("p","Gegenbeispiel: "+f.counterexample,karteDomElement);
+    if (f.recommendation) text("p","Empfehlung: "+f.recommendation,karteDomElement);
+    if (f.proposal) text("div","Vorschlag: "+f.proposal,karteDomElement).className = "vorschlagsbox";
+    for (const h of f.history)
+        text("p",`${new Date(h.date).toLocaleString("de-DE")} · ${statusnamen[h.status]} ${h.reason}`,karteDomElement);
+    if (vorschau) return;
+    let status = f.status;
+    auswahl("entscheidung","Status",Object.entries(statusnamen),status,wert=>{status = wert;},karteDomElement);
+    const grundDomElement = text("textarea","",karteDomElement);
+    grundDomElement.id = "begruendung";
+    grundDomElement.placeholder = "Begründung";
+    const fehlerDomElement = text("div","",karteDomElement);
+    taste("Entscheidung speichern",async ()=>{
+        const operation = {op:"reviewFinding",id:f.id,status,reason:grundDomElement.value};
+        try {
+            const antwort = await fetch("/api/changes",{method:"POST",headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({baseRevision:board.revision,operations:[operation]})});
+            if (!antwort.ok) throw Error((await antwort.json()).error);
+        } catch (fehler) {
+            fehlerDomElement.textContent = fehler.message;
+        }
+    },karteDomElement).id = "entscheiden";
+}
+
+function stichtag(stand) {
+    return "Lagebild zum "+stand.date.split("-").reverse().join(".");
+}
+
+function datumsfeld(id,datum) {
+    const tagDomElement = text("input","",text("label","Lagebild zum Stichtag"));
+    tagDomElement.id = id;
+    tagDomElement.type = "date";
+    tagDomElement.required = true;
+    tagDomElement.value = datum;
+    return tagDomElement;
+}
+
+function erstesLagebild(board) {
+    const tagDomElement = datumsfeld("neuerTag",new Date().toLocaleDateString("sv-SE"));
+    const namen = {schulnoten:"Schulnoten (1–6)",ampel3:"Ampel",grade4:"Vier Abstufungen",stufen5:"5 ist am besten",stufen10:"10 ist am besten"};
+    let scale = "schulnoten";
+    auswahl("skala","Skala",Object.entries(namen),scale,wert=>{scale = wert;});
+    speichertaste("anlegen","Lagebild anlegen",board.revision,()=>({
+        op:"addAssessment",id:crypto.randomUUID(),date:tagDomElement.value,scale,entries:[]
+    }));
+}
+
+function lagebild(board,stand,vorschau) {
+    const tagDomElement = datumsfeld("stichtag",stand.date);
+    tagDomElement.disabled = vorschau;
+    const speichernDomElement = speichertaste("datumSpeichern","Stichtag speichern",board.revision,()=>({
+        op:"update",id:stand.id,date:tagDomElement.value
+    }));
+    speichernDomElement.hidden = true;
+    tagDomElement.oninput = ()=>{
+        speichernDomElement.hidden = tagDomElement.value===stand.date || !tagDomElement.validity.valid;
+    };
+    if (!vorschau) resetTaste(board,stand);
+}
+
+function resetTaste(board,stand) {
+    const fehlerDomElement = text("div","");
+    const resetDomElement = taste("Lagebild zurücksetzen",async ()=>{
+        if (!confirm("Alle Noten und Begründungen löschen und den Stichtag auf heute setzen?")) return;
+        resetDomElement.disabled = true;
+        const heute = new Date().toLocaleDateString("sv-SE");
+        try {
+            await sendeAenderung(board.revision,{op:"update",id:stand.id,date:heute,entries:[],note:""});
+        } catch (fehler) {
+            fehlerDomElement.textContent = fehler.message;
+            resetDomElement.disabled = false;
+        }
+    });
+    resetDomElement.id = "lageReset";
+}
+
+function bindeBewertung(weiterNachBewertung) {
+    const dialogDomElement = feld("bewertung");
+    feld("bewertungAbbrechen").onclick = ()=>dialogDomElement.close();
+    dialogDomElement.oncancel = ereignis=>{
+        if (feld("wertSpeichern").disabled) ereignis.preventDefault();
+    };
+    dialogDomElement.onkeydown = ereignis=>{
+        if (!(ereignis.ctrlKey || ereignis.metaKey)) return;
+        if (!["Enter","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(ereignis.key)) return;
+        ereignis.preventDefault();
+        if (ereignis.repeat || feld("wertSpeichern").disabled) return;
+        dialogDomElement.dataset.richtung = ereignis.key;
+        feld("wertSpeichern").click();
+        delete dialogDomElement.dataset.richtung;
+    };
+    dialogDomElement.onclose = ()=>{
+        feld("notenfeld").replaceChildren();
+        feld("notenformular").onsubmit = null;
+        feld("zeichnung").querySelector(".wirdBewertet")?.classList.remove("wirdBewertet");
+        const {id,richtung,gespeichert} = dialogDomElement.rueckkehr;
+        weiterNachBewertung(id,richtung,gespeichert);
+    };
+}
+
+export function waehleBewertung(id) {
+    if (!bewertungskontext || feld("bewertung").open) return;
+    const {board,werte,stand} = bewertungskontext;
+    feld("bewertung").rueckkehr = {id};
+    const wert = werte.get(id);
+    const box = board.nodes.find(n=>n.id===id);
+    feld("bewertungStand").textContent = stichtag(stand);
+    feld("bewertungKennung").textContent = `${box.label || id} · ${note(wert)}`;
+    feld("bewertungText").textContent = box.text;
+    feld("bewertungFehler").textContent = "";
+    feld("notenfeld").replaceChildren();
+    const stufen = skalen[stand.scale];
+    const eingabeDomElement = notenfeld(stufen,wert.eintrag?.value);
+    const hatKinder = wert.ids.length>1;
+    let standard = "Unbewertet";
+    if (hatKinder) standard = "Automatisch aus Unterknoten";
+    eingabeDomElement.placeholder = standard;
+    const grundDomElement = feld("warum");
+    grundDomElement.value = wert.eintrag?.note || "";
+    feld("notenformular").onsubmit = ereignis=>{
+        ereignis.preventDefault();
+        let value;
+        if (eingabeDomElement.value!=="") {
+            value = eingabeDomElement.valueAsNumber;
+            if (typeof stufen[0]==="string") value = stufen[value-1];
+        }
+        const eintrag = {...wert.eintrag,targetId:id,value,checked:stand.date,note:grundDomElement.value};
+        if (hatKinder) eintrag.graded = value!=null;
+        const entries = stand.entries.filter(e=>e.targetId!==id);
+        speichereBewertung(board.revision,{op:"update",id:stand.id,entries:[...entries,eintrag]});
+    };
+    for (const knotenDomElement of feld("zeichnung").querySelectorAll("[data-knoten]"))
+        if (knotenDomElement.dataset.id===id) knotenDomElement.classList.add("wirdBewertet");
+    feld("bewertung").showModal();
+    eingabeDomElement.focus();
+    eingabeDomElement.select();
+}
+
+async function speichereBewertung(baseRevision,operation) {
+    if (feld("wertSpeichern").disabled) return;
+    feld("wertSpeichern").disabled = feld("bewertungAbbrechen").disabled = true;
+    try {
+        const dialogDomElement = feld("bewertung");
+        const richtung = dialogDomElement.dataset.richtung;
+        const gespeichert = await sendeAenderung(baseRevision,operation);
+        Object.assign(dialogDomElement.rueckkehr,{richtung,gespeichert});
+        dialogDomElement.close();
+    } catch (fehler) {
+        feld("bewertungFehler").textContent = fehler.message;
+    } finally {
+        feld("wertSpeichern").disabled = feld("bewertungAbbrechen").disabled = false;
+    }
+}
+
+function notenfeld(stufen,wert) {
+    const eingabeDomElement = text("input","",text("label",`Note (1–${stufen.length})`,feld("notenfeld")));
+    eingabeDomElement.id = "wert";
+    eingabeDomElement.type = "number";
+    eingabeDomElement.min = "1";
+    eingabeDomElement.max = String(stufen.length);
+    eingabeDomElement.step = "0.1";
+    eingabeDomElement.inputMode = "decimal";
+    if (typeof stufen[0]==="string") {
+        eingabeDomElement.step = "1";
+        text("p",stufen.map((stufe,i)=>`${i+1} = ${stufe}`).join(" · "),feld("notenfeld"));
+        if (wert!=null) eingabeDomElement.value = stufen.indexOf(wert)+1;
+    } else if (wert!=null) eingabeDomElement.value = wert;
+    return eingabeDomElement;
+}
+
+function speichertaste(id,titel,baseRevision,operation) {
+    const fehlerDomElement = text("div","");
+    const tasteDomElement = taste(titel,async ()=>{
+        tasteDomElement.disabled = true;
+        try {
+            await sendeAenderung(baseRevision,operation());
+        } catch (fehler) {
+            fehlerDomElement.textContent = fehler.message;
+            tasteDomElement.disabled = false;
+        }
+    });
+    tasteDomElement.id = id;
+    return tasteDomElement;
+}
+
+async function sendeAenderung(baseRevision,operation) {
+    const antwort = await fetch("/api/changes",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({baseRevision,operations:[operation]})});
+    if (!antwort.ok) throw Error((await antwort.json()).error);
+    return antwort.json();
+}
+
+function note(wert) {
+    if (wert.note===null) return "Unbewertet";
+    return "Note "+wert.note.toFixed(1).replace(".",",");
+}
+
+function zusammenfassung(wert) {
+    let index = "Lageindex: offen";
+    if (wert.index!==null) index = `Lageindex ${wert.index}`;
+    return `${index} · ${wert.kritisch} kritisch\n${wert.bewertet} von ${wert.anzahl} bewertet`;
+}
+
+function markierungen(board,bild,werte,stand) {
+    const marken = new Map();
+    for (const {id} of [...bild.nodes,...bild.edges]) {
+        const liste = [];
+        const wert = werte.get(id);
+        if (aktiv.has("lagebild") && stand && wert.ids) liste.push(lagemarke(wert));
+        if (aktiv.has("validierung") && board.findings?.length) {
+            const befunde = wert.alle.filter(f=>f.targetId===id || bild.eingeklappt.has(id));
+            if (befunde.length || bild.eingeklappt.has(id)) liste.push(pruefmarke(wert,befunde,bild.eingeklappt.has(id)));
+        }
+        if (aktiv.has("annotation")) {
+            const notizen = board.notes?.filter(n=>n.targetId===id);
+            if (notizen?.length) liste.push({ebene:"annotation",kurz:"N"+notizen.length,farbe:"#5141bf",titel:notizen.map(n=>n.text).join("\n").slice(0,240)});
+        }
+        if (liste.length) marken.set(id,liste);
+    }
+    return marken;
+}
+
+function lagemarke(wert) {
+    let palette = {farbe:"#687388",flaeche:"#edf0f5",kopf:"#d8dee8"};
+    let kurz = "–";
+    if (wert.index!==null) {
+        palette = {farbe:"#087564",flaeche:"#cef3df",kopf:"#a1e2c2"};
+        if (wert.index<80) palette = {farbe:"#906009",flaeche:"#fff0b8",kopf:"#ffda79"};
+        if (wert.note>=3.5) palette = {farbe:"#b83442",flaeche:"#ffd9d9",kopf:"#ffb4b8"};
+        kurz = note(wert).slice(5);
+    }
+    let titel = note(wert)+" · "+zusammenfassung(wert);
+    const grund = wert.eintrag?.note?.trim();
+    if (grund) titel += "\n"+grund;
+    return {ebene:"lagebild",kurz,...palette,titel};
+}
+
+function pruefmarke(wert,befunde,geschlossen) {
+    const offene = wert.offen.filter(f=>befunde.includes(f));
+    const farben = {objection:"#b83442",question:"#b84b09",suggestion:"#906807",pass:"#087564"};
+    let farbe = "#087564";
+    let kurz = "OK";
+    if (!befunde.length) {farbe = "#687388";kurz = "?";}
+    if (offene.length) {farbe = farben[offene[0].severity];kurz = "!"+offene.length;}
+    if (geschlossen) kurz += ` ${wert.geprueft}/${wert.umfang}`;
+    return {ebene:"validierung",kurz,farbe,titel:`${offene.length} offen · ${befunde.map(f=>f.question).join("\n")}`};
+}

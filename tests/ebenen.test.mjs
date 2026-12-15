@@ -1,0 +1,62 @@
+"use strict";
+import test from "node:test";
+import assert from "node:assert/strict";
+import {entwirf} from "../board/operationen.mjs";
+import {auswertung} from "../board/ebenen.mjs";
+
+const leer = {nodes:[],edges:[],groups:[],strokes:[]};
+const aendere = (board,...operations)=>entwirf(board,{operations});
+const basis = aendere(leer,...["GOAL","a","b","c"].map((id,i)=>({op:"addNode",id,x:200*i,y:200,text:id})),
+    ...["a","b","c"].map(from=>({op:"addEdge",id:"p"+from,from,to:"GOAL"})),
+    {op:"addEdge",id:"quer",role:"secondary",from:"a",to:"b"});
+const stand = {op:"addAssessment",id:"heute",subject:"Werk",date:"2026-10-12",scale:"ampel3",
+    entries:[{targetId:"a",value:"grün"},{targetId:"b",value:"rot"}]};
+
+test("S73: Zehntelnoten fließen in Schnitt, Verteilung und Lageindex ein",()=>{
+    const bild = {...stand,scale:"schulnoten",entries:[{targetId:"a",value:2.3},{targetId:"b",value:3.5}]};
+    const ziel = auswertung(aendere(basis,bild),bild).get("GOAL");
+    assert.equal(ziel.note,2.9);
+    assert.equal(ziel.index,62);
+    assert.equal(ziel.kritisch,1);
+    assert.deepEqual(ziel.verteilung,[{wert:2.3,anzahl:1},{wert:3.5,anzahl:1}]);
+    for (const value of [0.9,6.1,2.35,"2.3"])
+        assert.throws(()=>aendere(basis,{...bild,entries:[{targetId:"a",value}]}),/Bewertung/);
+});
+
+test("S54–60: Befunde und Notizen an Pfeilen, Statusverlauf und Schutz vor falschen Verweisen",()=>{
+    const notiz = {op:"addNote",id:"text",kind:"workshop",text:"Rückfrage",targetId:"quer"};
+    const befund = {op:"addFinding",id:"f",targetId:"quer",criterion:"Notwendigkeit",severity:"objection",question:"Ist a notwendig?"};
+    const mit = aendere(basis,notiz,befund);
+    assert.throws(()=>aendere(basis,{...notiz,targetId:"fehlt"}),/Ziel/);
+    assert.throws(()=>aendere(mit,{op:"reviewFinding",id:"f",status:"rejected"}),/Begründung/);
+    const entscheidung = aendere(mit,{op:"reviewFinding",id:"f",status:"rejected",reason:"Beleg vorhanden"},
+        {op:"update",id:"text",text:"Geklärt"});
+    assert.equal(entscheidung.findings[0].history.at(-1).reason,"Beleg vorhanden");
+    assert.equal(entscheidung.notes[0].text,"Geklärt");
+    assert.equal(auswertung(mit).get("GOAL").offen.length,1);
+    assert.equal(auswertung(entscheidung).get("GOAL").offen.length,0);
+    assert.equal(auswertung(entscheidung).get("GOAL").geprueft,1);
+    assert.equal(aendere(entscheidung,{op:"remove",id:"text"}).notes.length,0);
+    assert.deepEqual(entscheidung.nodes,basis.nodes);
+});
+
+test("S76: Pro Datei ein Lagebild, jede bewertete Bedingung genau einmal",()=>{
+    const alt = {...stand,id:"alt",date:"2026-10-01",entries:[{targetId:"a",value:"rot"},{targetId:"b",value:"rot"}]};
+    const board = aendere(basis,stand);
+    assert.throws(()=>aendere(board,{...alt,subject:"Anderes Team"}),/Lagebild/);
+    const werte = auswertung(board,stand);
+    const ziel = werte.get("GOAL");
+    assert.equal(ziel.index,50);
+    assert.equal(ziel.note,3.5);
+    assert.equal(ziel.kritisch,1);
+    assert.equal(ziel.anzahl,3);
+    assert.equal(ziel.bewertet,2);
+    assert.equal(aendere(board,{op:"update",id:stand.id,date:alt.date}).assessments[0].date,alt.date);
+    assert.equal(werte.get("c").index,null);
+    assert.throws(()=>aendere(basis,{...stand,entries:[{targetId:"a",value:5}]}),/Bewertung/);
+    assert.throws(()=>aendere(basis,{...stand,entries:[{targetId:"fehlt",value:"rot"}]}),/Ziel/);
+    for (const [scale,value,index] of [["grade4","1. Abstufung",83],["schulnoten",1,100],["stufen5",3,50],["stufen10",1,0]]) {
+        const bild = aendere(basis,{...stand,scale,entries:[{targetId:"a",value}]});
+        assert.equal(auswertung(bild,bild.assessments[0]).get("GOAL").index,index);
+    }
+});

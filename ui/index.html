@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whiteboard</title>
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
+<link rel="stylesheet" href="/board.css">
+<body class="betrachter lesen">
+<svg id="flaeche" aria-label="Zeichenfläche">
+ <defs>
+  <pattern id="raster" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#d2d7e2"/></pattern>
+ </defs>
+ <rect width="100%" height="100%" fill="url(#raster)"/>
+ <g id="zeichnung"></g>
+</svg>
+<header class="leiste">
+ <svg class="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#5545c9"/><path d="M7 10l5 13 4-9 4 9 5-13" stroke="white" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg>
+ <div><strong id="name">Whiteboard</strong><small id="status" role="status">Laden …</small></div>
+ <button type="button" id="zurueck" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12M9 5l-5 5 5 5"/></svg></button>
+ <button type="button" id="vor" title="Wiederholen (Strg+Y)" aria-label="Wiederholen" disabled><svg viewBox="0 0 24 24"><path d="M20 10H10a6 6 0 0 0 0 12M15 5l5 5-5 5"/></svg></button>
+</header>
+<button type="button" class="leiste" id="hauptmenue" popovertarget="api" aria-label="Hauptmenü" title="Hauptmenü">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+</button>
+<div class="leiste" id="api" popover>
+ <strong id="dateiname"></strong>
+ <div id="ebenenleiste">
+  <label><input type="checkbox" value="lagebild" title="Lagebild anzeigen und per Klick auf einen Knoten bewerten" disabled>Lagebild</label>
+  <button type="button" data-register="lagebild" aria-haspopup="dialog" aria-controls="ebenen" aria-label="Lagebild bearbeiten" title="Lagebild bearbeiten" disabled>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L9 19zM14 6l4 4"/></svg>
+  </button>
+ </div>
+ <div id="ansichtsoptionen"></div>
+ <button type="button" id="druckansicht" title="Sichtbares Diagramm drucken">Drucken</button>
+ <button type="button" id="adresse" title="Lokale API-Adresse kopieren">API kopieren</button>
+ <a href="/api/docs" target="_blank" rel="noopener">Doku</a>
+</div>
+<dialog id="ebenen" aria-labelledby="detailtitel">
+ <h2 id="detailtitel">Lagebild</h2>
+ <div id="ebeneninhalt"></div>
+ <div class="abschluss"><button type="button" id="detailsZu">Schließen</button></div>
+</dialog>
+<h1 id="lagetitel" class="leiste" hidden></h1>
+<div class="leiste" id="vorschau" hidden>
+ <span>Vorschau</span>
+ <button type="button" id="annehmen">Übernehmen</button>
+ <button type="button" id="verwerfen">Verwerfen</button>
+</div>
+<nav class="leiste" aria-label="Werkzeuge">
+ <button type="button" data-werkzeug="wahl" aria-label="Auswahl" title="Auswahl (V)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 3l16 9-7 1-3 7z"/></svg></button>
+ <button type="button" data-werkzeug="hand" aria-label="Ansicht verschieben" title="Ansicht verschieben (Leertaste)"><svg viewBox="0 0 24 24"><path d="M7 13V6a1.5 1.5 0 0 1 3 0v5-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-13 4l-4-7q0-3 3-1z"/></svg></button>
+ <button type="button" data-werkzeug="rect" aria-label="Rechteck" title="Rechteck (R)"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
+ <button type="button" data-werkzeug="ellipse" aria-label="Ellipse" title="Ellipse (E)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="8"/></svg></button>
+ <button type="button" data-werkzeug="diamond" aria-label="Raute" title="Raute (D)"><svg viewBox="0 0 24 24"><path d="M12 2l10 10-10 10L2 12z"/></svg></button>
+ <button type="button" data-werkzeug="pfeil" aria-label="Pfeil" title="Pfeil (P)"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M9 4h11v11"/></svg></button>
+ <button type="button" data-werkzeug="text" title="Freitext" aria-label="Freitext"><svg viewBox="0 0 24 24"><path d="M4 7V4h16v3M12 4v16M8 20h8"/></svg></button>
+ <button type="button" data-werkzeug="linie" title="Linie" aria-label="Linie"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg></button>
+ <button type="button" data-werkzeug="stift" title="Stift" aria-label="Stift"><svg viewBox="0 0 24 24"><path d="M3 21l2-6L17 3q2-2 4 2L9 19zM15 5l4 4M5 15l4 4"/></svg></button>
+</nav>
+<div class="leiste" id="menue">
+ <select id="aktionen" aria-label="Board-Menü">
+  <option value="">Board</option>
+  <option value="vorlagen">Vorlagen</option>
+  <option value="klassen">Klassen</option>
+  <option value="kreise">Nummernkreise</option>
+  <option value="layout">Anordnen</option>
+  <option value="spannung">Spannungsgruppen</option>
+  <option value="pruefen">Layout prüfen</option>
+  <option value="noten">Fußnoten</option>
+  <option value="drucken">Drucken</option>
+ </select>
+ <button type="button" id="alleZu" hidden>Alles einklappen</button>
+ <button type="button" id="weiter" hidden>Nächste Ebene</button>
+ <button type="button" id="alleAuf" hidden>Alle ausklappen</button>
+ <label id="querwahl" hidden title="Querverbindungen anzeigen und aufwärts ausrichten"><input type="checkbox" id="quer" checked> Querverbindungen</label>
+ <button type="button" id="bildschirm">Nur lesen</button>
+</div>
+<dialog id="dialog">
+ <form id="formular">
+  <h2></h2>
+  <div id="inhalt"></div>
+  <p id="meldung" role="alert"></p>
+  <div class="abschluss"><button type="button" id="schliessen">Schließen</button><button type="submit" id="anwenden">Übernehmen</button></div>
+ </form>
+</dialog>
+<dialog id="bewertung" aria-labelledby="bewertungTitel">
+ <form id="notenformular">
+  <h2 id="bewertungTitel">Lagebild bearbeiten</h2>
+  <div id="bewertungStand"></div>
+  <div id="bewertungKnoten"><strong id="bewertungKennung"></strong><div id="bewertungText"></div></div>
+  <div id="notenfeld"></div>
+  <label for="warum">Begründung</label>
+  <textarea id="warum" rows="4" placeholder="Warum diese Note?"></textarea>
+  <div id="bewertungFehler" role="alert"></div>
+  <div id="bewertungTasten">Strg + Pfeiltaste · Speichern und nächste Box in Pfeilrichtung öffnen</div>
+  <div class="abschluss">
+   <button type="button" id="bewertungAbbrechen">Abbrechen (Esc)</button>
+   <button type="submit" id="wertSpeichern" aria-keyshortcuts="Control+Enter Meta+Enter">Speichern (Strg+Enter)</button>
+  </div>
+ </form>
+</dialog>
+<section id="druck" hidden>
+ <div id="druckleiste" class="leiste">
+  <select id="format" aria-label="Papierformat"><option>A0</option><option>A1</option><option>A2</option><option>A3</option><option selected>A4</option><option>A5</option></select>
+  <select id="lage" aria-label="Ausrichtung"><option value="auto">Automatisch</option><option value="portrait">Hochformat</option><option value="landscape">Querformat</option></select>
+  <select id="modus" aria-label="Drucklayout"><option value="keep">Anordnung beibehalten</option><option value="layout">Für Seite anordnen</option></select>
+  <label>Rand (mm) <input type="number" id="rand" min="0" max="50" value="10"></label>
+  <label><input type="checkbox" id="mehrseitig"> Mehrseitig</label>
+  <button type="button" id="ausgeben">Drucken / PDF</button>
+  <button type="button" id="zurueckZumBoard">Zurück</button>
+  <output id="druckinfo"></output>
+ </div>
+ <div id="seiten"></div>
+</section>
+<section id="leer" hidden>
+ <h1>Dein Whiteboard ist leer</h1>
+ <p>Erstelle das Diagramm per API. Adresse und Dokumentation findest du oben rechts.</p>
+ <button type="button" id="anfang">Erste Aussage erstellen</button>
+</section>
+<aside class="leiste" hidden>
+ <strong id="art"></strong>
+ <label>Text<textarea id="text" rows="4" placeholder="Text eingeben"></textarea></label>
+ <label id="breite">Max. Textbreite (px)<input id="maxWidth" type="number" min="60" max="2000" step="1"></label>
+ <label id="fuellung">Füllung<input id="fill" type="color"></label>
+ <label>Kontur<input id="stroke" type="color"></label>
+ <button type="button" id="kennung">Klasse und Nummer</button>
+ <button type="button" id="fixierung">Fixieren</button>
+ <button type="button" id="rolle">Pfeilrolle wechseln</button>
+ <button type="button" id="anmerkung">Anmerkung</button>
+ <button type="button" id="logik">UND / ODER</button>
+ <button type="button" id="gruppieren" hidden>Gruppieren</button>
+ <label hidden>Gruppenname<input id="gruppenname" placeholder="Rahmen beschriften"></label>
+ <button type="button" id="aufloesen" hidden>Gruppe auflösen</button>
+ <button id="loeschen" type="button">Löschen</button>
+</aside>
+<div class="leiste" id="fehler" role="alert" hidden>
+ <span></span><button type="button" id="erneut">Erneut speichern</button>
+ <button type="button" id="kopie">Kopie sichern</button>
+ <button type="button" id="laden">Datei neu laden</button>
+</div>
+<footer class="leiste">
+ <button type="button" id="kleiner" aria-label="Verkleinern">−</button>
+ <button type="button" id="zoom" title="Originalgröße">100 %</button>
+ <button type="button" id="groesser" aria-label="Vergrößern">+</button>
+ <button type="button" id="passen">Einpassen</button>
+</footer>
+<output id="hinweis"></output>
+<script type="module" src="/board.mjs"></script>
+</body>
+</html>
