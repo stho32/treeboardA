@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "team:goal",
+      "shape": "rect",
+      "text": "Software lässt sich sicher ändern",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "goal",
+      "numberRangeId": "goal",
+      "number": 1,
+      "label": "GOAL 01",
+      "header": "GOAL 01",
+      "headerColor": "#cec6ff",
+      "role": "goal",
+      "x": 380,
+      "y": 100,
+      "width": 226,
+      "height": 76
+    },
+    {
+      "id": "team:factor1",
+      "shape": "rect",
+      "text": "Der Code ist verständlich",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "factor",
+      "numberRangeId": "csf",
+      "number": 1,
+      "label": "CSF 01",
+      "header": "CSF 01",
+      "headerColor": "#ade6d5",
+      "role": "factor1",
+      "x": 230,
+      "y": 290,
+      "width": 225,
+      "height": 56
+    },
+    {
+      "id": "team:factor2",
+      "shape": "rect",
+      "text": "Fehler fallen früh auf",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "factor",
+      "numberRangeId": "csf",
+      "number": 2,
+      "label": "CSF 02",
+      "header": "CSF 02",
+      "headerColor": "#ade6d5",
+      "role": "factor2",
+      "x": 530,
+      "y": 290,
+      "width": 190,
+      "height": 56
+    },
+    {
+      "id": "team:condition1",
+      "shape": "rect",
+      "text": "Das Team nutzt gemeinsame Fachbegriffe",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "condition",
+      "numberRangeId": "nc",
+      "number": 1,
+      "label": "NC 01",
+      "header": "NC 01",
+      "headerColor": "#c1d9ff",
+      "role": "condition1",
+      "x": 230,
+      "y": 480,
+      "width": 231,
+      "height": 76
+    },
+    {
+      "id": "team:condition2",
+      "shape": "rect",
+      "text": "Beispiele beschreiben das erwartete Verhalten",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "condition",
+      "numberRangeId": "nc",
+      "number": 2,
+      "label": "NC 02",
+      "header": "NC 02",
+      "headerColor": "#c1d9ff",
+      "role": "condition2",
+      "x": 530,
+      "y": 480,
+      "width": 232,
+      "height": 76
+    },
+    {
+      "id": "workshop",
+      "shape": "rect",
+      "text": "Fachbereich und Entwicklung erarbeiten Beispiele gemeinsam",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 245,
+      "classId": "solution",
+      "numberRangeId": "l",
+      "number": 1,
+      "label": "L 01",
+      "header": "L 01",
+      "headerColor": "#a1e2c2",
+      "width": 258,
+      "height": 96,
+      "x": 297.33333333333337,
+      "y": 652
+    },
+    {
+      "id": "frage",
+      "shape": "rect",
+      "text": "Welche Grenzfälle fehlen bei einer Stornierung?",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 215,
+      "classId": "annotation",
+      "numberRangeId": "a",
+      "number": 1,
+      "label": "A 01",
+      "header": "A 01",
+      "headerColor": "#ffdf97",
+      "width": 223,
+      "height": 76,
+      "x": 571.3333333333334,
+      "y": 652
+    }
+  ],
+  "edges": [
+    {
+      "id": "team:edge0",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "team:factor1",
+      "to": "team:goal"
+    },
+    {
+      "id": "team:edge1",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "team:factor2",
+      "to": "team:goal"
+    },
+    {
+      "id": "team:edge2",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "team:condition1",
+      "to": "team:factor1"
+    },
+    {
+      "id": "team:edge3",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "team:condition2",
+      "to": "team:factor2"
+    },
+    {
+      "id": "fach",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "workshop",
+      "to": "team:condition1",
+      "role": "reference"
+    },
+    {
+      "id": "test",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "workshop",
+      "to": "team:condition2",
+      "role": "reference"
+    },
+    {
+      "id": "frage-bezug",
+      "type": "line",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "frage",
+      "to": "team:condition2",
+      "role": "reference"
+    }
+  ],
+  "groups": [
+    {
+      "id": "schritte",
+      "nodeIds": [
+        "workshop",
+        "frage"
+      ],
+      "label": "Nächster Workshop"
+    }
+  ],
+  "strokes": [],
+  "classes": [
+    {
+      "id": "goal",
+      "color": "#cec6ff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Ziel",
+      "numberRangeId": "goal"
+    },
+    {
+      "id": "factor",
+      "color": "#ade6d5",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Erfolgsfaktor",
+      "numberRangeId": "csf"
+    },
+    {
+      "id": "condition",
+      "color": "#c1d9ff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Bedingung",
+      "numberRangeId": "nc"
+    },
+    {
+      "id": "solution",
+      "color": "#a1e2c2",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Lösung",
+      "numberRangeId": "l"
+    },
+    {
+      "id": "annotation",
+      "color": "#ffdf97",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Annotation",
+      "numberRangeId": "a"
+    }
+  ],
+  "numberRanges": [
+    {
+      "id": "goal",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "GOAL"
+    },
+    {
+      "id": "csf",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 3,
+      "prefix": "CSF"
+    },
+    {
+      "id": "nc",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 3,
+      "prefix": "NC"
+    },
+    {
+      "id": "l",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "L"
+    },
+    {
+      "id": "a",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "A"
+    }
+  ]
+}

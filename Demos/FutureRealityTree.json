@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "demo:effect",
+      "shape": "rect",
+      "text": "Kunden erleben weniger Ausfälle",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "effect",
+      "x": 230,
+      "y": 100,
+      "width": 221,
+      "height": 62
+    },
+    {
+      "id": "demo:intermediate",
+      "shape": "rect",
+      "text": "Fehlerhafte Änderungen werden früh gestoppt",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "intermediate",
+      "x": 230,
+      "y": 290,
+      "width": 219,
+      "height": 62
+    },
+    {
+      "id": "demo:intervention",
+      "shape": "rect",
+      "text": "Neue Versionen stufenweise ausrollen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "intervention",
+      "x": 80,
+      "y": 480,
+      "width": 199,
+      "height": 62
+    },
+    {
+      "id": "demo:cause",
+      "shape": "rect",
+      "text": "Fehlerraten je Version messen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "cause",
+      "x": 380,
+      "y": 480,
+      "width": 202,
+      "height": 62
+    },
+    {
+      "id": "demo:negative",
+      "shape": "rect",
+      "text": "Fehlalarme verzögern gute Updates",
+      "fill": "#ffdada",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "negative",
+      "x": 590,
+      "y": 290,
+      "width": 242,
+      "height": 62
+    },
+    {
+      "id": "demo:counter",
+      "shape": "rect",
+      "text": "Vergleich mit der stabilen Version einführen",
+      "fill": "#c8f4dc",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "counter",
+      "x": 680,
+      "y": 480,
+      "width": 231,
+      "height": 62
+    }
+  ],
+  "edges": [
+    {
+      "id": "demo:edge0",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:intervention",
+      "to": "demo:intermediate"
+    },
+    {
+      "id": "demo:edge1",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:cause",
+      "to": "demo:intermediate"
+    },
+    {
+      "id": "demo:edge2",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:intermediate",
+      "to": "demo:effect"
+    },
+    {
+      "id": "demo:edge3",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:intermediate",
+      "to": "demo:negative"
+    },
+    {
+      "id": "demo:edge4",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:counter",
+      "to": "demo:negative"
+    }
+  ],
+  "groups": [],
+  "strokes": [],
+  "logicGroups": [
+    {
+      "id": "demo:and",
+      "operator": "and",
+      "edgeIds": [
+        "demo:edge0",
+        "demo:edge1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "demo:change",
+      "shape": "rect",
+      "text": "Kleine Änderungen täglich ausliefern",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "change",
+      "x": 80,
+      "y": 100,
+      "width": 236,
+      "height": 62
+    },
+    {
+      "id": "demo:keep",
+      "shape": "rect",
+      "text": "Bei monatlichen Releases bleiben",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "keep",
+      "x": 80,
+      "y": 480,
+      "width": 231,
+      "height": 62
+    },
+    {
+      "id": "demo:pro",
+      "shape": "rect",
+      "text": "Kunden geben früher Feedback",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "pro",
+      "x": 380,
+      "y": 100,
+      "width": 195,
+      "height": 62
+    },
+    {
+      "id": "demo:con",
+      "shape": "rect",
+      "text": "Häufige Updates unterbrechen die Arbeit",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "con",
+      "x": 380,
+      "y": 290,
+      "width": 216,
+      "height": 62
+    },
+    {
+      "id": "demo:benefit",
+      "shape": "rect",
+      "text": "Der Support kann feste Termine planen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "benefit",
+      "x": 380,
+      "y": 480,
+      "width": 211,
+      "height": 62
+    },
+    {
+      "id": "demo:cost",
+      "shape": "rect",
+      "text": "Fehler bleiben länger in Produktion",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "cost",
+      "x": 380,
+      "y": 670,
+      "width": 214,
+      "height": 62
+    },
+    {
+      "id": "demo:mitigate",
+      "shape": "rect",
+      "text": "Updates im Hintergrund installieren",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "mitigate",
+      "x": 680,
+      "y": 290,
+      "width": 217,
+      "height": 62
+    },
+    {
+      "id": "demo:improve",
+      "shape": "rect",
+      "text": "Änderungen für den Support bündeln",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "improve",
+      "x": 680,
+      "y": 670,
+      "width": 185,
+      "height": 62
+    },
+    {
+      "id": "demo:separate",
+      "shape": "rect",
+      "text": "Auslieferung und Freischaltung trennen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "separate",
+      "x": 680,
+      "y": 100,
+      "width": 201,
+      "height": 62
+    },
+    {
+      "id": "demo:assumption",
+      "shape": "rect",
+      "text": "Braucht jede Auslieferung einen Neustart?",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "assumption",
+      "x": 680,
+      "y": 480,
+      "width": 232,
+      "height": 62
+    }
+  ],
+  "edges": [
+    {
+      "id": "demo:edge0",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:change",
+      "to": "demo:pro"
+    },
+    {
+      "id": "demo:edge1",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:change",
+      "to": "demo:con"
+    },
+    {
+      "id": "demo:edge2",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:keep",
+      "to": "demo:benefit"
+    },
+    {
+      "id": "demo:edge3",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:keep",
+      "to": "demo:cost"
+    },
+    {
+      "id": "demo:edge4",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:con",
+      "to": "demo:mitigate"
+    },
+    {
+      "id": "demo:edge5",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:cost",
+      "to": "demo:improve"
+    },
+    {
+      "id": "demo:edge6",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:pro",
+      "to": "demo:separate"
+    },
+    {
+      "id": "demo:edge7",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:benefit",
+      "to": "demo:assumption"
+    }
+  ],
+  "groups": [],
+  "strokes": []
+}

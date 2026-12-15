@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "demo:A",
+      "shape": "rect",
+      "text": "Kunden erhalten verlässliche Updates",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "A",
+      "x": 80,
+      "y": 195,
+      "width": 190,
+      "height": 62
+    },
+    {
+      "id": "demo:B",
+      "shape": "rect",
+      "text": "Fehler erreichen die Kunden nicht",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "B",
+      "x": 380,
+      "y": 100,
+      "width": 185,
+      "height": 62
+    },
+    {
+      "id": "demo:C",
+      "shape": "rect",
+      "text": "Kritische Korrekturen kommen schnell an",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "C",
+      "x": 380,
+      "y": 290,
+      "width": 194,
+      "height": 62
+    },
+    {
+      "id": "demo:D",
+      "shape": "rect",
+      "text": "Jede Änderung vorab manuell prüfen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "D",
+      "x": 680,
+      "y": 100,
+      "width": 193,
+      "height": 62
+    },
+    {
+      "id": "demo:D-prime",
+      "shape": "rect",
+      "text": "Korrekturen sofort ausliefern",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "role": "D-prime",
+      "x": 680,
+      "y": 290,
+      "width": 172,
+      "height": 62
+    }
+  ],
+  "edges": [
+    {
+      "id": "demo:edge0",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:A",
+      "to": "demo:B"
+    },
+    {
+      "id": "demo:edge1",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:A",
+      "to": "demo:C"
+    },
+    {
+      "id": "demo:edge2",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:B",
+      "to": "demo:D"
+    },
+    {
+      "id": "demo:edge3",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:C",
+      "to": "demo:D-prime"
+    },
+    {
+      "id": "demo:edge4",
+      "type": "conflict",
+      "text": "Konflikt",
+      "stroke": "#bf3434",
+      "from": "demo:D",
+      "to": "demo:D-prime",
+      "role": "secondary"
+    }
+  ],
+  "groups": [],
+  "strokes": []
+}
