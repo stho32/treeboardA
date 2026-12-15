@@ -6,3 +6,4 @@ Lagebilder/
 !/package-lock.json
 *.bak
 .env*
+research_notes/

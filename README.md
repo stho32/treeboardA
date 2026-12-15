@@ -24,6 +24,8 @@ npm start -- Demos/FutureRealityTree.json
 
 Der Goal Tree zeigt eine Lösung für zwei Bedingungen und eine Annotation im beschrifteten Gruppenrahmen. Der Future Reality Tree ist ein erstes Beispiel für die Wirkung einer stufenweisen Softwareauslieferung.
 
+Der [LTP-Praxistest](reports/Treeboard%20im%20LTP%20Praxistest.md) vergleicht CRT, FRT, PRT und TT mit Fachbeispielen. Bei gemeinsam genutzten Ursachen vor dem Drucken alle Äste öffnen und Querverbindungen einblenden. Die FRT-Demo zeigt die Gegenmaßnahme derzeit fälschlich als Ursache der Nebenwirkung.
+
 ## Bedienung
 
 - **Betrachten:** Ziehen verschiebt den Ausschnitt, das Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.

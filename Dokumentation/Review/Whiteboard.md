@@ -405,7 +405,7 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
 - [x] **S95 · Fokus auf Bäume.** Als Anwender möchte ich Treeboard als spezialisiertes Werkzeug für Bäume verwenden.
   - **Wenn** ich das Projekt lokal oder auf GitHub öffne, **dann** heißt es `treeboardA`. Paket, Startbefehl und Oberfläche heißen `treeboard-lokal`, `treeboard` und Treeboard. Die Versionsgeschichte und lokale Boards bleiben erhalten.
   - **Wenn** ich Vorlagen über Menü oder API abrufe, **dann** erhalte ich ausschließlich Goal Tree und Future Reality Tree. Die beiden Cloud-Vorlagen entfallen einschließlich der Demos.
-- [ ] **S96 · Abdeckung der LTP-Bäume prüfen.** Als Anwender möchte ich die Grenzen der aktuellen Darstellung kennen.
+- [x] **S96 · Abdeckung der LTP-Bäume prüfen.** Als Anwender möchte ich die Grenzen der aktuellen Darstellung kennen. [Prüfbericht](../../reports/Treeboard%20im%20LTP%20Praxistest.md)
   - **Wenn** die Prüfung vorliegt, **dann** nennt sie für CRT, FRT, PRT und TT die Fachquellen, vorhandene Möglichkeiten, fehlende Darstellungsmerkmale und konkrete Prüffälle. Eine Vorlage allein gilt nicht als Nachweis.
 
 ## Vorschlag für den technischen Vertrag
