@@ -10,7 +10,7 @@ import {once} from "node:events";
 async function start(t) {
     const ort = mkdtempSync(join(tmpdir(),"board-api-"));
     const pfad = join(ort,"Team.json");
-    const cli = spawn(process.execPath,["bin/whiteboard.mjs",pfad,"--no-browser"]);
+    const cli = spawn(process.execPath,["bin/treeboard.mjs",pfad,"--no-browser"]);
     t.after(()=>{
         cli.kill();
         rmSync(ort,{recursive:true,force:true});

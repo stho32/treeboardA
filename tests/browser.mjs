@@ -7,7 +7,7 @@ import {join} from "node:path";
 import {spawn} from "node:child_process";
 import {once} from "node:events";
 
-const ort = mkdtempSync(join(tmpdir(),"whiteboard-ui-"));
+const ort = mkdtempSync(join(tmpdir(),"treeboard-ui-"));
 const pfad = join(ort,"Über uns.json");
 const lesen = ()=>JSON.parse(readFileSync(pfad,"utf8"));
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || "chrome"});
@@ -21,7 +21,7 @@ const gespeichert = ()=>seite.getByText("Gespeichert",{exact:true}).waitFor();
 let prozess;
 
 async function oeffne() {
-    prozess = spawn(process.execPath,["bin/whiteboard.mjs",pfad,"--no-browser"]);
+    prozess = spawn(process.execPath,["bin/treeboard.mjs",pfad,"--no-browser"]);
     const [url] = await once(prozess.stdout,"data");
     await seite.goto(url.toString().trim()+"/#editor");
     await gespeichert();

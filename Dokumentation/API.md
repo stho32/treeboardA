@@ -1,4 +1,4 @@
-# Whiteboard · Lokale HTTP-API
+# Treeboard · Lokale HTTP-API
 
 `npm start -- "Projektstart.json"` öffnet ein Board. „API kopieren“ liefert die Basisadresse inklusive `/api`. Jede Instanz bedient genau eine Datei. Kein Dateipfad im Request. Beispiele für Bash mit `curl`:
 
@@ -91,7 +91,7 @@ Dieses Array als `operations` mit aktueller `baseRevision` an `/api/changes` sen
 
 ## Vorlagen und Kennungen
 
-`GET /api/templates` liefert Schlüssel, Rollen und Verbindungen. `insertTemplate` unterstützt `goalTree`, `evaporatingCloud`, `proConCloud`, `futureRealityTree`. Optionale Felder: `id` als Präfix, `x`, `y` als Ursprung und `texts` als Aussagen nach Rolle. Beispiel für einen Stapel auf einem **leeren** Board:
+`GET /api/templates` liefert Schlüssel, Rollen und Verbindungen. `insertTemplate` unterstützt `goalTree` und `futureRealityTree`. Optionale Felder: `id` als Präfix, `x`, `y` als Ursprung und `texts` als Aussagen nach Rolle. Beispiel für einen Stapel auf einem **leeren** Board:
 
 ```json
 {

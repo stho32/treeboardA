@@ -1,8 +1,8 @@
-# Whiteboard – Spezifikation und Aufgabenliste
+# Treeboard – Spezifikation und Aufgabenliste
 
 **Umsetzungsstand** · 15.12.2026 · [API](../API.md) · [Interaktiver Entwurf](Zielbaum.html) · [Softwarequalität](Softwarequalitaet.png) · [Projektstart](Zielbaum.png)
 
-**Demos:** [Vier bearbeitbare Beispiele](../../Demos/) liegen im Repository. `npm start -- Demos/GoalTree.json` öffnet den Goal Tree mit Ergänzungsbereich. `/#aufwaerts` zeigt die Übersicht mit Querverbindungen, `/#hierarchie` die Übersicht ohne sie. Die Bearbeitung erfolgt über die API oder `/#editor`.
+**Demos:** [Zwei bearbeitbare Beispiele](../../Demos/) liegen im Repository. `npm start -- Demos/GoalTree.json` öffnet den Goal Tree mit Ergänzungsbereich. `/#aufwaerts` zeigt die Übersicht mit Querverbindungen, `/#hierarchie` die Übersicht ohne sie. Die Bearbeitung erfolgt über die API oder `/#editor`.
 
 **Abnahme:** `npm test`, `npm run test:browser` und `npm run test:abnahme` prüfen Rechenbeispiele, echte Dateien, HTTP, Browser und den Ablauf bis zum Neustart. Im Softwarequalitätsbaum kreuzen sich die 57 Hauptpfeile nicht. Mit den zwölf Querverbindungen misst die aufwärts ausgerichtete Ansicht 39 Kreuzungen, davon 6 ohne Brücke. Die Abnahme verwendet eigene Textbreiten und zusätzlich einen Graphen mit 100 Knoten und 120 Kanten.
 
@@ -18,7 +18,7 @@
 
 Die Auswahl bietet auch alle drei Teilbäume und die vollständige Hierarchie (1 Ziel, 3 CSFs, 54 NCs). In der Spaltenansicht sind die zwölf zusätzlichen Querverbindungen violett gestrichelt. „Projektstart“ demonstriert separat Brückenbogen, UND-Ellipse, Fußnote und KI-Vorschlag.
 
-**Erster gemeinsamer Arbeitsablauf:** Ich starte `whiteboard "Projektstart.json"`. Eine KI legt aus kurzen Aussagen einen Zielbaum an. Ich verschiebe einen Ast und ändere einen Text. Die KI ergänzt unter diesem Ast eine Bedingung, ohne meine Anordnung zu verlieren. Nach einem Neustart sehe ich denselben Stand.
+**Erster gemeinsamer Arbeitsablauf:** Ich starte `treeboard "Projektstart.json"`. Eine KI legt aus kurzen Aussagen einen Zielbaum an. Ich verschiebe einen Ast und ändere einen Text. Die KI ergänzt unter diesem Ast eine Bedingung, ohne meine Anordnung zu verlieren. Nach einem Neustart sehe ich denselben Stand.
 
 **Vorschlag für das Review:** Die KI darf freie Plätze nutzen, aber vorhandene Elemente nur auf ausdrücklichen Auftrag verschieben. Wo das nicht geht, zeigt das Board den Konflikt vor dem Speichern. Der Entwurf zeigt diesen Schritt mit einer gestrichelten Vorschau. Die KI ist ein externer API-Client; das Board braucht weder Modellzugang noch Internet.
 
@@ -80,8 +80,6 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
   | Vorlage | Prüffall |
   |---|---|
   | Goal Tree | Ziel oben, darunter kritische Erfolgsfaktoren und notwendige Bedingungen. Pfeile von der Bedingung zum Erfolgsfaktor und weiter zum Ziel; Querverbindungen möglich. |
-  | Evaporating Cloud | Gemeinsames Ziel A links, Bedürfnisse B/C mittig, Handlungen D/D′ rechts. Notwendigkeit A → B → D und A → C → D′; D und D′ mit eigener Konfliktlinie. Annahmen an Verbindungen. |
-  | ProConCloud | Ändern und Nichtändern mit je Vorteilen und Nachteilen. Platz für vier Lösungswege: Nachteile der Änderung beseitigen, Nachteile des Status quo beseitigen, trennen, Annahme kippen. |
   | Future Reality Tree | Intervention → Zwischenwirkung → gewünschte Wirkung; negativer Ast und Gegenmaßnahme unterscheidbar. Zwei gemeinsam notwendige Ursachen laufen über einen UND-Knoten. |
 
 - [x] **S11 · Frei kommentieren.** Als Teilnehmer möchte ich auf der Fläche schreiben und zeichnen, damit unfertige Ideen neben dem Diagramm Platz haben.
@@ -123,7 +121,7 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
   - **Gegeben** ein Klassenwechsel, **wenn** ich aus `NC 02` einen Erfolgsfaktor mache, **dann** kann ich eine CSF-Nummer vorgeben oder automatisch ziehen. Seine technische ID, Verbindungen und Annotationen bleiben gleich. Rückgängig stellt die alte Kennung wieder her.
   - **Gegeben** eine eigene Klasse, **wenn** ich Name, eindeutiges Kürzel, Startnummer, Farbe, Standardsymbol oder Sichtbarkeit der Kopfzeile ändere, **dann** wird der Stil auf alle Mitglieder angewendet. Explizite Einzelstile bleiben erhalten. Die Klasse ist unabhängig von Form, Spannungsgruppe und Pfeillogik.
   - **API:** Jede Klasse unter `classes` verweist über `numberRangeId` auf ihren Standardnummernkreis. Die API liefert Klasse, Nummernkreis, Nummer, formatierte Kennung und technische ID zurück und erlaubt die Suche nach Kennung.
-  - **Gestaltungsvorbild:** [Flying Logic – Klassen](https://docs.flyinglogic.com/user-guide/domains.html) und [Goal Tree mit drei Klassen](https://flyinglogic.com/1442/how-to-create-a-goal-tree-with-flying-logic). Die getrennten Nummernkreise sind eine eigene Festlegung für Whiteboard.
+  - **Gestaltungsvorbild:** [Flying Logic – Klassen](https://docs.flyinglogic.com/user-guide/domains.html) und [Goal Tree mit drei Klassen](https://flyinglogic.com/1442/how-to-create-a-goal-tree-with-flying-logic). Die getrennten Nummernkreise sind eine eigene Festlegung für Treeboard.
 
 - [x] **S19 · Nummern konfigurieren und vergeben.** Als Autor oder KI-Client möchte ich bestehende Kennungen übernehmen und für neue Knoten automatisch eine freie Nummer ziehen können.
   - **Konfiguration:** In „Nummernkreise“ und per `setNumberRange` lassen sich je Board Kürzel, Trennzeichen, Mindeststellen, Startwert und Schrittweite einstellen. Beispiel: `{"op":"setNumberRange","id":"nc","prefix":"NC","separator":"-","digits":3,"start":10,"step":10}` erzeugt `NC-010`, `NC-020` usw. Die Zielbaum-Defaults sind Leerzeichen, zwei Mindeststellen, Start 1 und Schritt 1. Mehr Stellen werden nicht abgeschnitten.
@@ -398,11 +396,17 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
 - [x] **S91 · Beschriftete Gruppen.** Als Moderator möchte ich zusammengehörige Knoten durch einen gestrichelten Rahmen mit Label kenntlich machen.
   - **Wenn** ich mindestens zwei Knoten desselben Bereichs gruppiere und beschrifte, **dann** umfasst der Rahmen nur diese Knoten und reserviert Platz für Beschriftung und Abstand. Fremde Knoten dürfen den Rahmen nicht schneiden oder darin liegen.
   - **Wenn** ich die Gruppe auflöse, **dann** bleiben die Knoten und ihre Verbindungen erhalten. Rahmen und Label verschwinden.
-- [x] **S92 · Öffentlicher Projektstand.** Als Anwender möchte ich das Whiteboard über GitHub beziehen. **Wenn** ich das öffentliche Repository klone, **dann** stehen Quellcode, Tests und Startanleitung auf `main` bereit.
-- [x] **S93 · Vier Demos.** Als Leser möchte ich die Diagrammtypen direkt vergleichen. **Wenn** die Demos starten, **dann** öffnet sich je ein Beispiel für Goal Tree, ProConCloud, Evaporating Cloud und Future Reality Tree mit eigener Datei und lokaler Adresse.
+- [x] **S92 · Öffentlicher Projektstand.** Als Anwender möchte ich Treeboard über GitHub beziehen. **Wenn** ich das öffentliche Repository klone, **dann** stehen Quellcode, Tests und Startanleitung auf `main` bereit.
+- [x] **S93 · Demos.** Als Leser möchte ich die Baumtypen direkt vergleichen. **Wenn** die Demos starten, **dann** öffnet sich je ein Beispiel für Goal Tree und Future Reality Tree mit eigener Datei und lokaler Adresse.
 
 - [x] **S94 · Knotenkennungen linksbündig.** Als Leser möchte ich die Nummer jeder Box am linken Rand der Kopfzeile finden.
   - **Wenn** ein Knoten eine Kopfzeile hat, **dann** beginnt seine Kennung mit 8 px Innenabstand links, auch bei aktivem Lagebild und im Druck. Die Aussage bleibt zentriert und die Note rechts.
+
+- [x] **S95 · Fokus auf Bäume.** Als Anwender möchte ich Treeboard als spezialisiertes Werkzeug für Bäume verwenden.
+  - **Wenn** ich das Projekt lokal oder auf GitHub öffne, **dann** heißt es `treeboardA`. Paket, Startbefehl und Oberfläche heißen `treeboard-lokal`, `treeboard` und Treeboard. Die Versionsgeschichte und lokale Boards bleiben erhalten.
+  - **Wenn** ich Vorlagen über Menü oder API abrufe, **dann** erhalte ich ausschließlich Goal Tree und Future Reality Tree. Die beiden Cloud-Vorlagen entfallen einschließlich der Demos.
+- [ ] **S96 · Abdeckung der LTP-Bäume prüfen.** Als Anwender möchte ich die Grenzen der aktuellen Darstellung kennen.
+  - **Wenn** die Prüfung vorliegt, **dann** nennt sie für CRT, FRT, PRT und TT die Fachquellen, vorhandene Möglichkeiten, fehlende Darstellungsmerkmale und konkrete Prüffälle. Eine Vorlage allein gilt nicht als Nachweis.
 
 ## Vorschlag für den technischen Vertrag
 
@@ -444,6 +448,4 @@ Weitere Operationen: `update`, `remove`, `group`, `moveGroup`, `ungroup`, `relay
 Unter `~/Projekte/Training2/` dienten diese Beispiele als Grundlage für die Rollen und Beziehungen, nicht als zu importierende Inhalte:
 
 - `Goal Tree Lernendes P-System/Goal Tree Lernendes P-System _v_final.md` – ASCII-Tree, Erfolgsfaktoren, Bedingungen, Cross-Links.
-- `Ablage/Mahr EDV GmbH/Evaporating Cloud Forschungsbudget Bewilligung.md` – Logik und Annahmen-Analyse.
-- `Ablage/Mahr EDV GmbH/ProConCloud Forschungsbudget Bewilligung.md` – Pro und Contra, vier Win-Win-Optionen.
 - `FRT Editing-Tool für Coding-Agent/FRT Editing-Tool für Coding-Agent _v_final.md` – Wirkungsrichtung, negative Äste und Gegenmaßnahmen.

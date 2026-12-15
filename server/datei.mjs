@@ -57,7 +57,7 @@ function formatiere(board) {
 }
 
 function schreibe(pfad,text,uebernehme,modus) {
-    const temp = join(dirname(pfad),`.whiteboard-${randomUUID()}.tmp`);
+    const temp = join(dirname(pfad),`.treeboard-${randomUUID()}.tmp`);
     try {
         writeFileSync(temp,text,{flag:"wx",mode:modus,flush:true});
         uebernehme(temp);

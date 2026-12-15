@@ -22,7 +22,7 @@ test("S91: Auch zwischen zwei Gruppenmitgliedern darf keine fremde Box stehen",(
     assert.equal(fremd.y,100);
     assert.equal(gruppenrahmen(entwirf(bild,{operations:[{op:"ungroup",id:"g"}]})).length,0);
 });
-for (const template of ["goalTree","proConCloud","evaporatingCloud","futureRealityTree"]) {
+for (const template of ["goalTree","futureRealityTree"]) {
     test(`S90: Ergänzungen unter ${template} verändern die Hauptstruktur nicht`,()=>{
         const basis = entwirf(leer,{operations:[{op:"insertTemplate",template,id:"t"}]});
         const [a,b] = basis.nodes.slice(3);

@@ -1,6 +1,6 @@
-# Whiteboard A
+# treeboardA
 
-Lokales Whiteboard für Diagramme des Logical Thinking Process. Ein Node.js-Prozess öffnet eine JSON-Datei, zeigt das Diagramm im Browser und stellt eine HTTP-API für die Bearbeitung bereit. Änderungen und Vorschauen erscheinen live im Browser.
+Treeboard ist ein lokales Werkzeug für Bäume des Logical Thinking Process. Ein Node.js-Prozess öffnet eine JSON-Datei, zeigt den Baum im Browser und stellt eine HTTP-API für die Bearbeitung bereit. Änderungen und Vorschauen erscheinen live im Browser.
 
 ## Start
 
@@ -11,7 +11,7 @@ npm ci
 npm start -- MeinBoard.json
 ```
 
-Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt die Adresse aus. Mit `--no-browser` startet er ohne Browserfenster. `Strg+C` beendet den Server.
+Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt die Adresse aus. Mit `node bin/treeboard.mjs MeinBoard.json --no-browser` startet er ohne Browserfenster. `TREEBOARD_PORT` legt optional den Port fest. `Strg+C` beendet den Server.
 
 ## Beispiele
 
@@ -19,12 +19,10 @@ Die Beispiele sind bearbeitbar. Für eigene Änderungen am besten zuerst die gew
 
 ```sh
 npm start -- Demos/GoalTree.json
-npm start -- Demos/ProConCloud.json
-npm start -- Demos/EvaporatingCloud.json
 npm start -- Demos/FutureRealityTree.json
 ```
 
-Der Goal Tree zeigt eine Lösung für zwei Bedingungen und eine Annotation im beschrifteten Gruppenrahmen. Die beiden Clouds und der Future Reality Tree beleuchten unterschiedliche Aspekte der Softwareauslieferung.
+Der Goal Tree zeigt eine Lösung für zwei Bedingungen und eine Annotation im beschrifteten Gruppenrahmen. Der Future Reality Tree ist ein erstes Beispiel für die Wirkung einer stufenweisen Softwareauslieferung.
 
 ## Bedienung
 

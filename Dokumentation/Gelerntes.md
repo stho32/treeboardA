@@ -43,3 +43,4 @@
 | 2026-12-15 | S89 · Titelbox | Die Druckansicht zeichnet den Titel als SVG. | Die Hintergrundbox vor dem Text im reservierten Titelbereich zeichnen. |
 | 2026-12-15 | S90–91 · Ergänzungen und Gruppen | Eine neue Box verschob eine bestehende Gruppe um fünf Pixel, weil die Platzsuche weniger Abstand reservierte als der Rahmen. | Den Abstand des Rahmens schon bei der Platzsuche einbeziehen. Gepunktete Bezüge getrennt von der Hierarchie auswerten. |
 | 2026-12-15 | S92–94 · Beispiele und Kopfzeilen | Die Wärmekarte setzte die horizontale Position der Kennung erneut. | Den linken Einzug nur beim Zeichnen des Headers setzen und mit derselben SVG-Darstellung im Druck prüfen. |
+| 2026-12-15 | S95 · Treeboard | Nach dem Umbenennen des Ordners verwenden laufende Server noch die alten absoluten Pfade und den geladenen Vorlagenkatalog. | Vor dem Neustart Dateistand und Vorschau abgleichen, danach Revision und Vorlagen auf denselben Ports prüfen. |

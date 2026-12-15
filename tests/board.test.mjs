@@ -8,13 +8,13 @@ import {spawn,spawnSync} from "node:child_process";
 import {once} from "node:events";
 
 function datei(t) {
-    const ort = mkdtempSync(join(tmpdir(),"whiteboard-"));
+    const ort = mkdtempSync(join(tmpdir(),"treeboard-"));
     t.after(()=>rmSync(ort,{recursive:true,force:true}));
     return join(ort,"Über uns.json");
 }
 
 async function starte(pfad) {
-    const prozess = spawn(process.execPath,["bin/whiteboard.mjs","--no-browser",pfad],{stdio:["ignore","pipe","inherit"]});
+    const prozess = spawn(process.execPath,["bin/treeboard.mjs","--no-browser",pfad],{stdio:["ignore","pipe","inherit"]});
     const url = await Promise.race([
         once(prozess.stdout,"data").then(([daten])=>daten.toString().trim()),
         once(prozess,"exit").then(()=>{throw Error("CLI vorzeitig beendet");})
@@ -61,7 +61,7 @@ test("S01: unbekanntes oder defektes Format wird nicht überschrieben",t=>{
     const pfad = datei(t);
     for (const inhalt of ["{", '{"version":99}', '{"version":1,"nodes":{}}']) {
         writeFileSync(pfad,inhalt);
-        const start = spawnSync(process.execPath,["bin/whiteboard.mjs",pfad,"--no-browser"],{timeout:3000});
+        const start = spawnSync(process.execPath,["bin/treeboard.mjs",pfad,"--no-browser"],{timeout:3000});
         assert.equal(start.status,1);
         assert.match(start.stderr.toString(),/Datei|Version|Format/);
         assert.equal(readFileSync(pfad,"utf8"),inhalt);

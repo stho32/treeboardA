@@ -2,6 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {entwirf} from "../board/operationen.mjs";
+import {vorlagen} from "../board/vorlagen.mjs";
 import {validiere} from "../server/datei.mjs";
 import {pruefe} from "../layout/review.mjs";
 import {mitWegen} from "../layout/wege.mjs";
@@ -16,8 +17,14 @@ function aendere(board,...operations) {
     return neu;
 }
 
-test("S10: vier Vorlagen bleiben beim zweiten Einfügen eigenständig",()=>{
-    for (const template of ["goalTree","evaporatingCloud","proConCloud","futureRealityTree"]) {
+test("S95: Nur Baumvorlagen anbieten und ausgemusterte Vorlagen ablehnen",()=>{
+    assert.deepEqual(vorlagen().map(v=>v.key),["goalTree","futureRealityTree"]);
+    for (const template of ["evaporatingCloud","proConCloud"])
+        assert.throws(()=>aendere(leer,{op:"insertTemplate",template}),/Unbekannte Vorlage/);
+});
+
+test("S10: Baumvorlagen bleiben beim zweiten Einfügen eigenständig",()=>{
+    for (const template of ["goalTree","futureRealityTree"]) {
         const befehl = {op:"insertTemplate",template};
         const eins = aendere(leer,befehl);
         const zwei = aendere(eins,befehl);

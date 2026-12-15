@@ -821,7 +821,7 @@ async function entscheide(mode) {
 function sichereKopie() {
     const linkDomElement = document.createElement("a");
     linkDomElement.href = URL.createObjectURL(new Blob([JSON.stringify(board,null,2)],{type:"application/json"}));
-    linkDomElement.download = "Whiteboard-Kopie.json";
+    linkDomElement.download = "Treeboard-Kopie.json";
     linkDomElement.click();
     setTimeout(()=>URL.revokeObjectURL(linkDomElement.href),1000);
 }

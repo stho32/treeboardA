@@ -8,7 +8,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {softwarequalitaet} from "./softwarequalitaet.mjs";
 
-const ort = mkdtempSync(join(tmpdir(),"whiteboard-abnahme-"));
+const ort = mkdtempSync(join(tmpdir(),"treeboard-abnahme-"));
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || "chrome"});
 const seite = await browser.newPage({viewport:{width:1440,height:900}});
 seite.on("pageerror",fehler=>{throw fehler;});
@@ -43,7 +43,7 @@ async function starte(name) {
         await once(server,"exit");
     }
     pfad = join(ort,name+".json");
-    server = spawn(process.execPath,["bin/whiteboard.mjs",pfad,"--no-browser"]);
+    server = spawn(process.execPath,["bin/treeboard.mjs",pfad,"--no-browser"]);
     const [daten] = await once(server.stdout,"data");
     url = daten.toString().trim();
     await seite.goto(url+"/#editor");

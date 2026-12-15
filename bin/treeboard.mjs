@@ -9,12 +9,12 @@ try {
     const argumente = process.argv.slice(2);
     const pfade = argumente.filter(wert=>wert!=="--no-browser");
     if (pfade.length!==1 || !pfade[0] || pfade[0].startsWith("--"))
-        throw Error('Aufruf: whiteboard "Datei.json" [--no-browser]');
-    const url = await starte(oeffne(resolve(pfade[0])),Number(process.env.WHITEBOARD_PORT || 0));
+        throw Error('Aufruf: treeboard "Datei.json" [--no-browser]');
+    const url = await starte(oeffne(resolve(pfade[0])),Number(process.env.TREEBOARD_PORT || 0));
     console.log(url);
     if (!argumente.includes("--no-browser")) zeige(url);
 } catch (fehler) {
-    console.error("Whiteboard: Datei konnte nicht geöffnet werden.",fehler.message);
+    console.error("Treeboard: Datei konnte nicht geöffnet werden.",fehler.message);
     process.exitCode = 1;
 }
 

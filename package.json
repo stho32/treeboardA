@@ -1,17 +1,17 @@
 {
-  "name": "whiteboard-lokal",
+  "name": "treeboard-lokal",
   "version": "0.1.0",
   "private": true,
   "engines": {
     "node": ">=20.10"
   },
   "bin": {
-    "whiteboard": "./bin/whiteboard.mjs"
+    "treeboard": "./bin/treeboard.mjs"
   },
   "scripts": {
     "test:browser": "node tests/browser.mjs",
     "test:abnahme": "node tests/abnahme.mjs",
-    "start": "node bin/whiteboard.mjs",
+    "start": "node bin/treeboard.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
