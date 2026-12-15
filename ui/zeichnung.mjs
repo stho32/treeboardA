@@ -2,7 +2,7 @@
 import {mitWegen,kurve} from "./wege.mjs";
 import {pruefe} from "./review.mjs";
 
-import {umbruch,zeilenhoehe,kopfzeile,aussenkopf} from "./text.mjs";
+import {umbruch,zeilenhoehe,kopfzeile,aussenkopf,einzug} from "./text.mjs";
 import {masse} from "./schrift.mjs";
 import {gruppenrahmen,istErgaenzung} from "./platz.mjs";
 let zeichnungDomElement;
@@ -196,6 +196,16 @@ function zeichneForm(box,auswahl,betroffen) {
     const cx = x+width/2;
     const cy = y+height/2;
     const stil = {stroke:box.stroke,fill:box.fill,"stroke-width":2};
+    const rand = einzug(box);
+    if (box.shape==="squareRect") svg("rect",{x,y,width,height,...stil},gruppeDomElement);
+    if (rand) {
+        let schnitt = height/2;
+        if (box.shape==="octagon") schnitt = rand;
+        const rechts = x+width, unten = y+height;
+        const points = `${x+rand},${y} ${rechts-rand},${y} ${rechts},${y+schnitt} ${rechts},${unten-schnitt} `+
+            `${rechts-rand},${unten} ${x+rand},${unten} ${x},${unten-schnitt} ${x},${y+schnitt}`;
+        svg("polygon",{points,...stil},gruppeDomElement);
+    }
     if (["rect","roundRect"].includes(box.shape)) svg("rect",{x,y,width,height,rx:6,...stil},gruppeDomElement);
     if (box.shape==="ellipse") svg("ellipse",{cx,cy,rx:width/2,ry:height/2,...stil},gruppeDomElement);
     if (box.shape==="diamond") svg("polygon",{points:`${cx},${y} ${x+width},${cy} ${cx},${y+height} ${x},${cy}`,...stil},gruppeDomElement);
@@ -205,8 +215,8 @@ function zeichneForm(box,auswahl,betroffen) {
     if (box.header && !aussenkopf(box)) {
         zeilenabstand = 20;
         versatz = 11;
-        svg("rect",{x:x+1,y:y+1,width:width-2,height:21,rx:4,fill:box.headerColor},gruppeDomElement);
-        beschrifte(gruppeDomElement,[kopfzeile(box)],x+8,y+11,"kopf");
+        svg("rect",{x:x+1+rand,y:y+1,width:width-2-2*rand,height:21,rx:4,fill:box.headerColor},gruppeDomElement);
+        beschrifte(gruppeDomElement,[kopfzeile(box)],x+8+rand,y+11,"kopf");
     }
     if (box.grundbereich) {
         versatz -= box.grundbereich.zusatz/2;

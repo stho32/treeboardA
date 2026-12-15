@@ -2,7 +2,7 @@
 
 **Umsetzungsstand** · 15.12.2026 · [API](../API.md) · [Interaktiver Entwurf](Zielbaum.html) · [Softwarequalität](Softwarequalitaet.png) · [Projektstart](Zielbaum.png)
 
-**Demos:** [Zwei bearbeitbare Beispiele](../../Demos/) liegen im Repository. `npm start -- Demos/GoalTree.json` öffnet den Goal Tree mit Ergänzungsbereich. `/#aufwaerts` zeigt die Übersicht mit Querverbindungen, `/#hierarchie` die Übersicht ohne sie. Die Bearbeitung erfolgt über die API oder `/#editor`.
+**Demos:** [Fünf bearbeitbare Beispiele](../../Demos/) liegen im Repository. `npm start -- Demos/GoalTree.json` öffnet den Goal Tree mit Ergänzungsbereich. `/#aufwaerts` zeigt die Übersicht mit Querverbindungen, `/#hierarchie` die Übersicht ohne sie. Die Bearbeitung erfolgt über die API oder `/#editor`.
 
 **Abnahme:** `npm test`, `npm run test:browser` und `npm run test:abnahme` prüfen Rechenbeispiele, echte Dateien, HTTP, Browser und den Ablauf bis zum Neustart. Im Softwarequalitätsbaum kreuzen sich die 57 Hauptpfeile nicht. Mit den zwölf Querverbindungen misst die aufwärts ausgerichtete Ansicht 39 Kreuzungen, davon 6 ohne Brücke. Die Abnahme verwendet eigene Textbreiten und zusätzlich einen Graphen mit 100 Knoten und 120 Kanten.
 
@@ -397,16 +397,39 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
   - **Wenn** ich mindestens zwei Knoten desselben Bereichs gruppiere und beschrifte, **dann** umfasst der Rahmen nur diese Knoten und reserviert Platz für Beschriftung und Abstand. Fremde Knoten dürfen den Rahmen nicht schneiden oder darin liegen.
   - **Wenn** ich die Gruppe auflöse, **dann** bleiben die Knoten und ihre Verbindungen erhalten. Rahmen und Label verschwinden.
 - [x] **S92 · Öffentlicher Projektstand.** Als Anwender möchte ich Treeboard über GitHub beziehen. **Wenn** ich das öffentliche Repository klone, **dann** stehen Quellcode, Tests und Startanleitung auf `main` bereit.
-- [x] **S93 · Demos.** Als Leser möchte ich die Baumtypen direkt vergleichen. **Wenn** die Demos starten, **dann** öffnet sich je ein Beispiel für Goal Tree und Future Reality Tree mit eigener Datei und lokaler Adresse.
+- [x] **S93 · Demos.** Als Leser möchte ich die Baumtypen direkt vergleichen. **Wenn** die Demos starten, **dann** öffnet sich je ein Beispiel für Goal Tree, CRT, FRT, PRT und TT mit eigener Datei und lokaler Adresse.
 
 - [x] **S94 · Knotenkennungen linksbündig.** Als Leser möchte ich die Nummer jeder Box am linken Rand der Kopfzeile finden.
   - **Wenn** ein Knoten eine Kopfzeile hat, **dann** beginnt seine Kennung mit 8 px Innenabstand links, auch bei aktivem Lagebild und im Druck. Die Aussage bleibt zentriert und die Note rechts.
 
 - [x] **S95 · Fokus auf Bäume.** Als Anwender möchte ich Treeboard als spezialisiertes Werkzeug für Bäume verwenden.
   - **Wenn** ich das Projekt lokal oder auf GitHub öffne, **dann** heißt es `treeboardA`. Paket, Startbefehl und Oberfläche heißen `treeboard-lokal`, `treeboard` und Treeboard. Die Versionsgeschichte und lokale Boards bleiben erhalten.
-  - **Wenn** ich Vorlagen über Menü oder API abrufe, **dann** erhalte ich ausschließlich Goal Tree und Future Reality Tree. Die beiden Cloud-Vorlagen entfallen einschließlich der Demos.
+  - **Wenn** ich Vorlagen über Menü oder API abrufe, **dann** erhalte ich ausschließlich Baumvorlagen. Die beiden Cloud-Vorlagen entfallen einschließlich der Demos.
 - [x] **S96 · Abdeckung der LTP-Bäume prüfen.** Als Anwender möchte ich die Grenzen der aktuellen Darstellung kennen. [Prüfbericht](../../reports/Treeboard%20im%20LTP%20Praxistest.md)
   - **Wenn** die Prüfung vorliegt, **dann** nennt sie für CRT, FRT, PRT und TT die Fachquellen, vorhandene Möglichkeiten, fehlende Darstellungsmerkmale und konkrete Prüffälle. Eine Vorlage allein gilt nicht als Nachweis.
+
+## Regelwerke je Baumtyp
+
+[Architekturentscheidung: Darstellungsregeln je Baumtyp](../ADRs/0002-regelwerke-je-baumtyp.md). Die Profile beschreiben ausschließlich die Abbildung auf der Zeichenfläche. Sie prüfen keine fachlichen Aussagen. Die folgenden Klassen und Formen sind Darstellungsvorgaben, keine Pflichtinhalte.
+
+- [x] **S97 · Regelwerk auswählen.** Als Autor möchte ich den Baumtyp festlegen, damit Treeboard auch nach einem Neustart dieselben Regeln anwendet.
+  - **Wenn** ich einen Goal Tree speichere und erneut öffne, **dann** bleiben Typ, Rollen und Darstellungsregeln erhalten. Bestehende Dateien ohne Typ lassen sich ohne automatische Umdeutung öffnen.
+- [x] **S98 · Goal Tree als Referenz erhalten.** Als Leser möchte ich die vertraute Anordnung auch nach Einführung der Profile sehen.
+  - **Wenn** ich den bestehenden Goal Tree mit identischen Abständen neu anordne, **dann** steht GOAL oben, darunter CSF und NC. Pfeile laufen von der Oberkante der Voraussetzung zur Unterkante des übergeordneten Knotens. Kennungen, Klappverhalten und die Umschaltung der Querverbindungen bleiben erhalten.
+- [x] **S99 · Darstellungsprofil per API lesen.** Als KI-Bearbeiter möchte ich die verfügbaren Knotenklassen und ihre Darstellung kennen.
+  - **Wenn** ich das aktive Profil abrufe, **dann** erhalte ich dessen Klassen, Standardformen, Farben, Nummernkreise, Ausrichtung und Verbindungszeichen. Datei und Revision bleiben unverändert.
+- [x] **S100 · Aussage beim Einklappen erhalten.** Als Leser möchte ich offene Wirkungspfade auch im Ausdruck vollständig nachvollziehen können.
+  - **Wenn** ich in der FRT-Demo „Kunden erleben weniger Ausfälle“ einklappe, **dann** bleiben am offenen Negativast die Zwischenwirkung und ihre beiden Ursachen samt UND-Ellipse in Ansicht und Druck erhalten.
+
+- [x] **S101 · Current Reality Tree anordnen.** Als Leser möchte ich von Wurzelursachen über Zwischenwirkungen zu mehreren unerwünschten Wirkungen lesen.
+  - **Wenn** ich einen CRT mit zwei Endwirkungen anordne, **dann** stehen Wurzelursachen unten, Zwischenwirkungen dazwischen und die Endwirkungen oben, ohne künstliches gemeinsames Ziel. Die Klassen verwenden abgerundete Rechtecke. Eine gemeinsame Ursache erscheint einmal mit zwei regulären Ausgangspfeilen.
+  - **Wenn** zwei Eingänge als UND gruppiert sind und ein dritter unabhängig ist, **dann** umfasst die Ellipse nur die beiden gruppierten Pfeile. Rückkopplungen sind als zurückführende Pfeile erkennbar.
+- [x] **S102 · Future Reality Tree anordnen.** Als Leser möchte ich Eingriffe, bestehende Bedingungen, Zwischenwirkungen, gewünschte Wirkungen und negative Nebenwirkungen unterscheiden.
+  - **Wenn** ich einen FRT anordne, **dann** erscheinen Eingriffe unten als Sechsecke oder farblich abgesetzte Rechtecke, bestehende Bedingungen als eigene Klasse und gewünschte Endwirkungen oben. Ein Negativast zweigt sichtbar an seinem Ursprung ab und bleibt von einer Gegenmaßnahme unterscheidbar.
+- [x] **S103 · Prerequisite Tree anordnen.** Als Leser möchte ich Hindernisse direkt bei den zugehörigen Zwischenzielen erkennen.
+  - **Wenn** ich den PRT neu anordne, **dann** steht das Ziel als scharfkantiges Rechteck oben. Die Zwischenziele bilden darunter aufwärts verbundene Rechtecke. Achteckige Hindernisse stehen neben den zugehörigen Zwischenzielen und bilden keine zusätzliche Hierarchieebene.
+- [x] **S104 · Transition Tree schrittweise anordnen.** Als Leser möchte ich die Wirkung eines Schrittes als Ausgangslage des nächsten wiedererkennen.
+  - **Wenn** ich zwei aufeinanderfolgende Schritte anordne, **dann** stehen aktuelle Realität und Aktion je Schritt nebeneinander, die erwartete Wirkung darüber. Diese dient genau einmal als Realität des Folgeschritts. Ein optionaler Bedarf erhält einen wiederkehrenden Platz je Schritt. Das Endergebnis steht oben.
 
 ## Vorschlag für den technischen Vertrag
 

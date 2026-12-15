@@ -9,6 +9,7 @@ import {validiere} from "./datei.mjs";
 import {mitWegen} from "../layout/wege.mjs";
 import {drucklayout} from "../layout/druck.mjs";
 import {vorlagen} from "../board/vorlagen.mjs";
+import {aktivesProfil} from "../board/profile.mjs";
 
 export async function starte(datei,port=0) {
     const gemeinsam = sitzung(datei);
@@ -62,6 +63,7 @@ function bericht(daten) {
 
 function liefere(url,antwort,datei) {
     if (url==="/api/templates") return sende(antwort,200,vorlagen());
+    if (url==="/api/rules") return sende(antwort,200,aktivesProfil(datei.lesen()));
     if (url.startsWith("/api/board?label=")) {
         const label = new URL(url,"http://localhost").searchParams.get("label");
         return sende(antwort,200,datei.lesen().nodes.filter(box=>box.label===label));
@@ -88,6 +90,7 @@ function liefere(url,antwort,datei) {
         ["/zusaetze.mjs",["board/zusaetze.mjs","text/javascript"]],
         ["/marken.mjs",["layout/marken.mjs","text/javascript"]],
         ["/baum.mjs",["layout/baum.mjs","text/javascript"]],
+        ["/netz.mjs",["layout/netz.mjs","text/javascript"]],
         ["/werkzeuge.mjs",["ui/werkzeuge.mjs","text/javascript"]],
         ["/druck.mjs",["ui/druck.mjs","text/javascript"]],
         ["/platz.mjs",["layout/platz.mjs","text/javascript"]],
@@ -97,7 +100,7 @@ function liefere(url,antwort,datei) {
         ["/review.mjs",["layout/review.mjs","text/javascript"]],
         ["/wege.mjs",["layout/wege.mjs","text/javascript"]]
     ]);
-    for (const name of ["board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
+    for (const name of ["board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
         "layout/baum","layout/platz","layout/review","layout/marken","layout/text","layout/wege","layout/druck"])
         dateien.set(`/${name}.mjs`,[`${name}.mjs`,"text/javascript"]);
     if (!dateien.has(url)) return sende(antwort,404,{error:"Nicht gefunden."});

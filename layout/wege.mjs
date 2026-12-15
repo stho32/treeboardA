@@ -4,6 +4,9 @@ import {marken,pfeiltext} from "./marken.mjs";
 import {strichgrenzen} from "../board/zusaetze.mjs";
 import {struktur,mitErgaenzungen} from "./baum.mjs";
 import {istErgaenzung} from "./platz.mjs";
+import {einzug} from "./text.mjs";
+import {istNetz} from "../board/profile.mjs";
+import {wirkungsnetz} from "./netz.mjs";
 
 export function ruecklauf(kante) {
     if (kante.role!=="secondary") return false;
@@ -75,10 +78,18 @@ export function mitWegen(board) {
     const sortiert = board.edges.slice().sort((a,b)=>Number(a.role==="secondary")-Number(b.role==="secondary"));
     const boxen = new Map(board.nodes.map(box=>[box.id,box]));
     const logik = new Set((board.logicGroups || []).flatMap(gruppe=>gruppe.edgeIds));
-    const zielbaum = board.nodes.some(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL");
+    const zielbaum = !istNetz(board) && board.nodes.some(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL");
+    let rueckwege = new Set();
+    if (istNetz(board)) rueckwege = wirkungsnetz(board).rueckwege;
     const staffelziele = new Set(sortiert.filter(k=>k.role!=="secondary" && boxen.get(k.from)?.astabstand).map(k=>k.to));
-    const anschluesse = verteileAnschluesse(boxen,sortiert,zielbaum,staffelziele,board.upwardSecondary);
+    const direkt = sortiert.filter(k=>!rueckwege.has(k.id) || k.via?.length);
+    const anschluesse = verteileAnschluesse(boxen,direkt,zielbaum,staffelziele,board.upwardSecondary);
     for (const kante of sortiert) {
+        if (rueckwege.has(kante.id) && !kante.via?.length) {
+            const via = rueckweg(boxen.get(kante.from),boxen.get(kante.to),hindernisse,rahmen);
+            edges.push({...kante,via});
+            continue;
+        }
         const anschluss = anschluesse.get(kante.id);
         if (anschluss.aufwaerts) {
             const weg = zielbaumweg(kante,anschluss,boxen,hindernisse,board.upwardSecondary);
@@ -92,7 +103,9 @@ export function mitWegen(board) {
                 continue;
             }
             if (anschluss.geteilt) {
-                const via = umwegAbAnschluss(anschluss,boxen.get(kante.from),boxen.get(kante.to),hindernisse);
+                let auslauf = 8;
+                if (istNetz(board)) auslauf = 16;
+                const via = umwegAbAnschluss(anschluss,boxen.get(kante.from),boxen.get(kante.to),hindernisse,auslauf);
                 edges.push({...kante,via});
                 continue;
             }
@@ -102,12 +115,24 @@ export function mitWegen(board) {
         edges.push({...kante,via});
     }
     if (!zielbaum) {
-        for (const gruppe of board.logicGroups || []) buendle(gruppe,edges,hindernisse);
+        for (const gruppe of board.logicGroups || []) buendle(gruppe,edges,hindernisse,board.logicGroups);
     }
     // Erst jetzt stehen auch die Wege der später gezeichneten Nebenpfeile fest.
     const bild = {...board,edges,routed:true};
     if (staffelziele.size) nutzeFreiraum(bild,boxen,hindernisse,logik);
     return bild;
+}
+
+function rueckweg(von,nach,hindernisse,rahmen) {
+    let seite = 1;
+    if (mitte(von).x+mitte(nach).x<rahmen.links+rahmen.rechts) seite = -1;
+    let spur = rahmen.rechts+18;
+    if (seite<0) spur = rahmen.links-18;
+    const start = {x:mitte(von).x+seite*von.width/2,y:mitte(von).y};
+    const ende = {x:mitte(nach).x+seite*nach.width/2,y:mitte(nach).y};
+    const aus = umgehe({...start,x:start.x+seite*16},{x:spur,y:start.y},hindernisse);
+    const ein = umgehe({x:spur,y:ende.y},{...ende,x:ende.x+seite*16},hindernisse);
+    return [start,...aus,...ein,ende];
 }
 
 function nutzeFreiraum(bild,boxen,hindernisse,logik) {
@@ -210,7 +235,7 @@ function verteileAufSeite(box,seite,kanten,feld,anschluesse) {
     const horizontal = seite==="oben" || seite==="unten";
     let laenge = box.height;
     if (horizontal) laenge = box.width;
-    const schritt = Math.min(105,Math.max(0,laenge-26)/kanten.length);
+    const schritt = Math.min(105,Math.max(0,laenge-26-2*einzug(box))/kanten.length);
     for (const [i,k] of kanten.entries()) {
         const anschluss = anschluesse.get(k.id);
         const versatz = (i-(kanten.length-1)/2)*schritt;
@@ -218,6 +243,7 @@ function verteileAufSeite(box,seite,kanten,feld,anschluesse) {
         let faktor = 1;
         if (box.shape==="ellipse") faktor = Math.sqrt(1-anteil**2);
         if (box.shape==="diamond") faktor = 1-anteil;
+        if (!horizontal && box.shape==="hexagon") faktor = 1-anteil*2*einzug(box)/box.width;
         let lage = (1-faktor)/2;
         if (seite==="unten" || seite==="rechts") lage = (1+faktor)/2;
         const {x,y} = mitte(box);
@@ -227,7 +253,7 @@ function verteileAufSeite(box,seite,kanten,feld,anschluesse) {
     }
 }
 
-function umwegAbAnschluss({start,ende,seite},von,nach,hindernisse) {
+function umwegAbAnschluss({start,ende,seite},von,nach,hindernisse,auslauf) {
     let achse = "y",mass = "height";
     if (seite==="links" || seite==="rechts") {
         achse = "x";
@@ -237,7 +263,7 @@ function umwegAbAnschluss({start,ende,seite},von,nach,hindernisse) {
     function auslaufpunkt(punkt,box,vorzeichen) {
         let rand = box[achse];
         if (vorzeichen>0) rand += box[mass];
-        return {...punkt,[achse]:rand+vorzeichen*8};
+        return {...punkt,[achse]:rand+vorzeichen*auslauf};
     }
     const a = auslaufpunkt(start,von,richtung),b = auslaufpunkt(ende,nach,-richtung);
     return [start,...umgehe(a,b,hindernisse),ende];
@@ -374,7 +400,7 @@ function bezier(start,...segmente) {
     return {d,via,tangente:segmente.at(-1)[1]};
 }
 
-function buendle(gruppe,kanten,knoten) {
+function buendle(gruppe,kanten,knoten,gruppen) {
     const mitglieder = kanten.filter(k=>gruppe.edgeIds.includes(k.id));
     if (mitglieder.length<2) return;
     const ziel = knoten.find(box=>box.id===mitglieder[0].to);
@@ -387,21 +413,31 @@ function buendle(gruppe,kanten,knoten) {
         {haupt:"x",quer:"y",rand:ziel.x,vorzeichen:-1,breite:ziel.height}
     ];
     const seite = seiten.find(s=>zulaeufe.every(p=>(p[s.haupt]-s.rand)*s.vorzeichen>58));
-    if (!seite || !["rect","roundRect"].includes(ziel.shape)) return;
+    if (!seite || !["rect","roundRect","squareRect"].includes(ziel.shape)) return;
     const {haupt,quer,rand,vorzeichen,breite} = seite;
-    const distanz = Math.min(20,(breite-12)/mitglieder.length);
-    if (distanz<11) return;
+    const {lage,platz} = buendelplatz(gruppe,gruppen,kanten,ziel.id,quer,breite);
+    const distanz = Math.min(20,(platz-6)/mitglieder.length);
+    if (distanz<5) return;
     mitglieder.sort((a,b)=>a.via.at(-2)[quer]-b.via.at(-2)[quer]);
     const wege = [];
     for (const [i,k] of mitglieder.entries()) {
-        const ende = {[haupt]:rand,[quer]:zentrum[quer]+distanz*(i-(mitglieder.length-1)/2)};
-        const tor = {...ende,[haupt]:rand+vorzeichen*54};
+        const index = i-(mitglieder.length-1)/2;
+        const ende = {[haupt]:rand,[quer]:zentrum[quer]+lage*platz+distanz*index};
+        const tor = {[haupt]:rand+vorzeichen*54,[quer]:zentrum[quer]+lage*Math.max(90,platz)+20*index};
         const weg = [...k.via.slice(0,-1),tor,ende];
         const fremd = knoten.filter(box=>box!==ziel && box.id!==k.from);
         if (fremd.some(box=>schneidetBox(weg.at(-3),tor,box) || schneidetBox(tor,ende,box))) return;
         wege.push(weg);
     }
     for (const [i,k] of mitglieder.entries()) k.via = wege[i];
+}
+
+function buendelplatz(gruppe,gruppen,kanten,ziel,quer,breite) {
+    const eingang = new Map(kanten.filter(k=>k.to===ziel).map(k=>[k.id,k]));
+    const buendel = gruppen.filter(g=>eingang.has(g.edgeIds[0]));
+    const mitte = g=>g.edgeIds.reduce((summe,id)=>summe+eingang.get(id).via[0][quer],0)/g.edgeIds.length;
+    buendel.sort((a,b)=>mitte(a)-mitte(b));
+    return {lage:buendel.indexOf(gruppe)-(buendel.length-1)/2,platz:breite/buendel.length};
 }
 
 function wenigerKreuzungen(weg,kante,bisher,knoten,rahmen) {
@@ -486,6 +522,14 @@ function rand(box,zentrum,richtung) {
     let faktor = Math.max(x,y);
     if (box.shape==="ellipse") faktor = Math.hypot(x,y);
     if (box.shape==="diamond") faktor = x+y;
+    const randbreite = einzug(box);
+    if (randbreite) {
+        let schnitt = box.height/2;
+        if (box.shape==="octagon") schnitt = randbreite;
+        const steigung = randbreite/schnitt;
+        const grenze = box.width/2-randbreite+steigung*box.height/2;
+        faktor = Math.max(faktor,(Math.abs(dx)+steigung*Math.abs(dy))/grenze);
+    }
     if (!faktor) return zentrum;
     return {x:zentrum.x+dx/faktor,y:zentrum.y+dy/faktor};
 }

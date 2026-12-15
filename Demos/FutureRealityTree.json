@@ -4,81 +4,136 @@
   "nodes": [
     {
       "id": "demo:effect",
-      "shape": "rect",
+      "shape": "roundRect",
       "text": "Kunden erleben weniger Ausfälle",
       "fill": "#edeaff",
       "stroke": "#5545c9",
       "maxWidth": 225,
+      "classId": "desirableEffect",
+      "numberRangeId": "de",
+      "number": 1,
+      "label": "DE 01",
+      "header": "DE 01",
+      "headerColor": "#a6ebc6",
       "role": "effect",
-      "x": 230,
+      "x": 141.5,
       "y": 100,
-      "width": 221,
-      "height": 62
+      "width": 219,
+      "height": 76
     },
     {
       "id": "demo:intermediate",
-      "shape": "rect",
+      "shape": "roundRect",
       "text": "Fehlerhafte Änderungen werden früh gestoppt",
       "fill": "#edeaff",
       "stroke": "#5545c9",
       "maxWidth": 225,
+      "classId": "intermediate",
+      "numberRangeId": "ie",
+      "number": 1,
+      "label": "IE 01",
+      "header": "IE 01",
+      "headerColor": "#e1dcff",
       "role": "intermediate",
-      "x": 230,
-      "y": 290,
-      "width": 219,
-      "height": 62
+      "x": 203,
+      "y": 456,
+      "width": 217,
+      "height": 76
     },
     {
       "id": "demo:intervention",
-      "shape": "rect",
+      "shape": "hexagon",
       "text": "Neue Versionen stufenweise ausrollen",
       "fill": "#edeaff",
       "stroke": "#5545c9",
       "maxWidth": 225,
+      "classId": "injection",
+      "numberRangeId": "inj",
+      "number": 1,
+      "label": "INJ 01",
+      "header": "INJ 01",
+      "headerColor": "#a1e2c2",
       "role": "intervention",
       "x": 80,
-      "y": 480,
-      "width": 199,
-      "height": 62
+      "y": 624,
+      "width": 227,
+      "height": 76
     },
     {
       "id": "demo:cause",
-      "shape": "rect",
-      "text": "Fehlerraten je Version messen",
+      "shape": "roundRect",
+      "text": "Fehlerraten je Version liegen vor",
       "fill": "#edeaff",
       "stroke": "#5545c9",
       "maxWidth": 225,
+      "classId": "reality",
+      "numberRangeId": "real",
+      "number": 1,
+      "label": "REAL 01",
+      "header": "REAL 01",
+      "headerColor": "#c1d9ff",
       "role": "cause",
-      "x": 380,
-      "y": 480,
-      "width": 202,
-      "height": 62
+      "x": 343,
+      "y": 624,
+      "width": 200,
+      "height": 76
     },
     {
       "id": "demo:negative",
-      "shape": "rect",
+      "shape": "roundRect",
       "text": "Fehlalarme verzögern gute Updates",
       "fill": "#ffdada",
       "stroke": "#5545c9",
       "maxWidth": 225,
+      "classId": "negativeEffect",
+      "numberRangeId": "ne",
+      "number": 1,
+      "label": "NE 01",
+      "header": "NE 01",
+      "headerColor": "#ffb5b5",
       "role": "negative",
-      "x": 590,
-      "y": 290,
-      "width": 242,
-      "height": 62
+      "x": 252,
+      "y": 288,
+      "width": 240,
+      "height": 76
     },
     {
       "id": "demo:counter",
-      "shape": "rect",
-      "text": "Vergleich mit der stabilen Version einführen",
+      "shape": "hexagon",
+      "text": "Team vergleicht mit der stabilen Version",
       "fill": "#c8f4dc",
       "stroke": "#5545c9",
       "maxWidth": 225,
+      "classId": "countermeasure",
+      "numberRangeId": "cm",
+      "number": 1,
+      "label": "CM 01",
+      "header": "CM 01",
+      "headerColor": "#ffdf97",
       "role": "counter",
-      "x": 680,
-      "y": 480,
-      "width": 231,
-      "height": 62
+      "x": 528,
+      "y": 288,
+      "width": 246,
+      "height": 76
+    },
+    {
+      "id": "demo:mitigation",
+      "shape": "roundRect",
+      "text": "Das Team erkennt Fehlalarme und setzt gute Updates fort",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "desirableEffect",
+      "numberRangeId": "de",
+      "number": 2,
+      "label": "DE 02",
+      "header": "DE 02",
+      "headerColor": "#a6ebc6",
+      "role": "mitigation",
+      "x": 396.5,
+      "y": 100,
+      "width": 233,
+      "height": 96
     }
   ],
   "edges": [
@@ -120,18 +175,175 @@
       "text": "",
       "stroke": "#39435a",
       "from": "demo:counter",
-      "to": "demo:negative"
+      "to": "demo:mitigation"
+    },
+    {
+      "id": "demo:edge5",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:negative",
+      "to": "demo:mitigation"
     }
   ],
   "groups": [],
   "strokes": [],
+  "treeType": "futureRealityTree",
+  "classes": [
+    {
+      "id": "injection",
+      "color": "#a1e2c2",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Eingriff",
+      "numberRangeId": "inj"
+    },
+    {
+      "id": "reality",
+      "color": "#c1d9ff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Bestehende Realität",
+      "numberRangeId": "real"
+    },
+    {
+      "id": "intermediate",
+      "color": "#e1dcff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Zwischenwirkung",
+      "numberRangeId": "ie"
+    },
+    {
+      "id": "desirableEffect",
+      "color": "#a6ebc6",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Gewünschte Wirkung",
+      "numberRangeId": "de"
+    },
+    {
+      "id": "negativeEffect",
+      "color": "#ffb5b5",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Negative Nebenwirkung",
+      "numberRangeId": "ne"
+    },
+    {
+      "id": "countermeasure",
+      "color": "#ffdf97",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Gegenmaßnahme",
+      "numberRangeId": "cm"
+    },
+    {
+      "id": "solution",
+      "color": "#a1e2c2",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Lösung",
+      "numberRangeId": "l"
+    },
+    {
+      "id": "annotation",
+      "color": "#ffdf97",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Annotation",
+      "numberRangeId": "a"
+    }
+  ],
+  "numberRanges": [
+    {
+      "id": "inj",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "INJ"
+    },
+    {
+      "id": "real",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "REAL"
+    },
+    {
+      "id": "ie",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "IE"
+    },
+    {
+      "id": "de",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 3,
+      "prefix": "DE"
+    },
+    {
+      "id": "ne",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "NE"
+    },
+    {
+      "id": "cm",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "CM"
+    },
+    {
+      "id": "l",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 1,
+      "prefix": "L"
+    },
+    {
+      "id": "a",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 1,
+      "prefix": "A"
+    }
+  ],
   "logicGroups": [
     {
-      "id": "demo:and",
+      "id": "demo:and0",
       "operator": "and",
       "edgeIds": [
         "demo:edge0",
         "demo:edge1"
+      ]
+    },
+    {
+      "id": "demo:and1",
+      "operator": "and",
+      "edgeIds": [
+        "demo:edge4",
+        "demo:edge5"
       ]
     }
   ]

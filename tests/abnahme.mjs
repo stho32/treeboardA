@@ -707,7 +707,60 @@ async function queransicht() {
     assert.deepEqual(lesen(),original);
 }
 
+async function baumprofile() {
+    await starte("Profilwechsel");
+    for (const treeType of ["currentRealityTree","transitionTree"]) {
+        await menue("profil");
+        await seite.selectOption("[name=treeType]",treeType);
+        await seite.click("#anwenden");
+        await gespeichert();
+        assert.equal(lesen().treeType,treeType);
+        assert.equal(lesen().nodes.length,0);
+    }
+    for (const [name,typ] of [["Current Reality Tree","currentRealityTree"],["Future Reality Tree","futureRealityTree"],
+        ["Prerequisite Tree","prerequisiteTree"],["Transition Tree","transitionTree"]]) {
+        await starte(typ);
+        await menue("vorlagen");
+        await seite.getByText(name,{exact:true}).click();
+        await gespeichert();
+        const bild = lesen();
+        assert.equal(bild.treeType,typ);
+        const profil = await (await fetch(url+"/api/rules")).json();
+        assert.equal(profil.treeType,typ);
+        assert(profil.classes.some(k=>k.id===bild.nodes[0].classId));
+        await seite.goto(url+"/#aufwaerts");
+        await seite.reload();
+        await seite.locator("[data-knoten]").first().waitFor();
+        assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),bild.nodes.length);
+        if (typ==="prerequisiteTree") assert.equal(await seite.locator("#zeichnung [data-knoten] polygon").count(),1);
+        if (typ==="transitionTree") assert.equal(await seite.locator("#zeichnung [data-marke]").count(),2);
+        if (typ==="futureRealityTree") {
+            const id = rolle=>`[data-id="${typ}-1:${rolle}"]`;
+            await seite.click("#zeichnung "+id("effect"));
+            assert.equal(await seite.locator("#zeichnung "+id("edge2")).count(),0);
+            await druckansicht();
+            await seite.locator("#seiten .papier").first().waitFor();
+            for (const bereich of ["#zeichnung","#seiten"]) {
+                for (const rolle of ["intermediate","intervention","cause","negative","edge3"])
+                    assert.equal(await seite.locator(bereich+" "+id(rolle)).count(),1);
+                assert.equal(await seite.locator(bereich+" [data-marke]").count(),2);
+            }
+        }
+        if (typ==="currentRealityTree") {
+            await menueaktion("#alleZu");
+            assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),2);
+            await menueaktion("#weiter");
+            assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),3);
+            await menueaktion("#weiter");
+            assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),5);
+        }
+        assert.deepEqual(lesen(),bild);
+    }
+    console.log("Darstellungsprofile, API, Wiederöffnen, geteilte Ursachen und Druck bestanden.");
+}
+
 try {
+    await baumprofile();
     await ergaenzungsbereich();
     await raeumlicheNavigation();
     await informationsebenen();

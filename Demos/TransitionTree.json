@@ -1,0 +1,318 @@
+{
+  "version": 1,
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "demo:need1",
+      "shape": "rect",
+      "text": "Die Gruppe braucht einen Raum",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "need",
+      "numberRangeId": "need",
+      "number": 1,
+      "label": "NEED 01",
+      "header": "NEED 01",
+      "headerColor": "#ffdf97",
+      "role": "need1",
+      "x": 80,
+      "y": 436,
+      "width": 230,
+      "height": 76
+    },
+    {
+      "id": "demo:reality",
+      "shape": "roundRect",
+      "text": "Der Seminarraum ist frei",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "reality",
+      "numberRangeId": "real",
+      "number": 1,
+      "label": "REAL 01",
+      "header": "REAL 01",
+      "headerColor": "#c1d9ff",
+      "role": "reality",
+      "x": 346,
+      "y": 436,
+      "width": 221,
+      "height": 56
+    },
+    {
+      "id": "demo:action1",
+      "shape": "rect",
+      "text": "Raum buchen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "action",
+      "numberRangeId": "act",
+      "number": 1,
+      "label": "ACT 01",
+      "header": "ACT 01",
+      "headerColor": "#cec6ff",
+      "role": "action1",
+      "x": 638,
+      "y": 436,
+      "width": 133,
+      "height": 56
+    },
+    {
+      "id": "demo:need2",
+      "shape": "rect",
+      "text": "Die Gruppe braucht die Adresse",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "need",
+      "numberRangeId": "need",
+      "number": 2,
+      "label": "NEED 02",
+      "header": "NEED 02",
+      "headerColor": "#ffdf97",
+      "role": "need2",
+      "x": 90,
+      "y": 268,
+      "width": 210,
+      "height": 76
+    },
+    {
+      "id": "demo:result1",
+      "shape": "roundRect",
+      "text": "Der Raum ist gebucht",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "result",
+      "numberRangeId": "ee",
+      "number": 1,
+      "label": "EE 01",
+      "header": "EE 01",
+      "headerColor": "#a1e2c2",
+      "role": "result1",
+      "x": 357.5,
+      "y": 268,
+      "width": 198,
+      "height": 56
+    },
+    {
+      "id": "demo:action2",
+      "shape": "rect",
+      "text": "Einladung mit Adresse senden",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "action",
+      "numberRangeId": "act",
+      "number": 2,
+      "label": "ACT 02",
+      "header": "ACT 02",
+      "headerColor": "#cec6ff",
+      "role": "action2",
+      "x": 603,
+      "y": 268,
+      "width": 203,
+      "height": 76
+    },
+    {
+      "id": "demo:result2",
+      "shape": "roundRect",
+      "text": "Die Gruppe kennt den Veranstaltungsort",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "result",
+      "numberRangeId": "ee",
+      "number": 2,
+      "label": "EE 02",
+      "header": "EE 02",
+      "headerColor": "#a1e2c2",
+      "role": "result2",
+      "x": 357,
+      "y": 100,
+      "width": 199,
+      "height": 76
+    }
+  ],
+  "edges": [
+    {
+      "id": "demo:edge0",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:need1",
+      "to": "demo:result1"
+    },
+    {
+      "id": "demo:edge1",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:reality",
+      "to": "demo:result1"
+    },
+    {
+      "id": "demo:edge2",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:action1",
+      "to": "demo:result1"
+    },
+    {
+      "id": "demo:edge3",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:need2",
+      "to": "demo:result2"
+    },
+    {
+      "id": "demo:edge4",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:result1",
+      "to": "demo:result2"
+    },
+    {
+      "id": "demo:edge5",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:action2",
+      "to": "demo:result2"
+    }
+  ],
+  "groups": [],
+  "strokes": [],
+  "treeType": "transitionTree",
+  "classes": [
+    {
+      "id": "need",
+      "color": "#ffdf97",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Bedarf",
+      "numberRangeId": "need"
+    },
+    {
+      "id": "reality",
+      "color": "#c1d9ff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Bestehende Realität",
+      "numberRangeId": "real"
+    },
+    {
+      "id": "action",
+      "color": "#cec6ff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Aktion",
+      "numberRangeId": "act"
+    },
+    {
+      "id": "result",
+      "color": "#a1e2c2",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Erwartete Wirkung",
+      "numberRangeId": "ee"
+    },
+    {
+      "id": "solution",
+      "color": "#a1e2c2",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Lösung",
+      "numberRangeId": "l"
+    },
+    {
+      "id": "annotation",
+      "color": "#ffdf97",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Annotation",
+      "numberRangeId": "a"
+    }
+  ],
+  "numberRanges": [
+    {
+      "id": "need",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 3,
+      "prefix": "NEED"
+    },
+    {
+      "id": "real",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "REAL"
+    },
+    {
+      "id": "act",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 3,
+      "prefix": "ACT"
+    },
+    {
+      "id": "ee",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 3,
+      "prefix": "EE"
+    },
+    {
+      "id": "l",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 1,
+      "prefix": "L"
+    },
+    {
+      "id": "a",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 1,
+      "prefix": "A"
+    }
+  ],
+  "logicGroups": [
+    {
+      "id": "demo:and0",
+      "operator": "and",
+      "edgeIds": [
+        "demo:edge0",
+        "demo:edge1",
+        "demo:edge2"
+      ]
+    },
+    {
+      "id": "demo:and1",
+      "operator": "and",
+      "edgeIds": [
+        "demo:edge3",
+        "demo:edge4",
+        "demo:edge5"
+      ]
+    }
+  ]
+}

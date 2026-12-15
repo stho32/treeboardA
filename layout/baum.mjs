@@ -1,5 +1,7 @@
 "use strict";
 import {vermesse} from "./text.mjs";
+import {istNetz} from "../board/profile.mjs";
+import {ordneNetz} from "./netz.mjs";
 import {freiePlaetze,gruppenrahmen,halteRahmenFrei,istErgaenzung} from "./platz.mjs";
 import {strichgrenzen} from "../board/zusaetze.mjs";
 
@@ -142,6 +144,7 @@ export function vorschlagGruppen(board) {
 
 // Die Leserichtung bleibt auch dann erhalten, wenn der Baum breiter als das Fenster ist.
 export function lesebaum(original,breite) {
+    if (istNetz(original)) return anordnen(original);
     if (original.nodes.some(istErgaenzung)) return mitErgaenzungen(original,teil=>lesebaum(teil,breite));
     const reihen = anordnen(original);
     if (!reihen.nodes.length) return reihen;
@@ -390,6 +393,7 @@ export function anordnen(original,{columns=false,width=0,kompakt=false}={}) {
         delete box.lesespur;
         delete box.astabstand;
     }
+    if (istNetz(board)) return ordneNetz(board,abstaende(board));
     board.columns = columns;
     if (board.align===undefined) board.align = false;
     const baum = struktur(board);

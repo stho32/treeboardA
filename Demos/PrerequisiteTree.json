@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "demo:target",
+      "shape": "squareRect",
+      "text": "Der Pilotbetrieb kann beginnen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "target",
+      "numberRangeId": "obj",
+      "number": 1,
+      "label": "OBJ 01",
+      "header": "OBJ 01",
+      "headerColor": "#cec6ff",
+      "role": "target",
+      "x": 364,
+      "y": 100,
+      "width": 193,
+      "height": 76
+    },
+    {
+      "id": "demo:objective1",
+      "shape": "squareRect",
+      "text": "Das Team ist geschult",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "objective",
+      "numberRangeId": "io",
+      "number": 1,
+      "label": "IO 01",
+      "header": "IO 01",
+      "headerColor": "#ade6d5",
+      "role": "objective1",
+      "x": 80,
+      "y": 268,
+      "width": 200,
+      "height": 56
+    },
+    {
+      "id": "demo:obstacle",
+      "shape": "octagon",
+      "text": "Es fehlt ein Schulungskonto",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "obstacle",
+      "numberRangeId": "obs",
+      "number": 1,
+      "label": "OBS 01",
+      "header": "OBS 01",
+      "headerColor": "#ffb5b5",
+      "role": "obstacle",
+      "x": 316,
+      "y": 268,
+      "width": 275,
+      "height": 56
+    },
+    {
+      "id": "demo:objective2",
+      "shape": "squareRect",
+      "text": "Das System ist getestet",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "objective",
+      "numberRangeId": "io",
+      "number": 2,
+      "label": "IO 02",
+      "header": "IO 02",
+      "headerColor": "#ade6d5",
+      "role": "objective2",
+      "x": 627,
+      "y": 268,
+      "width": 214,
+      "height": 56
+    },
+    {
+      "id": "demo:base",
+      "shape": "squareRect",
+      "text": "Die Testumgebung steht bereit",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "objective",
+      "numberRangeId": "io",
+      "number": 3,
+      "label": "IO 03",
+      "header": "IO 03",
+      "headerColor": "#ade6d5",
+      "role": "base",
+      "x": 346.5,
+      "y": 416,
+      "width": 221,
+      "height": 76
+    }
+  ],
+  "edges": [
+    {
+      "id": "demo:edge0",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:objective1",
+      "to": "demo:target"
+    },
+    {
+      "id": "demo:edge1",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:objective2",
+      "to": "demo:target"
+    },
+    {
+      "id": "demo:edge2",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:base",
+      "to": "demo:objective1"
+    },
+    {
+      "id": "demo:edge3",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:base",
+      "to": "demo:objective2"
+    },
+    {
+      "id": "demo:edge4",
+      "type": "line",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:obstacle",
+      "to": "demo:objective1"
+    }
+  ],
+  "groups": [],
+  "strokes": [],
+  "treeType": "prerequisiteTree",
+  "classes": [
+    {
+      "id": "target",
+      "color": "#cec6ff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Ziel",
+      "numberRangeId": "obj"
+    },
+    {
+      "id": "objective",
+      "color": "#ade6d5",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Zwischenziel",
+      "numberRangeId": "io"
+    },
+    {
+      "id": "obstacle",
+      "color": "#ffb5b5",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Hindernis",
+      "numberRangeId": "obs"
+    },
+    {
+      "id": "solution",
+      "color": "#a1e2c2",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Lösung",
+      "numberRangeId": "l"
+    },
+    {
+      "id": "annotation",
+      "color": "#ffdf97",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Annotation",
+      "numberRangeId": "a"
+    }
+  ],
+  "numberRanges": [
+    {
+      "id": "obj",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "OBJ"
+    },
+    {
+      "id": "io",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 4,
+      "prefix": "IO"
+    },
+    {
+      "id": "obs",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "OBS"
+    },
+    {
+      "id": "l",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 1,
+      "prefix": "L"
+    },
+    {
+      "id": "a",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 1,
+      "prefix": "A"
+    }
+  ]
+}

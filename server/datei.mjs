@@ -3,7 +3,8 @@ import {accessSync,constants,linkSync,lstatSync,readFileSync,renameSync,unlinkSy
 import {basename,dirname,join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {pruefe} from "../layout/review.mjs";
-import {vermesse} from "../layout/text.mjs";
+import {vermesse,formen} from "../layout/text.mjs";
+import {profil} from "../board/profile.mjs";
 import {pruefeGruppen,pruefeRahmen} from "../layout/platz.mjs";
 import {aktualisiereKennungen} from "../board/klassen.mjs";
 import {pruefeZusaetze} from "../board/zusaetze.mjs";
@@ -72,11 +73,12 @@ export function validiere(board) {
     if (!Number.isSafeInteger(board.revision) || board.revision<0 ||
         ![board.nodes,board.edges,board.groups,board.strokes].every(Array.isArray))
         throw Error("Ungültiges Board-Format.");
+    if (board.treeType!==undefined) profil(board.treeType);
     aktualisiereKennungen(board);
     pruefeZusaetze(board);
     pruefeGruppen(board);
     for (const box of board.nodes) {
-        if (!["text","rect","roundRect","ellipse","diamond"].includes(box.shape) || !Number.isFinite(box.maxWidth) ||
+        if (!formen.includes(box.shape) || !Number.isFinite(box.maxWidth) ||
             box.maxWidth<60 || box.maxWidth>2000 || !farbe(box.fill)) throw Error(`Ungültige Form: ${box.id}`);
     }
     for (const teil of [...board.nodes,...board.edges]) {

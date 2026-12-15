@@ -1,5 +1,6 @@
 "use strict";
 import {vorlagen} from "./board/vorlagen.mjs";
+import {istNetz,profil} from "./board/profile.mjs";
 import {naechsteNummer,standardklassen} from "./board/klassen.mjs";
 import {abstaende,vorschlagGruppen} from "./layout/baum.mjs";
 import {drucken} from "./druck.mjs";
@@ -18,7 +19,7 @@ export function bindeDialoge(zugriff) {
         feld("aktionen").value = "";
         if (aktion) oeffne(aktion);
     };
-    for (const id of ["kennung","anmerkung","logik","fixierung","rolle"])
+    for (const id of ["kennung","anmerkung","logik","fixierung","rolle","rueckweg"])
         feld(id).onclick = ()=>oeffne(id);
     feld("schliessen").onclick = ()=>feld("dialog").close();
 }
@@ -28,7 +29,12 @@ export function oeffne(aktion,id) {
     ausgang = board;
     board = structuredClone(board);
     standardklassen(board);
-    const aktionen = {vorlagen:vorlage,klassen,kreise,kennung,anmerkung,logik,noten,layout,spannung,pruefen,
+    const aktionen = {vorlagen:vorlage,profil:profilwahl,klassen,kreise,kennung,anmerkung,logik,noten,layout,spannung,pruefen,
+        rueckweg:()=>{
+            let role = "feedback";
+            if (teil.role==="feedback") role = "primary";
+            sende([{op:"update",id:teil.id,role}]);
+        },
         drucken:drucke,fixierung:()=>sende([{op:"update",id:teil.id,fixed:!teil.fixed}]),
         rolle:()=>{
             let role = "secondary";
@@ -115,7 +121,19 @@ function vorlage() {
     for (const {key,name} of vorlagen()) taste(name,()=>sende([{op:"insertTemplate",template:key}]));
 }
 
-function kreise(id="nc") {
+function profilwahl() {
+    dialog("Darstellungsprofil",daten=>sende([{op:"setTreeType",...daten}]));
+    const auswahl = vorlagen().map(v=>[v.key,v.name]);
+    zeile("treeType","Baumtyp",board.treeType || "goalTree",auswahl);
+    hinweis("Das Profil ergänzt die Knotenklassen. Vorhandene Positionen bleiben bis „Anordnen“ erhalten.");
+}
+
+function standardklasse() {
+    if (istNetz(board)) return profil(board.treeType).classes[0];
+    return {id:"condition",numberRangeId:"nc"};
+}
+
+function kreise(id=standardklasse().numberRangeId) {
     dialog("Nummernkreise",daten=>sende([{op:"setNumberRange",...daten}]));
     const kreis = board.numberRanges.find(k=>k.id===id) || {};
     zeile("","Bearbeiten",id,[["","Neu"],...board.numberRanges.map(k=>[k.id,k.prefix])]).onchange = e=>kreise(e.target.value);
@@ -129,7 +147,7 @@ function kreise(id="nc") {
     if (id) hinweis(`Nächste freie Nummer: ${naechsteNummer(board,kreis)}`);
 }
 
-function klassen(id="condition") {
+function klassen(id=standardklasse().id) {
     dialog("Klassen",daten=>sende([{op:"setClass",...daten}]));
     const art = board.classes.find(k=>k.id===id) || {};
     zeile("","Bearbeiten",id,[["","Neu"],...board.classes.map(k=>[k.id,k.name])]).onchange = e=>klassen(e.target.value);
@@ -146,8 +164,8 @@ function kennung() {
         if (daten.number==="") daten.number = "auto";
         sende([{op:"update",id:teil.id,...daten}]);
     });
-    const artDomElement = zeile("classId","Klasse",teil.classId || "condition",board.classes.map(k=>[k.id,k.name]));
-    const kreisDomElement = zeile("numberRangeId","Nummernkreis",teil.numberRangeId || "nc",board.numberRanges.map(k=>[k.id,k.prefix]));
+    const artDomElement = zeile("classId","Klasse",teil.classId || standardklasse().id,board.classes.map(k=>[k.id,k.name]));
+    const kreisDomElement = zeile("numberRangeId","Nummernkreis",teil.numberRangeId || standardklasse().numberRangeId,board.numberRanges.map(k=>[k.id,k.prefix]));
     const nummerDomElement = zeile("number","Manuell (leer: Auto)",teil.number,"number");
     const vorschauDomElement = hinweis("");
     function vorschau() {
@@ -249,6 +267,10 @@ function layout() {
             zeile(achse+name,text+" "+achse.toUpperCase(),masse[achse][name],"number");
     }
     zeile("levelGap","Ebenenabstand",masse.step,"number");
+    if (istNetz(board)) {
+        hinweis("Anordnung nach Darstellungsprofil. Fixierte Knoten und Gruppen bleiben stehen.");
+        return;
+    }
     zeile("align","Ebenen bündig",!!board.align,"checkbox");
     zeile("kompakt","Kompakt · Teilbäume staffeln",false,"checkbox");
     zeile("columns","Ziel links",false,"checkbox");

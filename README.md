@@ -19,12 +19,23 @@ Die Beispiele sind bearbeitbar. Für eigene Änderungen am besten zuerst die gew
 
 ```sh
 npm start -- Demos/GoalTree.json
+npm start -- Demos/CurrentRealityTree.json
 npm start -- Demos/FutureRealityTree.json
+npm start -- Demos/PrerequisiteTree.json
+npm start -- Demos/TransitionTree.json
 ```
 
-Der Goal Tree zeigt eine Lösung für zwei Bedingungen und eine Annotation im beschrifteten Gruppenrahmen. Der Future Reality Tree ist ein erstes Beispiel für die Wirkung einer stufenweisen Softwareauslieferung.
+Im Editor (`/#editor`) erstellt **Board → Vorlagen** ein bearbeitbares Beispiel. **Board → Darstellungsprofil** wählt den Baumtyp ohne neue Knoten. Danach lassen sich über „Klasse und Nummer“ die Rollen zuweisen. **Board → Anordnen** wendet das Profil auf die Zeichnung an.
 
-Der [LTP-Praxistest](reports/Treeboard%20im%20LTP%20Praxistest.md) vergleicht CRT, FRT, PRT und TT mit Fachbeispielen. Bei gemeinsam genutzten Ursachen vor dem Drucken alle Äste öffnen und Querverbindungen einblenden. Die FRT-Demo zeigt die Gegenmaßnahme derzeit fälschlich als Ursache der Nebenwirkung.
+| Beispiel | Darstellung |
+|---|---|
+| Goal Tree | Ziel oben, Erfolgsfaktoren und Bedingungen darunter, Ergänzungsbereich mit Gruppenrahmen |
+| Current Reality Tree | Zwei unerwünschte Wirkungen, eine gemeinsame Ursache und eine Rückkopplung |
+| Future Reality Tree | Stufenweise Softwareauslieferung mit Negativast und eigener Wirkung der Gegenmaßnahme |
+| Prerequisite Tree | Pilotbetrieb mit zwei Zwischenzielen und einem achteckigen Hindernis |
+| Transition Tree | Raumreservierung und Einladung als zwei aufeinanderfolgende Schritte |
+
+Der [LTP-Praxistest](reports/Treeboard%20im%20LTP%20Praxistest.md) dokumentiert den Ausgangsstand vor der Einführung der Darstellungsprofile.
 
 ## Bedienung
 

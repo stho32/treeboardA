@@ -2,6 +2,13 @@
 import {masse} from "./schrift.mjs";
 
 export const zeilenhoehe = masse.groesse+5;
+const faktoren = {text:1,rect:1,squareRect:1,roundRect:1,ellipse:Math.SQRT2,diamond:2,hexagon:1,octagon:1};
+export const formen = Object.keys(faktoren);
+
+export function einzug(box) {
+    if (box.shape==="hexagon" || box.shape==="octagon") return 15;
+    return 0;
+}
 
 export function vermesse(box) {
     const zeilen = umbruch(box.text,box.maxWidth);
@@ -22,27 +29,27 @@ export function vermesse(box) {
         hoehe += zusatz;
     }
     const faktor = formfaktor(box);
-    box.width = Math.ceil(breite*faktor);
+    box.width = Math.ceil(breite*faktor)+2*einzug(box);
     box.height = Math.ceil(hoehe*faktor);
 }
 
 export function kopfzeile(box) {
     if (!box.header) return "";
-    if (textbreite(box.header)*.82<=box.width-8) return box.header;
+    if (textbreite(box.header)*.82<=box.width-8-2*einzug(box)) return box.header;
     return box.label;
 }
 
 export function aussenkopf(box) {
     if (!box.header) return false;
-    return textbreite(kopfzeile(box))*.82>box.width-8 || ["ellipse","diamond"].includes(box.shape);
+    return textbreite(kopfzeile(box))*.82>box.width-8-2*einzug(box) || ["ellipse","diamond"].includes(box.shape);
 }
 
 export function textgrenze(box,breite) {
-    return Math.max(60,Math.min(2000,Math.round(breite/formfaktor(box)-24)));
+    return Math.max(60,Math.min(2000,Math.round((breite-2*einzug(box))/formfaktor(box)-24)));
 }
 
 function formfaktor(box) {
-    return {text:1,rect:1,roundRect:1,ellipse:Math.SQRT2,diamond:2}[box.shape];
+    return faktoren[box.shape];
 }
 
 export function umbruch(text,grenze) {

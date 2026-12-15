@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "demo:effect",
+      "shape": "roundRect",
+      "text": "Kunden melden mehr Störungen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "undesirableEffect",
+      "numberRangeId": "ude",
+      "number": 1,
+      "label": "UDE 01",
+      "header": "UDE 01",
+      "headerColor": "#ffb5b5",
+      "role": "effect",
+      "x": 91.5,
+      "y": 100,
+      "width": 196,
+      "height": 76
+    },
+    {
+      "id": "demo:other",
+      "shape": "roundRect",
+      "text": "Das Team muss häufiger nachbessern",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "undesirableEffect",
+      "numberRangeId": "ude",
+      "number": 2,
+      "label": "UDE 02",
+      "header": "UDE 02",
+      "headerColor": "#ffb5b5",
+      "role": "other",
+      "x": 323.5,
+      "y": 100,
+      "width": 222,
+      "height": 76
+    },
+    {
+      "id": "demo:intermediate",
+      "shape": "roundRect",
+      "text": "Fehler gelangen in den Betrieb",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "intermediate",
+      "numberRangeId": "ie",
+      "number": 1,
+      "label": "IE 01",
+      "header": "IE 01",
+      "headerColor": "#e1dcff",
+      "role": "intermediate",
+      "x": 208.5,
+      "y": 268,
+      "width": 207,
+      "height": 76
+    },
+    {
+      "id": "demo:root",
+      "shape": "roundRect",
+      "text": "Regressionstests fehlen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "rootCause",
+      "numberRangeId": "rc",
+      "number": 1,
+      "label": "RC 01",
+      "header": "RC 01",
+      "headerColor": "#ffcf97",
+      "role": "root",
+      "x": 80,
+      "y": 436,
+      "width": 214,
+      "height": 56
+    },
+    {
+      "id": "demo:cause",
+      "shape": "roundRect",
+      "text": "Das Team liefert täglich aus",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "reality",
+      "numberRangeId": "real",
+      "number": 1,
+      "label": "REAL 01",
+      "header": "REAL 01",
+      "headerColor": "#c1d9ff",
+      "role": "cause",
+      "x": 330,
+      "y": 436,
+      "width": 214,
+      "height": 76
+    }
+  ],
+  "edges": [
+    {
+      "id": "demo:edge0",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:root",
+      "to": "demo:intermediate"
+    },
+    {
+      "id": "demo:edge1",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:cause",
+      "to": "demo:intermediate"
+    },
+    {
+      "id": "demo:edge2",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:intermediate",
+      "to": "demo:effect"
+    },
+    {
+      "id": "demo:edge3",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "demo:intermediate",
+      "to": "demo:other"
+    },
+    {
+      "id": "demo:feedback",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#9d4772",
+      "role": "feedback",
+      "from": "demo:other",
+      "to": "demo:root"
+    }
+  ],
+  "groups": [],
+  "strokes": [],
+  "treeType": "currentRealityTree",
+  "classes": [
+    {
+      "id": "rootCause",
+      "color": "#ffcf97",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Wurzelursache",
+      "numberRangeId": "rc"
+    },
+    {
+      "id": "reality",
+      "color": "#c1d9ff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Bestehende Realität",
+      "numberRangeId": "real"
+    },
+    {
+      "id": "intermediate",
+      "color": "#e1dcff",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Zwischenwirkung",
+      "numberRangeId": "ie"
+    },
+    {
+      "id": "undesirableEffect",
+      "color": "#ffb5b5",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Unerwünschte Wirkung",
+      "numberRangeId": "ude"
+    },
+    {
+      "id": "solution",
+      "color": "#a1e2c2",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Lösung",
+      "numberRangeId": "l"
+    },
+    {
+      "id": "annotation",
+      "color": "#ffdf97",
+      "symbol": "",
+      "showHeader": true,
+      "name": "Annotation",
+      "numberRangeId": "a"
+    }
+  ],
+  "numberRanges": [
+    {
+      "id": "rc",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "RC"
+    },
+    {
+      "id": "real",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "REAL"
+    },
+    {
+      "id": "ie",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 2,
+      "prefix": "IE"
+    },
+    {
+      "id": "ude",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 3,
+      "prefix": "UDE"
+    },
+    {
+      "id": "l",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 1,
+      "prefix": "L"
+    },
+    {
+      "id": "a",
+      "separator": " ",
+      "digits": 2,
+      "start": 1,
+      "step": 1,
+      "next": 1,
+      "prefix": "A"
+    }
+  ],
+  "logicGroups": [
+    {
+      "id": "demo:and0",
+      "operator": "and",
+      "edgeIds": [
+        "demo:edge0",
+        "demo:edge1"
+      ]
+    }
+  ]
+}

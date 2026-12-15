@@ -9,12 +9,34 @@ const katalog = {
             ["condition1","Notwendige Bedingung",.5,2,"condition"],["condition2","Weitere Bedingung",1.5,2,"condition"]
         ],pfeile:[[1,0],[2,0],[3,1],[4,2]]
     },
+    currentRealityTree:{
+        name:"Current Reality Tree",
+        rollen:[["effect","Unerwünschte Wirkung",0,0,"undesirableEffect"],["other","Weitere unerwünschte Wirkung",1,0,"undesirableEffect"],
+            ["intermediate","Gemeinsame Zwischenwirkung",.5,1,"intermediate"],
+            ["root","Wurzelursache",0,2,"rootCause"],["cause","Bestehende Bedingung",1,2,"reality"]],
+        pfeile:[[3,2],[4,2],[2,0],[2,1]],und:[[0,1]]
+    },
     futureRealityTree:{
         name:"Future Reality Tree",
-        rollen:[["effect","Gewünschte Wirkung",.5,0],["intermediate","Zwischenwirkung",.5,1],
-            ["intervention","Intervention",0,2],["cause","Weitere Ursache",1,2],
-            ["negative","Negativer Ast",1.7,1],["counter","Gegenmaßnahme",2,2]],
-        pfeile:[[2,1],[3,1],[1,0],[1,4],[5,4]]
+        rollen:[["effect","Gewünschte Wirkung",0,0,"desirableEffect"],["intermediate","Zwischenwirkung",.5,2,"intermediate"],
+            ["intervention","Intervention",0,3,"injection"],["cause","Bestehende Bedingung",1,3,"reality"],
+            ["negative","Negative Nebenwirkung",1,1,"negativeEffect"],["counter","Gegenmaßnahme",2,1,"countermeasure"],
+            ["mitigation","Nebenwirkung wird abgefangen",1.5,0,"desirableEffect"]],
+        pfeile:[[2,1],[3,1],[1,0],[1,4],[5,6],[4,6]],und:[[0,1],[4,5]]
+    },
+    prerequisiteTree:{
+        name:"Prerequisite Tree",
+        rollen:[["target","Ziel",1,0,"target"],["objective1","Erstes Zwischenziel",0,1,"objective"],
+            ["obstacle","Hindernis",1,1,"obstacle"],["objective2","Zweites Zwischenziel",2,1,"objective"],
+            ["base","Gemeinsame Voraussetzung",1,2,"objective"]],
+        pfeile:[[1,0],[3,0],[4,1],[4,3],[2,1,"line"]]
+    },
+    transitionTree:{
+        name:"Transition Tree",
+        rollen:[["need1","Bedarf",0,2,"need"],["reality","Ausgangslage",1,2,"reality"],["action1","Erste Aktion",2,2,"action"],
+            ["need2","Weiterer Bedarf",0,1,"need"],["result1","Zwischenergebnis",1,1,"result"],
+            ["action2","Zweite Aktion",2,1,"action"],["result2","Gewünschtes Ergebnis",1,0,"result"]],
+        pfeile:[[0,4],[1,4],[2,4],[3,6],[4,6],[5,6]],und:[[0,1,2],[3,4,5]]
     }
 };
 
@@ -24,7 +46,7 @@ export function vorlagen() {
 
 export function erzeugeVorlage(board,{template,id,x,y=100,texts={}}) {
     if (!Object.hasOwn(katalog,template)) throw Error("Unbekannte Vorlage.");
-    const {rollen,pfeile} = katalog[template];
+    const {rollen,pfeile,und=[]} = katalog[template];
     if (!id) {
         let nr = 1;
         while (board.nodes.some(box=>box.id.startsWith(`${template}-${nr}:`))) nr++;
@@ -38,10 +60,12 @@ export function erzeugeVorlage(board,{template,id,x,y=100,texts={}}) {
         if (role==="counter") box.fill = "#c8f4dc";
         return box;
     });
-    const kanten = pfeile.map(([a,b],index)=>({
-        op:"addEdge",id:`${id}:edge${index}`,from:knoten[a].id,to:knoten[b].id
+    const kanten = pfeile.map(([a,b,type="arrow"],index)=>({
+        op:"addEdge",id:`${id}:edge${index}`,from:knoten[a].id,to:knoten[b].id,type
     }));
     const operationen = [...knoten,...kanten];
-    if (template==="futureRealityTree") operationen.push({op:"addLogicGroup",id:`${id}:and`,operator:"and",edgeIds:kanten.slice(0,2).map(k=>k.id)});
+    for (const [index,gruppe] of und.entries()) operationen.push({
+        op:"addLogicGroup",id:`${id}:and${index}`,operator:"and",edgeIds:gruppe.map(i=>kanten[i].id)
+    });
     return operationen;
 }

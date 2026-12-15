@@ -2,6 +2,8 @@
 import {zeichne} from "./zeichnung.mjs";
 import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
 import {anordnen,struktur,ordneErgaenzungen} from "./baum.mjs";
+import {istNetz} from "./board/profile.mjs";
+import {wirkungsnetz,netzausschnitt} from "./layout/netz.mjs";
 import {istErgaenzung} from "./platz.mjs";
 import {vermesse,textgrenze} from "./text.mjs";
 import {entferne} from "./gruppen.mjs";
@@ -208,6 +210,12 @@ function druckstand() {
 }
 
 function ausschnitt(quelle,nodes,edges) {
+    if (istNetz(quelle) && quelle.logicGroups?.length) {
+        const sichtbar = new Set(edges.map(k=>k.id));
+        const unvollstaendig = quelle.logicGroups.filter(g=>g.edgeIds.some(id=>!sichtbar.has(id)));
+        const entfaellt = new Set(unvollstaendig.flatMap(g=>g.edgeIds));
+        edges = edges.filter(k=>!entfaellt.has(k.id));
+    }
     const ids = new Set([...edges,...nodes].map(teil=>teil.id));
     const annotations = quelle.annotations?.filter(a=>ids.has(a.targetId));
     const footnotes = quelle.footnotes?.filter(f=>annotations?.some(a=>a.footnoteId===f.id));
@@ -221,7 +229,8 @@ function ausschnitt(quelle,nodes,edges) {
 function allesEinklappen() {
     eingeklappt.clear();
     schrittweise = true;
-    const {kinder} = struktur(vorschau?.board || board);
+    const original = vorschau?.board || board;
+    const kinder = bestimmeNachfolger(original,original.edges);
     for (const [id,ids] of kinder) {
         if (ids.length) eingeklappt.set(id,{id});
     }
@@ -283,7 +292,7 @@ function verankereFaltknopf(nodes) {
 function aktiviereKnoten(id) {
     if (sichtbar.bewerten) return waehleBewertung(id);
     if (eingeklappt.has(id)) eingeklappt.delete(id);
-    else if (schrittweise) {
+    else if (schrittweise && !istNetz(sichtbar)) {
         eingeklappt.set(id,{id});
         for (const kind of alleNachfolger(id,sichtbar.faltbar)) {
             if (sichtbar.faltbar.get(kind).length) eingeklappt.set(kind,{id:kind});
@@ -314,11 +323,13 @@ function startansicht() {
 }
 
 function richteQuerverbindungenAus(bild) {
+    if (istNetz(bild)) return bild;
     if (!bild.edges.some(k=>k.role==="secondary")) return bild;
     return aufwaertslayout(bild);
 }
 
 function bestimmeNachfolger(original,edges) {
+    if (istNetz(original)) return wirkungsnetz(original).kinder;
     // Eine Querverbindung darf in der Präsentation keine Hierarchieebene überspringen.
     if (schrittweise) return struktur(original).kinder;
     const nachfolger = new Map(original.nodes.map(n=>[n.id,[]]));
@@ -329,8 +340,16 @@ function bestimmeNachfolger(original,edges) {
 function ansichtsLayout(original,gruende) {
     let edges = original.edges;
     if (!feld("quer").checked) edges = edges.filter(k=>k.role!=="secondary");
-    const nachfolger = bestimmeNachfolger(original,edges);
-    const verborgen = verdeckteNachfolger(nachfolger);
+    let nachfolger,verborgen;
+    if (istNetz(original)) {
+        const netz = netzausschnitt({...original,edges},eingeklappt);
+        nachfolger = netz.kinder;
+        verborgen = netz.verborgen;
+        if (eingeklappt.size) edges = netz.edges;
+    } else {
+        nachfolger = bestimmeNachfolger(original,edges);
+        verborgen = verdeckteNachfolger(nachfolger);
+    }
     for (const box of original.nodes.filter(istErgaenzung)) {
         const bezuege = edges.filter(k=>k.from===box.id);
         if (bezuege.length && bezuege.every(k=>verborgen.has(k.to))) verborgen.add(box.id);
@@ -338,7 +357,7 @@ function ansichtsLayout(original,gruende) {
     let bild;
     if (verborgen.size || gruende?.size) bild = mitWegen(ordneAusschnitt(original,edges,verborgen,gruende));
     else if (edges!==original.edges) bild = ausschnitt(original,original.nodes,edges);
-    else if (!original.edges.some(k=>k.role==="secondary")) bild = original;
+    else if (istNetz(original) || !original.edges.some(k=>k.role==="secondary")) bild = original;
     else {
         if (!betrachter || vergleich?.original!==original) vergleich = {original,bild:mitWegen(aufwaertslayout(original))};
         bild = vergleich.bild;
@@ -403,12 +422,15 @@ function waehle(id) {
     if (teil) {
         let art = "Pfeil";
         if (teil.points) art = "Strich";
-        feld("art").textContent = {rect:"Rechteck",roundRect:"Rechteck",ellipse:"Ellipse",diamond:"Raute",text:"Freitext"}[teil.shape] || art;
+        feld("art").textContent = {rect:"Rechteck",roundRect:"Rechteck",squareRect:"Rechteck",hexagon:"Sechseck",octagon:"Achteck",ellipse:"Ellipse",diamond:"Raute",text:"Freitext"}[teil.shape] || art;
         feld("text").parentElement.hidden = !!teil.points;
         feld("kennung").hidden = feld("fixierung").hidden = !teil.shape;
         feld("fixierung").textContent = "Fixieren";
         if (teil.fixed) feld("fixierung").textContent = "Fixierung lösen";
         feld("logik").hidden = feld("rolle").hidden = !teil.from || teil.role==="reference";
+        feld("rueckweg").hidden = feld("rolle").hidden || !istNetz(board);
+        feld("rueckweg").textContent = "Als Rückkopplung";
+        if (teil.role==="feedback") feld("rueckweg").textContent = "Rückkopplung lösen";
         feld("rolle").textContent = "Als Nebenpfeil";
         if (teil.role==="secondary") feld("rolle").textContent = "Als Hauptpfeil";
         feld("anmerkung").hidden = !!teil.points;
@@ -621,6 +643,7 @@ function verbinde(id) {
     if (istErgaenzung(board.nodes.find(n=>n.id===id))) return;
     const vorher = structuredClone(board);
     const kante = {id:crypto.randomUUID(),from:quelle,to:id,type:"arrow",text:"",stroke:"#39435a"};
+    if (board.treeType==="prerequisiteTree" && board.nodes.find(n=>n.id===quelle)?.classId==="obstacle") kante.type = "line";
     if (istErgaenzung(board.nodes.find(n=>n.id===quelle))) kante.role = "reference";
     board.edges.push(kante);
     schliesseAb(vorher,kante.id);

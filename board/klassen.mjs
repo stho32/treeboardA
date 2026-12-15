@@ -1,13 +1,10 @@
 "use strict";
+import {profil} from "./profile.mjs";
 
 export function standardklassen(board) {
     if (!board.classes) board.classes = [];
     if (!board.numberRanges) board.numberRanges = [];
-    for (const [id,name,prefix,color] of [
-        ["goal","Ziel","GOAL","#cec6ff"],["factor","Erfolgsfaktor","CSF","#ade6d5"],["condition","Bedingung","NC","#c1d9ff"],
-        ["solution","Lösung","L","#a1e2c2"],["annotation","Annotation","A","#ffdf97"]
-    ]) {
-        const numberRangeId = prefix.toLowerCase();
+    for (const {id,name,prefix,color,numberRangeId} of profil(board.treeType || "goalTree").classes) {
         if (!board.numberRanges.some(k=>k.id===numberRangeId)) nummernkreis(board,{id:numberRangeId,prefix});
         if (!board.classes.some(k=>k.id===id)) klasse(board,{id,name,numberRangeId,color});
     }
@@ -76,6 +73,10 @@ export function vergib(board,box,{classId=box.classId,numberRangeId,number}) {
     if (number===undefined || number==="auto") {
         number = naechsteNummer(board,kreis);
         kreis.next = number+kreis.step;
+    }
+    if (board.treeType && classId!==box.classId) {
+        const vorgabe = profil(board.treeType).classes.find(k=>k.id===classId);
+        if (vorgabe) box.shape = vorgabe.shape;
     }
     Object.assign(box,{classId,numberRangeId:kreis.id,number});
     beschrifte(board,box);

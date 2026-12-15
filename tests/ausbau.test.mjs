@@ -18,13 +18,13 @@ function aendere(board,...operations) {
 }
 
 test("S95: Nur Baumvorlagen anbieten und ausgemusterte Vorlagen ablehnen",()=>{
-    assert.deepEqual(vorlagen().map(v=>v.key),["goalTree","futureRealityTree"]);
+    assert.deepEqual(vorlagen().map(v=>v.key),["goalTree","currentRealityTree","futureRealityTree","prerequisiteTree","transitionTree"]);
     for (const template of ["evaporatingCloud","proConCloud"])
         assert.throws(()=>aendere(leer,{op:"insertTemplate",template}),/Unbekannte Vorlage/);
 });
 
 test("S10: Baumvorlagen bleiben beim zweiten Einfügen eigenständig",()=>{
-    for (const template of ["goalTree","futureRealityTree"]) {
+    for (const {key:template} of vorlagen()) {
         const befehl = {op:"insertTemplate",template};
         const eins = aendere(leer,befehl);
         const zwei = aendere(eins,befehl);
@@ -33,6 +33,53 @@ test("S10: Baumvorlagen bleiben beim zweiten Einfügen eigenständig",()=>{
         assert.deepEqual(zwei.nodes.slice(0,eins.nodes.length),eins.nodes);
         if (template==="futureRealityTree") assert.equal(eins.logicGroups[0].operator,"and");
     }
+});
+
+test("S101: Zwei offene Wirkungen behalten ihre gemeinsame Ursache auch mit Rückkopplung",()=>{
+    const bild = aendere(leer,{op:"insertTemplate",template:"currentRealityTree",id:"t"},
+        {op:"addEdge",id:"zurueck",from:"t:effect",to:"t:root",role:"feedback"},{op:"relayout"});
+    const ursache = bild.nodes.find(n=>n.id==="t:intermediate");
+    const aus = bild.edges.filter(k=>k.from===ursache.id);
+    assert.equal(aus.length,2);
+    for (const k of aus) {
+        assert.notEqual(k.role,"secondary");
+        assert(ursache.y>bild.nodes.find(n=>n.id===k.to).y);
+    }
+    assert.equal(bild.nodes.find(n=>n.id==="t:root").shape,"roundRect");
+    assert(mitWegen(bild).edges.find(k=>k.id==="zurueck").via.at(-1).y>ursache.y);
+});
+
+test("S103–104: Profilanordnung im Board und im Druck",()=>{
+    for (const template of ["prerequisiteTree","transitionTree"]) {
+        const bild = aendere(leer,{op:"insertTemplate",id:"t",template},{op:"relayout"});
+        for (const stand of [bild,drucklayout(bild,{mode:"layout"}).board]) {
+            const rolle = id=>stand.nodes.find(n=>n.id==="t:"+id);
+            assert.equal(stand.treeType,template);
+            if (template==="prerequisiteTree") {
+                assert.equal(rolle("obstacle").shape,"octagon");
+                assert.equal(rolle("obstacle").y,rolle("objective1").y);
+                assert(rolle("objective1").y>rolle("target").y);
+            } else {
+                const mitte = n=>n.x+n.width/2;
+                assert.equal(mitte(rolle("action1")),mitte(rolle("action2")));
+                assert.equal(rolle("action2").y,rolle("result1").y);
+                assert(mitte(rolle("need1"))<mitte(rolle("reality")));
+                assert(mitte(rolle("reality"))<mitte(rolle("action1")));
+                assert.equal(stand.logicGroups.length,2);
+            }
+        }
+    }
+});
+
+test("S101: Zwei UND-Bündel bleiben an einer schmalen Wirkung unterscheidbar",()=>{
+    const bild = aendere(leer,{op:"setTreeType",treeType:"currentRealityTree"},
+        {op:"addNode",id:"B",classId:"undesirableEffect",text:"B"},
+        ...["A","C","D","E"].flatMap(id=>[{op:"addNode",id,classId:"rootCause",text:id},{op:"addEdge",id:id+"B",from:id,to:"B"}]),
+        {op:"addLogicGroup",id:"paar1",operator:"and",edgeIds:["AB","CB"]},
+        {op:"addLogicGroup",id:"paar2",operator:"and",edgeIds:["DB","EB"]},{op:"relayout"});
+    const bericht = pruefe(mitWegen(bild));
+    assert.equal(bericht.errors,0,JSON.stringify(bericht.issues));
+    assert.equal(bericht.marks.filter(m=>m.operator==="and").length,2);
 });
 
 test("S18–19: manuelle Vergabe verändert den Zähler nicht, Löschen gibt Nummer nicht erneut aus",()=>{

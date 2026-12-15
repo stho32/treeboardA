@@ -1,5 +1,6 @@
 "use strict";
-import {vermesse} from "../layout/text.mjs";
+import {vermesse,formen} from "../layout/text.mjs";
+import {profil,istNetz} from "./profile.mjs";
 import {entferne} from "./gruppen.mjs";
 import {freiePlaetze,pruefeGruppen,gruppenrahmen,istErgaenzung,rahmenabstand} from "../layout/platz.mjs";
 import {pruefe} from "../layout/review.mjs";
@@ -29,7 +30,7 @@ export function entwirf(original,{operations,layout="bottom-up"}) {
                         throw Error("Kompakte Anordnung braucht 320–4000 px und das Ziel oben.");
                     board = lesebaum(board,compactWidth);
                 }
-                if (upwardSecondary) board = aufwaertslayout(board);
+                if (upwardSecondary && !istNetz(board)) board = aufwaertslayout(board);
             } else anwenden(board,schritt,automatisch);
         } catch (fehler) {
             throw Error(`Operation ${index+1} (${schritt?.id || schritt?.op}): ${fehler.message}`);
@@ -45,8 +46,18 @@ export function entwirf(original,{operations,layout="bottom-up"}) {
 function anwenden(board,schritt,automatisch) {
     const {op,id,...werte} = schritt;
     if (op==="setSpacing") return setzeAbstand(board,werte);
+    if (op==="setTreeType") {
+        board.treeType = profil(werte.treeType).treeType;
+        standardklassen(board);
+        return;
+    }
     if (op==="insertTemplate") {
-        for (const teil of erzeugeVorlage(board,schritt)) anwenden(board,teil,automatisch);
+        const teile = erzeugeVorlage(board,schritt);
+        if (board.treeType && board.treeType!==schritt.template) throw Error("Zuerst das Darstellungsprofil wechseln.");
+        board.treeType = schritt.template;
+        const anfang = board.nodes.length;
+        for (const teil of teile) anwenden(board,teil,automatisch);
+        if (istNetz(board)) platziereVorlage(board,anfang,schritt);
         return;
     }
     if (typeof id!=="string" || !id.trim()) throw Error("ID erforderlich.");
@@ -103,6 +114,17 @@ function anwenden(board,schritt,automatisch) {
     }
 }
 
+function platziereVorlage(board,anfang,{x,y=100}) {
+    const nodes = board.nodes.slice(anfang);
+    const ids = new Set(nodes.map(n=>n.id));
+    const edges = board.edges.filter(k=>ids.has(k.from));
+    const bild = anordnen({...board,nodes,edges,groups:[],strokes:[]});
+    if (x===undefined) x = Math.max(0,...board.nodes.slice(0,anfang).filter(n=>Number.isFinite(n.x)).map(n=>n.x+n.width))+80;
+    const dx = x-Math.min(...bild.nodes.map(n=>n.x));
+    const dy = y-Math.min(...bild.nodes.map(n=>n.y));
+    for (const [i,n] of bild.nodes.entries()) Object.assign(nodes[i],{x:n.x+dx,y:n.y+dy});
+}
+
 function setze(teil,werte,erlaubt) {
     for (const [name,wert] of Object.entries(werte)) {
         if (!erlaubt.includes(name)) throw Error(`Unbekanntes Feld: ${name}`);
@@ -117,7 +139,7 @@ function aktualisiereBox(board,box,{classId,numberRangeId,number,...werte}) {
     setze(box,werte,["text","shape","fill","stroke","maxWidth","x","y","fixed","role","color"]);
     if (("x" in werte || "y" in werte) && ![werte.x,werte.y].every(Number.isFinite))
         throw Error("x und y gemeinsam als Zahlen angeben.");
-    if (!["text","rect","roundRect","ellipse","diamond"].includes(box.shape) || !/^#[\da-f]{6}$/i.test(box.fill) ||
+    if (!formen.includes(box.shape) || !/^#[\da-f]{6}$/i.test(box.fill) ||
         !Number.isFinite(box.maxWidth) || box.maxWidth<60 || box.maxWidth>2000) throw Error("Ungültige Form oder Textbreite.");
     vermesse(box);
 }
@@ -128,7 +150,7 @@ function aktualisiereKante(board,kante,werte) {
     for (const id of [kante.from,kante.to]) {
         if (!board.nodes.some(box=>box.id===id)) throw Error(`Endpunkt ${id} fehlt.`);
     }
-    if (kante.role && !["primary","secondary","reference"].includes(kante.role)) throw Error("Unbekannte Kantenrolle.");
+    if (kante.role && !["primary","secondary","reference","feedback"].includes(kante.role)) throw Error("Unbekannte Kantenrolle.");
 }
 
 function gruppeVon(board,id) {

@@ -65,8 +65,8 @@ Pro Instanz ist eine Vorschau offen. Jede gespeicherte Änderung macht sie ungü
 
 IDs sind eindeutige Zeichenketten. Knoten vor referenzierenden Pfeilen und Gruppen anlegen.
 
-- `addNode`: `id`, optional `text`, `shape` (`rect`, `roundRect`, `ellipse`, `diamond`), `fill`, `stroke` (je `#rrggbb`), `maxWidth` (60–2000), `fixed`. `x` und `y` zusammen setzen (linke obere Ecke) oder beide weglassen. Ohne Koordinaten sucht das Board freien Platz, mit 5 px Nachbarabstand und 38 px Ebenenabstand als Ausgangspunkt.
-- `addEdge`: `id`, `from`, `to`; optional `text`, `stroke`, `type:"arrow"`, `role` (`primary`, `secondary`), `via` (Liste von `{x,y}`). Ohne Wegpunkte berechnet das Board den Verlauf.
+- `addNode`: `id`, optional `text`, `classId`, `shape` (`rect`, `roundRect`, `squareRect`, `hexagon`, `octagon`, `ellipse`, `diamond`, `text`), `fill`, `stroke` (je `#rrggbb`), `maxWidth` (60–2000), `fixed`. `x` und `y` zusammen setzen (linke obere Ecke) oder beide weglassen. Ohne Koordinaten sucht das Board freien Platz, mit 5 px Nachbarabstand und 38 px Ebenenabstand als Ausgangspunkt.
+- `addEdge`: `id`, `from`, `to`; optional `text`, `stroke`, `type:"arrow"`, `role` (`primary`, `secondary`, `feedback`), `via` (Liste von `{x,y}`). Ohne Wegpunkte berechnet das Board den Verlauf.
 - `update`: `id` und zu ändernde Felder. `remove`: `id` eines Knotens oder Pfeils. Das Löschen eines Knotens entfernt seine Pfeile und verkleinert oder löst seine Gruppe auf.
 - `group`: `id`, `nodeIds` (mindestens zwei verschiedene, noch freie Knoten desselben Bereichs), optional `label` für einen gestrichelten Rahmen. `update` mit `id` und `label` benennt ihn um. Ohne Beschriftung bleibt die Gruppe unsichtbar. `moveGroup`: `id`, `dx`, `dy`. `ungroup`: `id`. Im Editor mit Umschalt + Klick auswählen, „Gruppieren“ drücken und den Gruppennamen eingeben.
 - `relayout`: ordnet freie, nicht fixierte Knoten neu an. Feste Gruppen bleiben stehen. `columns:true` setzt das Ziel links, sonst oben. Bei frei beweglichen Zielbäumen stehen Geschwister standardmäßig nebeneinander, Eltern mittig zwischen den äußeren Kindern. Auch `role:"secondary"` kann die Quelle samt Teilbaum unter die Zielunterkante verschieben. Das hat Vorrang vor bündigen Ebenen. Bei Kreisen hat die Haupthierarchie Vorrang.
@@ -89,9 +89,25 @@ Beispiel für `Demos/GoalTree.json` mit einer weiteren Gruppe:
 
 Dieses Array als `operations` mit aktueller `baseRevision` an `/api/changes` senden. Der Ergänzungsbereich richtet Gruppen und einzelne Boxen automatisch an den Bezugsknoten aus. Im Hauptdiagramm reserviert ein beschrifteter Rahmen Platz um die Mitglieder und weicht bei Platzkonflikten als Einheit aus. Fixierte Mitglieder werden nicht verschoben; bei unlösbarem Konflikt scheitert die Änderung.
 
+## Darstellungsprofile
+
+`GET /api/rules` liefert `treeType`, Anordnung (`arrangement`), Pfeilrichtung (`direction`), Layout, Klassen mit Standardformen und Kopffarben, Nummernkreise und Verbindungszeichen des gespeicherten Profils. Bestehende Dateien ohne Profil melden `treeType:null` und behalten ihre bisherige Darstellung.
+
+`{"op":"setTreeType","treeType":"transitionTree"}` wählt ein Profil ohne Knoten einzufügen. Klassen und Nummernkreise werden ergänzt. Vorhandene Knoten behalten ihre Klasse und Position. Beim Zuweisen einer neuen Klasse wird deren Standardform verwendet, ein explizites `shape` in derselben Operation hat Vorrang. Nach dem Aufbau mit `addNode` und `addEdge` den Stapel mit `{"op":"relayout"}` abschließen.
+
+| `treeType` | `classId` | Darstellung |
+|---|---|---|
+| `goalTree` | `goal`, `factor`, `condition` | Hierarchie mit optionalen Querverbindungen |
+| `currentRealityTree` | `rootCause`, `reality`, `intermediate`, `undesirableEffect` | Mehrere Wirkungen oben, gemeinsame Ursachen unten |
+| `futureRealityTree` | `injection`, `reality`, `intermediate`, `desirableEffect`, `negativeEffect`, `countermeasure` | Eingriff und Gegenmaßnahme als Sechsecke |
+| `prerequisiteTree` | `target`, `objective`, `obstacle` | `type:"line"` vom Hindernis zum Zwischenziel: Achteck neben Rechteck |
+| `transitionTree` | `need`, `reality`, `action`, `result` | Bedarf links, Realität bzw. Ergebnis mittig, Aktion rechts. Das Ergebnis als Quelle des nächsten Schritts wiederverwenden. |
+
+Bei CRT, FRT, PRT und TT hat die Profilanordnung Vorrang vor Zielbaumoptionen wie `columns` oder `compactWidth`. Reguläre Pfeile zu mehreren Zielen bleiben gleichwertig. `role:"feedback"` führt einen Rückweg außen herum, ohne die Ebenen zu bestimmen. Ohne ausdrückliche Markierung übernimmt der kreisschließende Pfeil in Eingabereihenfolge diese Funktion. `secondary` bleibt für optionale Querverbindungen reserviert. Beim Einklappen bleiben alle von offenen Endpunkten erreichbaren Vorgänger erhalten. Unvollständige UND-/ODER-Bündel werden als Ganzes ausgeblendet. Die Profile bewerten keine Aussagen.
+
 ## Vorlagen und Kennungen
 
-`GET /api/templates` liefert Schlüssel, Rollen und Verbindungen. `insertTemplate` unterstützt `goalTree` und `futureRealityTree`. Optionale Felder: `id` als Präfix, `x`, `y` als Ursprung und `texts` als Aussagen nach Rolle. Beispiel für einen Stapel auf einem **leeren** Board:
+`GET /api/templates` liefert Schlüssel, Rollen und Verbindungen. `insertTemplate` unterstützt die fünf `treeType`-Schlüssel und setzt das passende Profil. Bei einem anderen aktiven Profil zuerst `setTreeType` verwenden. Optionale Felder: `id` als Präfix, `x`, `y` als Ursprung und `texts` als Aussagen nach Rolle. Beispiel für einen Stapel auf einem **leeren** Board:
 
 ```json
 {
