@@ -447,7 +447,7 @@ function aktualisiere() {
         if (ruecklaeufe>1) hinweis = `${ruecklaeufe} Querverbindungen mit Rücklauf`;
     }
     if (sichtbar.bewerten) hinweis = "Pfeiltasten: navigieren · Enter oder Klick: bewerten";
-    if (sichtbar.editieren) hinweis = "E: Bearbeiten · C: Kind · Entf: Ast löschen · Rechtsklick: Menü";
+    if (sichtbar.editieren) hinweis = "E: Bearbeiten · C: Kind · N: Nachbar · Entf: Ast löschen · Rechtsklick: Menü";
     feld("hinweis").textContent = hinweis;
 }
 

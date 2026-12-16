@@ -62,17 +62,18 @@ function anwenden(board,schritt) {
         case "addNode": {
             const box = {id,shape:"rect",text:"",fill:"#edeaff",stroke:"#5545c9",maxWidth:280};
             // Ältere Aufrufer liefern beim Anlegen noch Startpositionen.
-            const {x,y,fixed,...inhalt} = werte;
+            const {x,y,fixed,afterId,...inhalt} = werte;
             if ((x!==undefined || y!==undefined) && ![x,y].every(Number.isFinite))
                 throw Error("x und y gemeinsam als Zahlen angeben.");
             aktualisiereBox(board,box,inhalt);
-            board.nodes.push(box);
+            fuegeEin(board.nodes,box,afterId);
             return;
         }
         case "addEdge": {
             const kante = {id,type:"arrow",text:"",stroke:"#39435a"};
-            aktualisiereKante(board,kante,werte);
-            board.edges.push(kante);
+            const {afterId,...inhalt} = werte;
+            aktualisiereKante(board,kante,inhalt);
+            fuegeEin(board.edges,kante,afterId);
             return;
         }
         case "orderChildren": return ordneKinder(board,id,werte.nodeIds);
@@ -98,6 +99,16 @@ function anwenden(board,schritt) {
             return aktualisiereBox(board,teil,werte);
         default: throw Error(`Unbekannte Operation: ${op}`);
     }
+}
+
+function fuegeEin(liste,teil,afterId) {
+    if (afterId===undefined) {
+        liste.push(teil);
+        return;
+    }
+    const index = liste.findIndex(e=>e.id===afterId);
+    if (index<0) throw Error(`Einfügeposition ${afterId} fehlt.`);
+    liste.splice(index+1,0,teil);
 }
 
 function ordneKinder(board,id,nodeIds) {

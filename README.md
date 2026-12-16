@@ -89,11 +89,12 @@ Knoten anklicken oder mit den Pfeiltasten auswählen. Rechtsklick öffnet das Kn
 |---|---|---|
 | Stift oben links | `E` | Text, Knotentyp, Nummernkreis und Nummer bearbeiten |
 | Plus unten | `C` | Kind mit Verbindung zum gewählten Knoten anlegen |
+| Rechtsklick → Nachbarn hinzufügen | `N` | Direkt hinter der Auswahl einen Knoten mit demselben Elternknoten einfügen |
 | Kreuz oben rechts | `Entf` | Den ganzen Ast einschließlich eingeklappter Nachfolger löschen |
 
 `Strg+Enter` speichert aus jedem Feld, im Textfeld genügt `Enter`. `Umschalt+Enter` fügt eine neue Zeile ein, `Esc` bricht ab. Nach jeder Änderung ordnet sich der Baum neu an. Der bearbeitete oder neue Knoten rückt bei gleichem Zoom in die Mitte, nach dem Löschen der Elternknoten. `Strg+Z` macht den gesamten Schritt rückgängig, `Strg+Y` wiederholt ihn.
 
-**Nummerierung:** Nur wenn Elternknoten und Kind denselben Knotentyp haben, übernimmt das Kind den Nummernkreis des Elternknotens und erhält die erste freie Nummer oberhalb der Elternnummer. Sind `NC #314` und `NC #315` belegt, schlägt Treeboard unter `NC #313` also `NC #316` vor. Bei anderem Typ gilt der eigene Nummernkreis des Kindes.
+**Nummerierung:** Nur wenn Elternknoten und Kind denselben Knotentyp haben, übernimmt das Kind den Nummernkreis des Elternknotens und erhält die erste freie Nummer oberhalb der Elternnummer. Sind `NC #314` und `NC #315` belegt, schlägt Treeboard unter `NC #313` also `NC #316` vor. Bei anderem Typ gilt der eigene Nummernkreis des Kindes. Für Nachbarn zählt der gemeinsame Elternknoten. Die Aktion steht nur bei einem eindeutigen Elternknoten zur Verfügung.
 
 Du kannst den Vorschlag überschreiben oder das Nummernfeld für die automatische Vergabe leeren. Jede Nummer darf im gewählten Kreis nur einmal vorkommen, auch in eingeklappten Ästen. Neue NC-Nummern beginnen bei 100. Ältere kleinere Kennungen bleiben beim Bearbeiten erhalten.
 

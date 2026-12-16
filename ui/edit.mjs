@@ -1,5 +1,5 @@
 "use strict";
-import {kindAnfuegen,astLoeschen,eindeutigeEltern,vorgabeKlasse} from "./board/ast.mjs";
+import {kindAnfuegen,nachbarAnfuegen,astLoeschen,eindeutigeEltern,vorgabeKlasse} from "./board/ast.mjs";
 import {klassenangebot,nummernvorgabe,naechsteNummer,editKennung} from "./board/klassen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
 import {istErgaenzung} from "./platz.mjs";
@@ -36,7 +36,7 @@ function tastatur(ereignis) {
     let befehl;
     if (aktion && ["Enter"," "].includes(ereignis.key)) befehl = aktion;
     if (ereignis.target.hasAttribute("data-knoten")) {
-        const kuerzel = {e:"bearbeiten",c:"kind",delete:"loeschen"};
+        const kuerzel = {e:"bearbeiten",c:"kind",n:"nachbar",delete:"loeschen"};
         befehl = kuerzel[ereignis.key.toLowerCase()];
     }
     if (!befehl) return;
@@ -53,6 +53,7 @@ function zeigeMenue(ereignis) {
     const box = board.nodes.find(n=>n.id===id);
     const darfAnfuegen = !istErgaenzung(box);
     menueDomElement.querySelector("[data-aktion=kind]").hidden = !darfAnfuegen;
+    menueDomElement.querySelector("[data-aktion=nachbar]").hidden = !eindeutigeEltern(board).has(id);
     menueDomElement.querySelector("[data-aktion=loesung]").hidden = !darfAnfuegen || !istZielbaum(board);
     menueDomElement.onclick = ereignis=>{
         const tasteDomElement = ereignis.target.closest("button");
@@ -93,16 +94,17 @@ export function knotenaktion(aktion,id) {
     }
     if (aktion==="kind" && istErgaenzung(box)) return;
     let eltern = box;
-    if (aktion==="bearbeiten") {
+    if (aktion==="nachbar" || aktion==="bearbeiten") {
         const elternId = eindeutigeEltern(board).get(id);
         eltern = board.nodes.find(n=>n.id===elternId);
     }
+    if (aktion==="nachbar" && !eltern) return;
     oeffneDialog(aktion,board,box,eltern);
 }
 
 function oeffneDialog(aktion,board,box,eltern) {
     const titel = {anfang:"Erste Aussage erstellen",bearbeiten:"Knoten bearbeiten",kind:"Kind hinzufügen",
-        loesung:"Lösung hinzufügen"};
+        nachbar:"Nachbarn hinzufügen",loesung:"Lösung hinzufügen"};
     feld("knotenTitel").textContent = titel[aktion];
     feld("knotenFehler").textContent = "";
     feld("knotenBezug").textContent = "";
@@ -191,7 +193,7 @@ function bindeKennung(board,aktion,box,eltern) {
 }
 
 function anfangsklasse(board,aktion,box,eltern) {
-    if (aktion==="bearbeiten") return box.classId || "";
+    if (aktion==="bearbeiten" || aktion==="nachbar") return box.classId || "";
     if (aktion==="loesung") return "solution";
     return vorgabeKlasse(board,eltern);
 }
@@ -207,6 +209,7 @@ function aenderung(aktion,board,box,eltern,text,eingabe) {
         return {operations:[{op:"addNode",id,text,...kennung}],fokus:id};
     }
     const daten = {id,kantenId:neueId(),text,...eingabe};
+    if (aktion==="nachbar") return {operations:nachbarAnfuegen(board,box.id,daten),fokus:id};
     return {operations:kindAnfuegen(board,box.id,daten),fokus:id};
 }
 

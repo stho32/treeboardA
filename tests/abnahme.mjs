@@ -815,6 +815,112 @@ async function editmodus() {
     console.log("Edit-Modus: Moduswechsel, Knotentasten, Tastatur, Lösungen, ganzer Ast und Rückgängig bestanden.");
 }
 
+async function nachbarnUndKennungen() {
+    await starte("Nachbarn und Kennungen");
+    const basis = await post("changes",{baseRevision:0,operations:[
+        {op:"setNumberRange",id:"nc",start:1,separator:" #",digits:1},
+        {op:"setTreeType",treeType:"goalTree"},
+        {op:"addNode",id:"t:goal",text:"Ziel",classId:"goal"},
+        {op:"addNode",id:"t:factor1",text:"Erster Erfolgsfaktor",classId:"factor"},
+        {op:"addNode",id:"t:factor2",text:"Zweiter Erfolgsfaktor",classId:"factor"},
+        {op:"addNode",id:"t:condition1",text:"Bedingung links",classId:"condition",number:313},
+        {op:"addNode",id:"t:condition2",text:"Bedingung rechts",classId:"condition",number:314},
+        {op:"addNode",id:"alt",classId:"condition",number:1,text:"Alte Bedingung"},
+        {op:"addEdge",id:"links",from:"t:factor1",to:"t:goal"},
+        {op:"addEdge",id:"rechts",from:"t:factor2",to:"t:goal"},
+        {op:"addEdge",id:"erste",from:"t:condition1",to:"t:factor1"},
+        {op:"addEdge",id:"zweite",from:"t:condition2",to:"t:factor2"},
+        {op:"addEdge",id:"alt-pfeil",from:"alt",to:"t:factor1"}
+    ]});
+    assert.equal(basis.numberRanges.find(k=>k.id==="nc").next,1,"Alter Zähler trotz dreistelliger Kennungen");
+    await seite.goto(url+"/");
+    const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="${id}"]`);
+    const dialog = seite.locator("#knotenDialog");
+    const typ = dialog.getByLabel("Knotentyp");
+    const kreis = dialog.getByLabel("Nummernkreis");
+    const nummer = dialog.getByLabel("Nummer",{exact:true});
+    const text = dialog.getByRole("textbox");
+    const speichern = dialog.getByRole("button",{name:"Speichern (Strg+Enter)"});
+    await knoten("t:factor2").click();
+    await menueaktion("#edit");
+    await knoten("t:goal").press("n");
+    assert(!await dialog.isVisible());
+    await knoten("t:condition1").press("c");
+    assert.equal(await typ.inputValue(),"condition");
+    assert.equal(await kreis.inputValue(),"nc");
+    assert.equal(await nummer.inputValue(),"315","Die 314 im eingeklappten Ast bleibt belegt");
+    await text.fill("Kind unter 313");
+    await nummer.fill("314");
+    await speichern.click();
+    assert.match(await dialog.getByRole("alert").textContent(),/belegt|vergeben/);
+    assert.deepEqual(lesen(),baumdaten(basis));
+    await nummer.fill("2");
+    await nummer.press("Control+Enter");
+    assert.match(await dialog.getByRole("alert").textContent(),/100/);
+    assert.deepEqual(lesen(),baumdaten(basis));
+    await nummer.fill("");
+    await nummer.press("Control+Enter");
+    await gespeichert();
+    const kind = lesen().nodes.at(-1);
+    assert.equal(kind.label,"NC #315");
+    assert.equal(await fokus(),kind.id);
+
+    await knoten("t:condition1").press("n");
+    assert.equal(await dialog.locator("h2").textContent(),"Nachbarn hinzufügen");
+    assert.equal(await nummer.inputValue(),"100","Der gemeinsame Elternknoten ist ein Erfolgsfaktor");
+    await text.fill("Neue Bedingung");
+    await text.press("Control+Enter");
+    await gespeichert();
+    const neu = lesen();
+    const nachbar = neu.nodes.find(n=>n.text==="Neue Bedingung");
+    assert.equal(nachbar.label,"NC #100");
+    assert.equal(neu.numberRanges.find(k=>k.id==="nc").next,101);
+    assert.equal(await fokus(),nachbar.id);
+    const folge = stand=>stand.edges.filter(k=>k.to==="t:factor1").map(k=>k.from);
+    assert.deepEqual(folge(neu),["t:condition1",nachbar.id,"alt"]);
+    await seite.keyboard.press("Control+z");
+    await gespeichert();
+    assert.deepEqual(folge(lesen()),["t:condition1","alt"]);
+    assert.equal(await fokus(),"t:condition1");
+
+    await knoten("alt").click({button:"right"});
+    await seite.locator("#knotenmenue").getByText("Nachbarn hinzufügen").click();
+    await text.fill("Noch ein Nachbar");
+    await nummer.fill("450");
+    await speichern.click();
+    await gespeichert();
+    const id = await fokus();
+    assert.equal(lesen().nodes.find(n=>n.id===id).label,"NC #450");
+    await seite.keyboard.press("e");
+    assert.equal(await nummer.inputValue(),"450");
+    await typ.selectOption("factor");
+    assert.equal(await kreis.inputValue(),"csf");
+    assert.equal(await nummer.inputValue(),"3");
+    await kreis.selectOption("nc");
+    await nummer.fill("313");
+    await speichern.click();
+    assert.match(await dialog.getByRole("alert").textContent(),/belegt|vergeben/);
+    assert.equal(lesen().nodes.find(n=>n.id===id).classId,"condition");
+    await nummer.fill("455");
+    await kreis.press("Control+Enter");
+    await gespeichert();
+    await knoten("alt").press("e");
+    await text.fill("Alte Nummer behalten");
+    await speichern.click();
+    await gespeichert();
+    await seite.reload();
+    await knoten(id).getByText("NC #455",{exact:true}).waitFor();
+    const stand = lesen();
+    const geaendert = stand.nodes.find(n=>n.id===id);
+    assert.equal(geaendert.classId,"factor");
+    assert.equal(geaendert.numberRangeId,"nc");
+    assert.equal(geaendert.number,455);
+    assert.deepEqual(folge(stand),["t:condition1","alt",id]);
+    assert.equal(stand.nodes.find(n=>n.id==="alt").number,1);
+    assert.equal(stand.nodes.find(n=>n.id==="alt").text,"Alte Nummer behalten");
+    console.log("Edit-Modus: Nachbarn, Nummernvorschläge, Konflikte, Typ- und Kreiswechsel bestanden.");
+}
+
 async function zielErsetzen() {
     await starte("Zielbaum ohne Profil");
     const alt = await post("changes",{baseRevision:0,operations:[{op:"addNode",id:"GOAL",text:"Altes Ziel"}]});
@@ -1061,6 +1167,7 @@ async function baumprofile() {
 }
 
 try {
+    await nachbarnUndKennungen();
     await editmodus();
     await zielErsetzen();
     await editmodusMitLiveAenderungen();

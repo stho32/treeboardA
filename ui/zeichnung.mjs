@@ -2,6 +2,7 @@
 import {mitWegen,kurve} from "./wege.mjs";
 import {pruefe} from "./review.mjs";
 import {istZielknoten} from "./board/profile.mjs";
+import {eindeutigeEltern} from "./board/ast.mjs";
 
 import {umbruch,zeilenhoehe,kopfzeile,aussenkopf,einzug} from "./text.mjs";
 import {masse} from "./schrift.mjs";
@@ -22,11 +23,12 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
     for (const kante of kanten) zeichnePfeil(kante,board.nodes,auswahl,betroffen);
     for (const kreuzung of crossings.filter(k=>k.bridge)) bruecke(kreuzung,kanten);
     const editieren = board.editieren && zielDomElement.id==="zeichnung";
+    const eltern = editieren && eindeutigeEltern(board);
     for (const box of board.nodes) {
         const knotenDomElement = zeichneForm(box,auswahl,betroffen);
         if (board.faltbar?.get(box.id)?.length) zeichneFaltung(knotenDomElement,box,board.eingeklappt.has(box.id),editieren);
         if (editieren || (board.bewerten && zielDomElement.id==="zeichnung"))
-            aktiviereBox(knotenDomElement,box,editieren);
+            aktiviereBox(knotenDomElement,box,editieren,eltern);
     }
     for (const strich of board.strokes) zeichneStrich(strich,auswahl);
     for (const marke of marks) zeichneMarke(marke);
@@ -35,7 +37,7 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
     return konflikte.length;
 }
 
-function aktiviereBox(knotenDomElement,box,editieren) {
+function aktiviereBox(knotenDomElement,box,editieren,eltern) {
     knotenDomElement.removeAttribute("aria-expanded");
     knotenDomElement.setAttribute("role","button");
     knotenDomElement.setAttribute("tabindex","0");
@@ -44,6 +46,7 @@ function aktiviereBox(knotenDomElement,box,editieren) {
         aktion = "Auswählen";
         let tasten = "E Delete";
         if (!istErgaenzung(box)) tasten += " C";
+        if (eltern.has(box.id)) tasten += " N";
         knotenDomElement.setAttribute("aria-keyshortcuts",tasten);
     }
     knotenDomElement.setAttribute("aria-label",`${box.label || box.text}: ${aktion}`);

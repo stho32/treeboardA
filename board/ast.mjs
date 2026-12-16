@@ -14,6 +14,22 @@ export function eindeutigeEltern(board) {
     return eltern;
 }
 
+export function nachbarAnfuegen(board,id,daten) {
+    const elternId = eindeutigeEltern(board).get(id);
+    if (!elternId) throw Error("Ein Nachbar braucht einen eindeutigen Elternknoten.");
+    const neben = board.nodes.find(n=>n.id===id);
+    const pfeil = board.edges.find(k=>k.from===id && k.to===elternId && k.role!=="secondary" && k.role!=="feedback");
+    if (!pfeil) throw Error("Hauptpfeil zum Elternknoten fehlt.");
+    const operations = kindAnfuegen(board,elternId,{classId:neben.classId,...daten});
+    // Im Baum bestimmt die Pfeilfolge die Reihenfolge, im Netz die Knotenfolge.
+    const [kind,verbindung] = operations;
+    kind.afterId = id;
+    verbindung.afterId = pfeil.id;
+    // Explizite Hauptpfeile kämen vor allen impliziten der Vorlage.
+    if (!pfeil.role) delete verbindung.role;
+    return operations;
+}
+
 export function vorgabeKlasse(board,eltern) {
     if (istNetz(board)) return profil(board.treeType).classes[0].id;
     if (!istZielbaum(board)) return "";

@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {kindAnfuegen,astLoeschen} from "../board/ast.mjs";
+import {kindAnfuegen,nachbarAnfuegen,astLoeschen} from "../board/ast.mjs";
 import {entwirf} from "../board/operationen.mjs";
 import {auswertung} from "../board/ebenen.mjs";
+import {struktur} from "../layout/baum.mjs";
 import {oeffne} from "../server/datei.mjs";
 import {sitzung} from "../server/sitzung.mjs";
 
@@ -69,6 +70,31 @@ test("Die reguläre Automatik zählt weiter, der Elternvorschlag nutzt auch eine
     const naechstes = eltern=>entwirf(entfernt,{operations:kindAnfuegen(entfernt,eltern,kind)}).nodes.at(-1);
     assert.equal(naechstes("t:factor1").number,103);
     assert.equal(naechstes("t:condition1").number,102);
+});
+
+test("Ein Nachbar folgt dem gewählten Geschwister, unabhängig von Quer- und impliziten Hauptpfeilen",()=>{
+    const board = entwirf(leer,{operations:[vorlage,
+        {op:"addEdge",id:"quer",role:"secondary",from:"t:factor1",to:"t:factor2"}
+    ]});
+    const neu = entwirf(board,{operations:nachbarAnfuegen(board,"t:factor1",kind)});
+    assert.deepEqual(struktur(neu).kinder.get("t:goal"),["t:factor1","neu","t:factor2"]);
+    assert.equal(neu.nodes.find(n=>n.id==="neu").label,"CSF 03");
+    assert.deepEqual(neu.edges.filter(k=>k.id!=="p"),board.edges);
+    assert.throws(()=>nachbarAnfuegen(board,"t:goal",kind),/Elternknoten/);
+    const tiefer = entwirf(board,{operations:kindAnfuegen(board,"t:condition1",kind)});
+    const neben = nachbarAnfuegen(tiefer,"neu",{...kind,id:"zweites",kantenId:"p2"});
+    const paar = entwirf(tiefer,{operations:neben});
+    assert.deepEqual(struktur(paar).kinder.get("t:condition1"),["neu","zweites"]);
+    assert.equal(paar.nodes.find(n=>n.id==="zweites").label,"NC 103");
+});
+
+test("Ein Nachbar im Netz braucht genau eine reguläre Wirkung",()=>{
+    const board = entwirf(leer,{operations:[{op:"insertTemplate",template:"currentRealityTree",id:"t"}]});
+    const neu = entwirf(board,{operations:nachbarAnfuegen(board,"t:root",kind)});
+    assert.deepEqual(neu.nodes.slice(-3).map(n=>n.id),["t:root","neu","t:cause"]);
+    assert.equal(neu.nodes.at(-2).classId,"rootCause");
+    assert.equal(neu.edges.find(k=>k.id==="p").to,"t:intermediate");
+    assert.throws(()=>nachbarAnfuegen(board,"t:intermediate",kind),/eindeutigen Elternknoten/);
 });
 
 test("Ast löschen: Nur betroffene Verweise und Lösungen ohne verbleibenden Bezug entfallen in einer Revision",t=>{
