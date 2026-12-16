@@ -54,7 +54,19 @@
  </button>
  <button type="button" id="adresse" title="API-Adresse kopieren">API kopieren</button>
  <a href="/api/docs" target="_blank" rel="noopener">Doku</a>
+ <button type="button" id="beenden" title="Treeboard auf diesem Rechner beenden" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0"/></svg>
+  <span>Beenden</span>
+ </button>
 </div>
+<div class="leiste" id="endeFehler" role="alert" hidden>
+ <span></span><button type="button" id="endeFehlerZu" aria-label="Meldung schließen">×</button>
+</div>
+<section id="beendet" hidden>
+ <img src="/favicon.ico" width="48" height="48" alt="">
+ <h1>Treeboard beendet</h1>
+ <p>Du kannst diesen Tab jetzt schließen.</p>
+</section>
 <div id="knotenmenue" class="leiste" popover role="group" aria-label="Knotenaktionen">
  <button type="button" data-aktion="bearbeiten"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-bearbeiten"/></svg>Bearbeiten <kbd>E</kbd></button>
  <button type="button" data-aktion="kind"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-kind"/></svg>Kind hinzufügen <kbd>C</kbd></button>

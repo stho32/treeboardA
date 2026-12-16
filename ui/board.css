@@ -59,10 +59,15 @@ body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste
 #api:popover-open a:hover,#querwahl:hover,#kartenwahl:hover{background:#f0f2f8}
 #ansichtsoptionen #zoom{min-width:64px}
 #api a{color:#5545c9}
-#suchen,#freigabe{gap:8px}
-#suchen svg,#freigabe svg{width:19px;height:19px}
+#suchen,#freigabe,#beenden{gap:8px}
+#suchen svg,#freigabe svg,#beenden svg{width:19px;height:19px}
+#beenden,#endeFehler{color:#a7293d}
+#api:popover-open #beenden{border-radius:0 0 8px 8px;border-top:1px solid #e4e7ef;margin-top:4px;padding-top:5px;height:42px}
+#endeFehler{bottom:18px;left:50%;transform:translateX(-50%);padding-left:16px;max-width:95vw;z-index:3}
+body.beendet>:not(#beendet){display:none!important}
+#beendet{margin:35vh auto 0;text-align:center}
 #suchen kbd,#knotenmenue kbd{margin-left:auto;font:12px system-ui;color:#596580}
-body:not(.betrachter) :is(#suchen,#freigabe) :is(span,kbd){display:none}
+body:not(.betrachter) :is(#suchen,#freigabe,#beenden) :is(span,kbd){display:none}
 #verbindung{left:18px;top:18px;color:#a7293d}
 body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80px}
 #lan :is(input,select){width:75%;min-width:0}

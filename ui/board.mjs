@@ -13,6 +13,7 @@ import {entwirf} from "./board/operationen.mjs";
 import {bindeDialoge,oeffne} from "./werkzeuge.mjs";
 import {bindeDruck} from "./druck.mjs";
 import {bindeFreigabe} from "./freigabe.mjs";
+import {bindeBeenden} from "./beenden.mjs";
 import {bindeMinimap} from "./minimap.mjs";
 import {bindeEditmodus,knotenaktion} from "./edit.mjs";
 import {neueId,kopiereAdresse} from "./browser.mjs";
@@ -32,7 +33,7 @@ let quelle;
 let zug;
 let letzterKlick;
 let leertaste = false;
-let schreiben = false;
+let schreiben;
 let stand = 0;
 let gesichert = 0;
 let timer;
@@ -65,7 +66,7 @@ async function starte() {
     bindeAnsicht();
     feld("erneut").onclick = speichere;
     feld("kopie").onclick = sichereKopie;
-    bindeZusammenarbeit();
+    bindeZusammenarbeit(antwort.headers.get("X-Board-Local")==="true");
     bindeDruck(druckstand);
     bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung);
     bindeEditmodus({lesen:bearbeitbaresBoard,anwenden,zentriere:zentriereEdit});
@@ -609,6 +610,7 @@ function gruppiere(bilden) {
 }
 
 function taste(ereignis) {
+    if (document.body.inert || !feld("beendet").hidden) return;
     if (document.querySelector("dialog[open]") || !feld("druck").hidden) return;
     const name = ereignis.key.toLowerCase();
     const mitSteuerung = ereignis.ctrlKey || ereignis.metaKey;
@@ -876,13 +878,20 @@ function geaendert() {
     timer = setTimeout(speichere,220);
 }
 
-async function speichere() {
-    if (schreiben || stand===gesichert) return;
+function speichere() {
+    if (schreiben || stand===gesichert) return schreiben;
     if (zug) {
         timer = setTimeout(speichere,150);
         return;
     }
-    schreiben = true;
+    schreiben = schreibeStand().finally(()=>{
+        schreiben = undefined;
+        verarbeiteWartendes();
+    });
+    return schreiben;
+}
+
+async function schreibeStand() {
     const nummer = stand;
     feld("status").textContent = "Speichert …";
     try {
@@ -894,18 +903,30 @@ async function speichere() {
         feld("fehler").hidden = true;
         if (stand===gesichert) feld("status").textContent = "Gespeichert";
         else timer = setTimeout(speichere,100);
+        return true;
     } catch (fehler) {
         feld("status").textContent = "Nicht gespeichert";
         feld("fehler").hidden = false;
         feld("fehler").querySelector("span").textContent = fehler.message;
-    } finally {
-        schreiben = false;
-        verarbeiteWartendes();
+        return false;
     }
 }
 
-function bindeZusammenarbeit() {
-    const strom = new EventSource("/api/events");
+async function sichereStand() {
+    if (zug || entscheidet || document.querySelector("#knotenDialog[open],#dialog[open],#ebenen[open],#bewertung[open]")) return false;
+    if (bewertungsspeicherung && !await bewertungsspeicherung) return false;
+    if (!feld("notenFehler").hidden) return false;
+    // Eine weitere Eingabe während eines PUT hat bereits einen neueren Stand erzeugt.
+    while (schreiben || stand!==gesichert) {
+        clearTimeout(timer);
+        if (!await speichere()) return false;
+    }
+    return true;
+}
+
+function bindeZusammenarbeit(lokal) {
+    const strom = new EventSource("/api/events?browser");
+    bindeBeenden(strom,lokal,sichereStand);
     strom.onmessage = ereignis=>{
         wartend = JSON.parse(ereignis.data);
         verarbeiteWartendes();

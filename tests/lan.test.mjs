@@ -49,3 +49,27 @@ test("Start und abgelehnte Freigaben lassen das Board ausschließlich lokal erre
     assert.match(start.stderr,/LAN/);
     assert.equal(readFileSync(pfad,"utf8"),vorher);
 });
+
+test("Beenden: Nur ein lokaler JSON-Aufruf stoppt den Prozess und schließt offene Ereignisströme",async t=>{
+    const ort = mkdtempSync(join(tmpdir(),"treeboard-ende-"));
+    const pfad = join(ort,"Ende.json");
+    const cli = spawn(process.execPath,["bin/treeboard.mjs",pfad,"--no-browser"],{env:{...process.env,TREEBOARD_PORT:"0"}});
+    t.after(()=>{
+        cli.kill();
+        rmSync(ort,{recursive:true,force:true});
+    });
+    const [daten] = await once(cli.stdout,"data");
+    const url = daten.toString().trim();
+    const vorher = readFileSync(pfad,"utf8");
+    const beenden = headers=>fetch(url+"/api/shutdown",{method:"POST",headers,body:"{}"});
+    const json = {"Content-Type":"application/json"};
+    assert.equal((await beenden({...json,Origin:"https://fremd.invalid"})).status,403);
+    assert.equal((await beenden({})).status,415);
+    const strom = await fetch(url+"/api/events",{signal:AbortSignal.timeout(5000)});
+    const ende = once(cli,"exit",{signal:AbortSignal.timeout(5000)});
+    assert.equal((await beenden(json)).status,200);
+    assert.match(await strom.text(),/event: shutdown\n/);
+    assert.deepEqual(await ende,[0,null]);
+    await assert.rejects(fetch(url+"/api/board"),/fetch failed/);
+    assert.equal(readFileSync(pfad,"utf8"),vorher);
+});

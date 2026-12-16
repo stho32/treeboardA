@@ -78,6 +78,12 @@ async function pruefeZugriff(link) {
         body:JSON.stringify(vorher)});
     assert.equal(fremd.status,403);
     assert.equal((await fetch(url+"/api/board",{headers:{Origin:link}})).status,403);
+    await lan.click("#hauptmenue");
+    assert(!await lan.isVisible("#beenden"));
+    await lan.keyboard.press("Escape");
+    const ende = await fetch(link+"/api/shutdown",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    assert.equal(ende.status,403);
+    assert.deepEqual(baumdaten(await (await fetch(link+"/api/board")).json()),vorher);
     assert.deepEqual(lesen(),vorher);
 }
 
@@ -185,7 +191,26 @@ try {
     await lan.getByRole("button",{name:"Freigabe beenden"}).click();
     assert.equal((await (await beendet).json()).url,null);
     await assert.rejects(fetch(neu+"/api/board"),/fetch failed/);
+    await lan.locator("#verbindung").waitFor();
     assert.deepEqual(baumdaten(await (await fetch(url+"/api/board")).json()),lesen());
+    await lokal.click("#lanZu");
+    await oeffneFreigabe();
+    await dialog.getByLabel("Netzwerk").selectOption(adresse);
+    await dialog.getByRole("button",{name:"Freigeben",exact:true}).click();
+    await eingabe.waitFor();
+    await lokal.click("#lanZu");
+    await lan.goto(neu+"/#editor");
+    // Ein Hash-Wechsel startet den nach der Freigabe getrennten Ereignisstrom nicht neu.
+    await lan.locator("#verbindung").waitFor({state:"hidden",timeout:10000});
+    await knoten.first().click();
+    await lokal.click("#hauptmenue");
+    const ende = once(prozess,"exit",{signal:AbortSignal.timeout(8000)});
+    await lan.fill("#text","Letzte LAN-Änderung");
+    await lokal.click("#beenden");
+    await lan.locator("#beendet").waitFor();
+    assert.deepEqual(await ende,[0,null]);
+    assert.equal(lesen().nodes[0].text,"Letzte LAN-Änderung");
+    for (const adresse of [neu,url]) await assert.rejects(fetch(adresse+"/api/board"),/fetch failed/);
     console.log("LAN: Lagebild, Bewertung, Editor, Vorschau, Revisionsschutz, Neustart und beidseitiges Beenden bestanden.");
 } finally {
     prozess?.kill();

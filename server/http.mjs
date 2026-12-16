@@ -33,7 +33,7 @@ export async function starte(datei,port=0,lanAdresse) {
 
     async function empfange(anfrage,antwort) {
         try {
-            await beantworte(anfrage,antwort,gemeinsam,lan);
+            await beantworte(anfrage,antwort,{datei:gemeinsam,lan,server});
         } catch (fehler) {
             let status = fehler.status || 400;
             let error = fehler.message;
@@ -46,23 +46,26 @@ export async function starte(datei,port=0,lanAdresse) {
     }
 }
 
-async function beantworte(anfrage,antwort,datei,lan) {
+async function beantworte(anfrage,antwort,dienst) {
     const {method,url,headers,socket} = anfrage;
     const host = `${socket.localAddress}:${socket.localPort}`;
+    const lokal = socket.localAddress==="127.0.0.1" && socket.remoteAddress==="127.0.0.1";
     antwort.setHeader("Cache-Control","no-store");
     antwort.setHeader("Content-Security-Policy","default-src 'self'; frame-ancestors 'none'; object-src 'none'");
     antwort.setHeader("Cross-Origin-Resource-Policy","same-origin");
     antwort.setHeader("X-Content-Type-Options","nosniff");
     if (headers.host!==host || (headers.origin && headers.origin!==`http://${host}`))
         return sende(antwort,403,{error:"Unzulässiger Host oder Ursprung."});
+    if (url==="/api/shutdown" && !lokal) return sende(antwort,403,{error:"Beenden ist nur lokal möglich."});
     if (method==="GET" || method==="HEAD") {
-        if (url==="/api/lan") return sende(antwort,200,lan.status());
-        return liefere(url,antwort,datei);
+        if (url==="/api/lan") return sende(antwort,200,dienst.lan.status());
+        if (lokal && url==="/api/board") antwort.setHeader("X-Board-Local","true");
+        return liefere(url,antwort,dienst.datei);
     }
-    return bearbeite(anfrage,antwort,datei,lan);
+    return bearbeite(anfrage,antwort,dienst);
 }
 
-async function bearbeite(anfrage,antwort,datei,lan) {
+async function bearbeite(anfrage,antwort,{datei,lan,server}) {
     const {method,url,headers} = anfrage;
     const freigeben = method==="PUT" && url==="/api/lan";
     const speichern = method==="PUT" && url==="/api/board";
@@ -70,10 +73,25 @@ async function bearbeite(anfrage,antwort,datei,lan) {
     const aendern = method==="POST" && url==="/api/changes";
     const laden = method==="POST" && url==="/api/reload";
     const drucken = method==="POST" && url==="/api/print-layout";
-    if (!freigeben && !speichern && !pruefen && !aendern && !laden && !drucken) return sende(antwort,404,{error:"Unbekannte Operation."});
+    const beenden = method==="POST" && url==="/api/shutdown";
+    const quittieren = method==="POST" && url==="/api/shutdown/ready";
+    if (!freigeben && !speichern && !pruefen && !aendern && !laden && !drucken && !beenden && !quittieren)
+        return sende(antwort,404,{error:"Unbekannte Operation."});
     if (headers["content-type"]?.split(";")[0]!=="application/json")
         return sende(antwort,415,{error:"JSON erwartet."});
     const daten = await liesJson(anfrage);
+    if (quittieren) {
+        datei.quittiere(daten);
+        return sende(antwort,200,{});
+    }
+    if (beenden) {
+        await datei.abschliessen(()=>{
+            lan.beende(antwort);
+            server.close();
+            antwort.once("close",()=>server.closeAllConnections());
+        });
+        return sende(antwort,200,{revision:datei.lesen().revision});
+    }
     if (freigeben) {
         if (daten?.address===null) lan.beende(antwort);
         else await lan.starte(daten?.address);
@@ -103,7 +121,7 @@ function liefere(url,antwort,datei) {
         const label = new URL(url,"http://localhost").searchParams.get("label");
         return sende(antwort,200,datei.lesen().nodes.filter(box=>box.label===label));
     }
-    if (url==="/api/events") return datei.verbinde(antwort);
+    if (url==="/api/events" || url==="/api/events?browser") return datei.verbinde(antwort,url==="/api/events?browser");
     if (url==="/schrift.mjs" || url==="/layout/schrift.mjs") {
         antwort.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});
         antwort.end(`export const masse = ${JSON.stringify(masse)};`);
@@ -125,6 +143,7 @@ function liefere(url,antwort,datei) {
         ["/ebenen.mjs",["board/ebenen.mjs","text/javascript"]],
         ["/panel.mjs",["ui/panel.mjs","text/javascript"]],
         ["/freigabe.mjs",["ui/freigabe.mjs","text/javascript"]],
+        ["/beenden.mjs",["ui/beenden.mjs","text/javascript"]],
         ["/api/docs",["Dokumentation/API.md","text/plain"]],
         ["/gruppen.mjs",["board/gruppen.mjs","text/javascript"]],
         ["/zusaetze.mjs",["board/zusaetze.mjs","text/javascript"]],

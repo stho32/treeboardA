@@ -5,14 +5,22 @@ import {validiere} from "./datei.mjs";
 
 export function sitzung(datei) {
     const empfaenger = new Set();
+    const browser = new Set();
     let vorschau = null;
-    return {...datei,speichern,aendern,verbinde,neuLaden};
+    let abschluss;
+    return {...datei,speichern,aendern,verbinde,neuLaden,abschliessen,quittiere};
 
-    function verbinde(antwort) {
+    function verbinde(antwort,istBrowser) {
+        if (abschluss) konflikt("Die Sitzung wird gerade beendet.");
         antwort.writeHead(200,{"Content-Type":"text/event-stream","Cache-Control":"no-cache"});
         if (antwort.req.method==="HEAD") return antwort.end();
         empfaenger.add(antwort);
-        antwort.on("close",()=>empfaenger.delete(antwort));
+        if (istBrowser) browser.add(antwort);
+        antwort.on("close",()=>{
+            empfaenger.delete(antwort);
+            browser.delete(antwort);
+            if (abschluss?.offen.has(antwort)) abschluss.abbruch(Error("Ein Browser hat die Verbindung verloren."));
+        });
         antwort.write(nachricht());
     }
 
@@ -23,6 +31,43 @@ export function sitzung(datei) {
     function melde() {
         const daten = nachricht();
         for (const antwort of empfaenger) antwort.write(daten);
+    }
+
+    // Nur Browser puffern Eingaben. API-Abonnenten lesen bis zum letzten Ereignis mit.
+    async function abschliessen(stoppeServer) {
+        if (abschluss) konflikt("Die Sitzung wird bereits beendet.");
+        let frist;
+        try {
+            await new Promise((fertig,abbruch)=>{
+                const offen = new Map();
+                abschluss = {offen,fertig,abbruch};
+                if (!browser.size) return fertig();
+                frist = setTimeout(()=>abbruch(Error("Ein Browser hat das Speichern nicht bestätigt.")),10000);
+                for (const antwort of browser) {
+                    const token = randomUUID();
+                    offen.set(antwort,token);
+                    antwort.write(`event: closing\ndata: ${token}\n\n`);
+                }
+            });
+            stoppeServer();
+            for (const antwort of empfaenger) antwort.end("event: shutdown\ndata: {}\n\n");
+        } catch (fehler) {
+            for (const antwort of browser) antwort.write("event: resume\ndata: {}\n\n");
+            abschluss = undefined;
+            konflikt(fehler.message);
+        } finally {
+            clearTimeout(frist);
+        }
+    }
+
+    function quittiere({token,ready}) {
+        if (!abschluss) konflikt("Keine laufende Beendigung.");
+        const {offen,fertig,abbruch} = abschluss;
+        const eintrag = [...offen].find(([,kennung])=>kennung===token);
+        if (!eintrag) konflikt("Unbekannte oder bereits bestätigte Anfrage.");
+        offen.delete(eintrag[0]);
+        if (ready!==true) return abbruch(Error("In einem Browser sind noch Änderungen offen. Bitte dort das Speichern prüfen."));
+        if (!offen.size) fertig();
     }
 
     function aendern(auftrag) {

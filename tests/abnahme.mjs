@@ -70,6 +70,47 @@ async function post(weg,daten) {
     return inhalt;
 }
 
+async function beenden() {
+    await starte("Sitzungsende");
+    const vorher = await post("changes",{baseRevision:0,operations:[{op:"addNode",id:"a",text:"Anfang"}]});
+    const zweite = await browser.newPage();
+    await zweite.goto(url+"/#editor");
+    await zweite.click("#zeichnung [data-knoten]");
+    await seite.goto(url+"/#pruefmodus");
+    await seite.locator("#prueftitel").waitFor();
+    // Ein vom Betriebssystem geöffneter Tab darf window.close() ablehnen.
+    await seite.evaluate(()=>{window.close = ()=>{window.schliessversuch = true;};});
+    await zweite.route("**/api/board",anfrage=>anfrage.fulfill({status:500,json:{error:"Schreibstörung"}}));
+    await zweite.fill("#text","Noch lokal");
+    await seite.click("#hauptmenue");
+    await seite.click("#beenden");
+    await zweite.locator("#fehler").filter({hasText:"Schreibstörung"}).waitFor();
+    await seite.locator("#endeFehler").waitFor();
+    assert.equal(lesen().revision,vorher.revision);
+    assert.equal((await fetch(url+"/api/board")).status,200);
+    assert(!await seite.evaluate(()=>window.schliessversuch));
+    await zweite.unroute("**/api/board");
+    await zweite.click("#erneut");
+    const knoten = seite.locator("#zeichnung [data-knoten]").filter({hasText:"Noch lokal"});
+    await knoten.waitFor();
+    const ende = once(server,"exit",{signal:AbortSignal.timeout(10000)});
+    await knoten.click({modifiers:["Control"]});
+    await seite.keyboard.press("2");
+    await seite.click("#hauptmenue");
+    await seite.click("#beenden");
+    await seite.waitForFunction(()=>window.schliessversuch);
+    for (const tab of [seite,zweite]) {
+        await tab.locator("#beendet").waitFor();
+        assert(!await tab.isVisible("#verbindung"));
+        assert(!await tab.isVisible("#flaeche"));
+    }
+    assert.deepEqual(await ende,[0,null]);
+    server = undefined;
+    await zweite.close();
+    assert.equal(lesen().nodes[0].text,"Noch lokal");
+    assert.deepEqual(lesen().checks,[{targetId:"a",status:"discuss"}]);
+}
+
 async function minimap() {
     await starte("Minimap");
     const bild = await post("changes",{baseRevision:0,operations:[
@@ -1700,6 +1741,7 @@ async function baumprofile() {
 }
 
 try {
+    await beenden();
     await minimap();
     await mehrfachauswahl();
     await pruefmodus();

@@ -11,12 +11,14 @@ npm ci
 npm start -- MeinBoard.json
 ```
 
-Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt die Adresse aus. Mit `node bin/treeboard.mjs MeinBoard.json --no-browser` startet er ohne Browserfenster. `TREEBOARD_PORT` legt optional den Port fest. `Strg+C` beendet den Server.
+Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt die Adresse aus. Mit `node bin/treeboard.mjs MeinBoard.json --no-browser` startet er ohne Browserfenster. `TREEBOARD_PORT` legt optional den Port fest.
+
+**Hauptmenü → Beenden** ist über die lokale Adresse verfügbar. Alle verbundenen Treeboard-Browser speichern ausstehende Änderungen. Bei einem Fehler, einem offenen Bearbeitungsdialog oder einer fehlenden Rückmeldung bleibt die Sitzung offen. Nach erfolgreichem Speichern beendet Treeboard die LAN-Freigabe und den Server. Lässt der Browser das Schließen des Tabs nicht zu, erscheint „Treeboard beendet“. `Strg+C` im Terminal stoppt den Prozess direkt.
 
 ## Im LAN freigeben
 
 1. Auf dem Rechner, auf dem Treeboard läuft, im **Hauptmenü → LAN-Freigabe** das Netzwerk auswählen und **Freigeben** anklicken. Im Editor öffnet das Teilen-Symbol denselben Dialog.
-2. **Link kopieren** und auf dem zweiten Rechner öffnen. Alle Geräte im gewählten IPv4-Subnetz haben dieselben Rechte wie der lokale Rechner. Änderungen und Vorschauen erscheinen auf beiden Rechnern live.
+2. **Link kopieren** und auf dem zweiten Rechner öffnen. Alle Geräte im gewählten IPv4-Subnetz können das Board bearbeiten. Änderungen und Vorschauen erscheinen auf beiden Rechnern live.
 3. **Freigabe beenden** trennt die LAN-Verbindungen. Das geht von beiden Rechnern aus. Die lokale Sitzung läuft weiter.
 
 Im Hauptmenü schaltet **Edit-Modus** die direkte Bearbeitung des Baums ein. Im Goal Tree öffnet der **Stift neben Lagebild** den Dialog für den Stichtag. Die Datei liegt weiterhin auf dem Rechner, auf dem Treeboard läuft.

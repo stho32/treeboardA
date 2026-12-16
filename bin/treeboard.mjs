@@ -32,6 +32,8 @@ function oeffneBoard(pfad) {
 function zeige(url) {
     const programme = {darwin:"open",win32:"explorer.exe"};
     const browser = spawn(programme[process.platform] || "xdg-open",[url],{stdio:"ignore"});
+    // Manche Starter warten bis zum Schließen des gesamten Browsers.
+    browser.unref();
     browser.on("error",()=>console.error("Bitte die URL im Browser öffnen."));
     browser.on("exit",code=>{
         if (code) console.error("Bitte die URL im Browser öffnen.");
