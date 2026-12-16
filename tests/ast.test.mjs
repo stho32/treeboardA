@@ -1,9 +1,14 @@
 "use strict";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {kindAnfuegen} from "../board/ast.mjs";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {kindAnfuegen,astLoeschen} from "../board/ast.mjs";
 import {entwirf} from "../board/operationen.mjs";
 import {auswertung} from "../board/ebenen.mjs";
+import {oeffne} from "../server/datei.mjs";
+import {sitzung} from "../server/sitzung.mjs";
 
 const leer = {nodes:[],edges:[],groups:[],strokes:[]};
 const vorlage = {op:"insertTemplate",template:"goalTree",id:"t"};
@@ -55,4 +60,60 @@ test("Nur derselbe Knotentyp erbt Kreis und Untergrenze; eigene Startwerte und S
     assert.equal(anfuegen("t:factor1").label,"NC 102");
     assert.equal(anfuegen("t:condition1",{classId:"factor",numberRangeId:"teil"}).label,"T 20");
     assert.equal(board.numberRanges.find(k=>k.id==="teil").next,20);
+});
+
+test("Die reguläre Automatik zählt weiter, der Elternvorschlag nutzt auch eine frühere Lücke",()=>{
+    const board = entwirf(leer,{operations:[vorlage]});
+    const neu = entwirf(board,{operations:kindAnfuegen(board,"t:factor1",kind)});
+    const entfernt = entwirf(neu,astLoeschen(neu,kind.id));
+    const naechstes = eltern=>entwirf(entfernt,{operations:kindAnfuegen(entfernt,eltern,kind)}).nodes.at(-1);
+    assert.equal(naechstes("t:factor1").number,103);
+    assert.equal(naechstes("t:condition1").number,102);
+});
+
+test("Ast löschen: Nur betroffene Verweise und Lösungen ohne verbleibenden Bezug entfallen in einer Revision",t=>{
+    const ort = mkdtempSync(join(tmpdir(),"treeboard-ast-"));
+    t.after(()=>rmSync(ort,{recursive:true,force:true}));
+    const pfad = join(ort,"Baum.json");
+    const server = sitzung(oeffne(pfad));
+    const links = "t:condition1", rechts = "t:condition2";
+    const basis = server.aendern({baseRevision:0,operations:[vorlage,
+        {op:"addEdge",id:"quer",role:"secondary",from:rechts,to:links},
+        ...["geteilt","eigen","frei"].map(id=>({op:"addNode",id,classId:"solution",text:id})),
+        {op:"addEdge",id:"eins",from:"geteilt",to:links},
+        {op:"addEdge",id:"zwei",from:"geteilt",to:rechts},
+        {op:"addEdge",id:"drei",from:"eigen",to:links},
+        {op:"group",id:"gruppe",nodeIds:["geteilt","eigen"],label:"Lösungen"},
+        {op:"addNote",id:"n",kind:"workshop",text:"Nachfragen",targetId:"eins"},
+        {op:"addNote",id:"bleibt",kind:"explanation",text:"Beleg",targetId:rechts},
+        {op:"addFinding",id:"f",targetId:"quer",criterion:"Bezug",severity:"question",question:"Warum?"},
+        {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",entries:[
+            {targetId:links,value:1},{targetId:rechts,value:2}]}
+    ]});
+    const {operations,elternId} = astLoeschen(basis,"t:factor1");
+    assert.equal(elternId,"t:goal");
+    server.aendern({baseRevision:basis.revision,operations});
+    const neu = oeffne(pfad).lesen();
+    assert.equal(neu.revision,basis.revision+1);
+    assert.deepEqual(neu.nodes.map(n=>n.id),["t:goal","t:factor2",rechts,"geteilt","frei"]);
+    assert.deepEqual(neu.edges.map(k=>k.id),["t:edge1","t:edge3","zwei"]);
+    assert.deepEqual(neu.notes,[basis.notes[1]]);
+    assert.deepEqual(neu.findings,[]);
+    assert.deepEqual(neu.assessments[0].entries,[{targetId:rechts,value:2}]);
+    assert.deepEqual(neu.groups,[]);
+    const rest = entwirf(neu,astLoeschen(neu,"t:factor2"));
+    assert.deepEqual(rest.nodes.map(n=>n.id),["t:goal","frei"]);
+});
+
+test("Im Wirkungsnetz bleibt eine geteilte Ursache samt Unterbau bis zum letzten regulären Ziel stehen",()=>{
+    const board = entwirf(leer,{operations:[
+        {op:"insertTemplate",template:"currentRealityTree",id:"t"},
+        {op:"addEdge",id:"rueckweg",role:"feedback",from:"t:other",to:"t:root"}
+    ]});
+    const teil = entwirf(board,astLoeschen(board,"t:effect"));
+    assert.deepEqual(teil.nodes.map(n=>n.id),["t:other","t:intermediate","t:root","t:cause"]);
+    const ohneAst = entwirf(teil,astLoeschen(teil,"t:intermediate"));
+    assert.deepEqual(ohneAst.nodes.map(n=>n.id),["t:other"]);
+    assert.deepEqual(ohneAst.edges,[]);
+    assert.deepEqual(ohneAst.logicGroups,[]);
 });

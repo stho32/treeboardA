@@ -1,6 +1,8 @@
 "use strict";
 import {istNetz,istZielbaum,istZielknoten,profil} from "./profile.mjs";
 import {editKennung} from "./klassen.mjs";
+import {struktur} from "../layout/baum.mjs";
+import {wirkungsnetz} from "../layout/netz.mjs";
 import {istErgaenzung} from "../layout/platz.mjs";
 
 export function vorgabeKlasse(board,eltern) {
@@ -38,4 +40,58 @@ function erhalteEigeneNote(board,elternId,operations) {
         return e;
     });
     operations.push({op:"update",id:stand.id,entries});
+}
+
+export function astLoeschen(board,id) {
+    const {knoten,elternId} = bestimmeAst(board,id);
+    ergaenzeLetzteLoesungen(board,knoten);
+    const betroffeneIds = new Set(knoten);
+    for (const k of board.edges) {
+        if (knoten.has(k.from) || knoten.has(k.to)) betroffeneIds.add(k.id);
+    }
+    const operations = entferneBewertungen(board,knoten);
+    for (const eintrag of [...board.notes || [],...board.findings || []]) {
+        if (betroffeneIds.has(eintrag.targetId)) operations.push({op:"remove",id:eintrag.id});
+    }
+    // Ältere Dateien verraten den Baumtyp nur über den Zielknoten.
+    const ziele = board.nodes.filter(istZielknoten);
+    if (!board.treeType && ziele.length && ziele.every(ziel=>knoten.has(ziel.id)))
+        operations.push({op:"setTreeType",treeType:"goalTree"});
+    for (const id of knoten) operations.push({op:"remove",id});
+    return {operations,elternId};
+}
+
+function bestimmeAst(board,id) {
+    const knoten = new Set([id]);
+    const bezug = board.edges.find(k=>k.role==="reference" && k.from===id);
+    if (bezug) return {knoten,elternId:bezug.to};
+    if (istNetz(board)) {
+        const {kinder,ziele} = wirkungsnetz(board);
+        for (const ziel of knoten) {
+            for (const kind of kinder.get(ziel)) {
+                if (ziele.get(kind).every(z=>knoten.has(z))) knoten.add(kind);
+            }
+        }
+        return {knoten,elternId:ziele.get(id)[0]};
+    }
+    const {eltern,kinder} = struktur(board);
+    for (const ziel of knoten) {
+        for (const kind of kinder.get(ziel)) knoten.add(kind);
+    }
+    return {knoten,elternId:eltern.get(id)};
+}
+
+function ergaenzeLetzteLoesungen(board,knoten) {
+    for (const box of board.nodes.filter(n=>n.classId==="solution")) {
+        const bezuege = board.edges.filter(k=>k.from===box.id && k.role==="reference");
+        if (bezuege.length && bezuege.every(k=>knoten.has(k.to))) knoten.add(box.id);
+    }
+}
+
+function entferneBewertungen(board,knoten) {
+    const stand = board.assessments?.[0];
+    if (!stand) return [];
+    const entries = stand.entries.filter(e=>!knoten.has(e.targetId));
+    if (entries.length===stand.entries.length) return [];
+    return [{op:"update",id:stand.id,entries}];
 }
