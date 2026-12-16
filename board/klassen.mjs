@@ -155,3 +155,28 @@ function beschrifte(board,box) {
     if (art.showHeader) box.header = [art.symbol,box.label].filter(Boolean).join(" · ");
     box.headerColor = box.color || art.color;
 }
+
+export function findeKnoten(knoten,eingabe) {
+    const id = eingabe.trim();
+    const begriff = suchtext(id);
+    if (!begriff) return [];
+    const kennung = kompakteKennung(begriff);
+    const genau = [], teilweise = [], imText = [];
+    for (const box of knoten) {
+        const kennungen = [box.id,box.label || ""].map(suchtext);
+        const kompakt = kennungen.map(kompakteKennung);
+        if (box.id===id) genau.unshift(box);
+        else if (kompakt.includes(kennung)) genau.push(box);
+        else if (kennungen.some(k=>k.includes(begriff)) || kompakt.some(k=>k.includes(kennung))) teilweise.push(box);
+        else if (suchtext(box.text).includes(begriff)) imText.push(box);
+    }
+    return [...genau,...teilweise,...imText];
+}
+
+function suchtext(text) {
+    return text.trim().toLowerCase().replace(/\s+/g," ");
+}
+
+function kompakteKennung(text) {
+    return text.replace(/[ #]+(?=\d)/g,"");
+}

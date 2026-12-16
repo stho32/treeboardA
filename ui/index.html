@@ -34,6 +34,10 @@
   </button>
  </div>
  <label id="editwahl"><input type="checkbox" id="edit" value="edit" disabled> Edit-Modus</label>
+ <button type="button" id="suchen" aria-label="Knoten suchen" title="Knoten suchen (Strg+F)" aria-keyshortcuts="Control+F Meta+F" aria-haspopup="dialog" aria-controls="knotensuche">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
+  <span>Knoten suchen</span><kbd>Strg+F</kbd>
+ </button>
  <div id="ansichtsoptionen"></div>
  <button type="button" id="druckansicht" title="Sichtbares Diagramm drucken">Drucken</button>
  <button type="button" id="freigabe" aria-label="LAN-Freigabe" title="LAN-Freigabe" aria-haspopup="dialog" aria-controls="lan">
@@ -85,6 +89,18 @@
  </div>
  <div id="lanFehler" role="alert"></div>
  <div class="abschluss"><button type="button" id="lanZu">Schließen</button></div>
+</dialog>
+<dialog id="knotensuche" aria-labelledby="suchtitel">
+ <div class="suchkopf">
+  <h2 id="suchtitel">Knoten suchen</h2>
+  <button type="button" id="sucheZu" aria-label="Suche schließen" title="Schließen (Esc)">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
+  </button>
+ </div>
+ <input id="suchbegriff" type="search" role="combobox" aria-label="ID, Kennung oder Text" placeholder="ID, Kennung oder Text" autocomplete="off" spellcheck="false" autofocus
+        aria-autocomplete="list" aria-controls="suchtreffer" aria-expanded="false">
+ <output id="suchstatus" for="suchbegriff"></output>
+ <ul id="suchtreffer" role="listbox" aria-label="Gefundene Knoten" hidden></ul>
 </dialog>
 <dialog id="ebenen" aria-labelledby="detailtitel">
  <h2 id="detailtitel">Lagebild</h2>

@@ -55,10 +55,10 @@ body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste
 #api:popover-open a:hover,#querwahl:hover{background:#f0f2f8}
 #ansichtsoptionen #zoom{min-width:64px}
 #api a{color:#5545c9}
-#freigabe{gap:8px}
-#freigabe svg{width:19px;height:19px}
-#knotenmenue kbd{margin-left:auto;font:12px system-ui;color:#596580}
-body:not(.betrachter) :is(#freigabe) :is(span,kbd){display:none}
+#suchen,#freigabe{gap:8px}
+#suchen svg,#freigabe svg{width:19px;height:19px}
+#suchen kbd,#knotenmenue kbd{margin-left:auto;font:12px system-ui;color:#596580}
+body:not(.betrachter) :is(#suchen,#freigabe) :is(span,kbd){display:none}
 #verbindung{left:18px;top:18px;color:#a7293d}
 body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80px}
 #lan :is(input,select){width:75%;min-width:0}
@@ -176,6 +176,17 @@ dialog h2{margin:0 0 18px;font-size:19px}
 dialog label,dialog label:first-of-type{display:flex;gap:12px;margin:9px 0}
 dialog :is(input,select,textarea){width:60%;margin:0}
 dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
+#knotensuche{width:min(94vw,540px);margin:12dvh auto auto;padding:16px 20px 20px;max-height:82dvh}
+.suchkopf{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.suchkopf h2{margin:0}
+#suchbegriff{width:100%;padding:10px 12px;font-size:16px;outline-color:#5545c9}
+#suchstatus{display:block;color:#596580;font-size:13px;margin:12px 2px 0}
+#suchtreffer{list-style:none;padding:0;margin:8px 0 0;max-height:48dvh;overflow:auto;overscroll-behavior:contain}
+#suchtreffer li{padding:10px 12px;border-radius:9px;overflow-wrap:anywhere;cursor:pointer}
+#suchtreffer strong{font-size:13px;color:#4332ac}
+#suchtreffer span{margin-left:10px;font-size:12px;color:#596580}
+#suchtreffer li:hover{background:#f0f2f8}
+#suchtreffer li[aria-selected=true]{background:#eae7ff;box-shadow:inset 3px 0 #5545c9}
 .abschluss{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
 #bewertung{width:min(94vw,520px);overflow-wrap:anywhere}
 #bewertung h2{margin-bottom:3px}

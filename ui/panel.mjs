@@ -1,5 +1,6 @@
 "use strict";
 import {auswertung,kategorien,offen,schwere,statusnamen,skalen} from "./board/ebenen.mjs";
+import {findeKnoten} from "./board/klassen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
 import {neueId} from "./browser.mjs";
 
@@ -156,6 +157,75 @@ function springe(id) {
     ziel = id;
     fokussiere(id);
     inhaltDomElement.scrollTop = 0;
+}
+
+export function bindeSuche(leseKnoten,zeigeKnoten) {
+    const dialogDomElement = feld("knotensuche");
+    const eingabeDomElement = feld("suchbegriff");
+    feld("suchen").onclick = ()=>{
+        const menueDomElement = feld("api");
+        if (menueDomElement.matches(":popover-open")) menueDomElement.hidePopover();
+        dialogDomElement.showModal();
+        aktualisiereSuche(leseKnoten());
+        eingabeDomElement.select();
+    };
+    feld("sucheZu").onclick = ()=>dialogDomElement.close();
+    eingabeDomElement.oninput = ()=>aktualisiereSuche(leseKnoten());
+    eingabeDomElement.onkeydown = navigiereTreffer;
+    feld("suchtreffer").onclick = ereignis=>{
+        const trefferDomElement = ereignis.target.closest("[role=option]");
+        if (!trefferDomElement) return;
+        dialogDomElement.close();
+        zeigeKnoten(trefferDomElement.dataset.ziel);
+    };
+}
+
+export function aktualisiereSuche(knoten) {
+    if (!feld("knotensuche").open) return;
+    const eingabeDomElement = feld("suchbegriff");
+    const listeDomElement = feld("suchtreffer");
+    const begriff = eingabeDomElement.value.trim();
+    const treffer = findeKnoten(knoten,begriff);
+    let status = `${treffer.length} Treffer`;
+    if (!begriff) status = "Die Suche umfasst auch eingeklappte Äste.";
+    else if (!treffer.length) status = "Keine Treffer";
+    feld("suchstatus").textContent = status;
+    listeDomElement.replaceChildren(...treffer.map(trefferzeile));
+    listeDomElement.hidden = !treffer.length;
+    eingabeDomElement.setAttribute("aria-expanded",String(!listeDomElement.hidden));
+    eingabeDomElement.removeAttribute("aria-activedescendant");
+    if (treffer.length) markiereTreffer(listeDomElement.firstElementChild);
+}
+
+function trefferzeile({id,label,text:aussage},index) {
+    const zeileDomElement = document.createElement("li");
+    zeileDomElement.id = `suchtreffer-${index}`;
+    zeileDomElement.dataset.ziel = id;
+    zeileDomElement.setAttribute("role","option");
+    text("strong",label || id,zeileDomElement);
+    if (label && label!==id) text("span",`ID: ${id}`,zeileDomElement);
+    text("div",aussage,zeileDomElement);
+    return zeileDomElement;
+}
+
+function navigiereTreffer(ereignis) {
+    if (ereignis.isComposing || !["Escape","Enter","ArrowUp","ArrowDown"].includes(ereignis.key)) return;
+    ereignis.preventDefault();
+    ereignis.stopPropagation();
+    if (ereignis.key==="Escape") return feld("knotensuche").close();
+    const aktivDomElement = feld("suchtreffer").querySelector("[aria-selected=true]");
+    if (!aktivDomElement) return;
+    if (ereignis.key==="Enter") return aktivDomElement.click();
+    let zielDomElement = aktivDomElement.nextElementSibling;
+    if (ereignis.key==="ArrowUp") zielDomElement = aktivDomElement.previousElementSibling;
+    if (zielDomElement) markiereTreffer(zielDomElement);
+}
+
+function markiereTreffer(zielDomElement) {
+    feld("suchtreffer").querySelector("[aria-selected=true]")?.setAttribute("aria-selected","false");
+    zielDomElement.setAttribute("aria-selected","true");
+    feld("suchbegriff").setAttribute("aria-activedescendant",zielDomElement.id);
+    zielDomElement.scrollIntoView({block:"nearest"});
 }
 
 function notizen(board) {

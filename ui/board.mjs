@@ -14,7 +14,7 @@ import {bindeDruck} from "./druck.mjs";
 import {bindeFreigabe} from "./freigabe.mjs";
 import {bindeEditmodus,knotenaktion} from "./edit.mjs";
 import {neueId,kopiereAdresse} from "./browser.mjs";
-import {bindePanel,lageauswahl,zeigeEbenen,waehleRegister,waehleBewertung} from "./panel.mjs";
+import {bindePanel,bindeSuche,aktualisiereSuche,lageauswahl,zeigeEbenen,waehleRegister,waehleBewertung} from "./panel.mjs";
 
 const feld = id=>document.getElementById(id);
 const flaecheDomElement = feld("flaeche");
@@ -61,6 +61,7 @@ async function starte() {
     bindeDruck(druckstand);
     bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung);
     bindeEditmodus({lesen:bearbeitbaresBoard,anwenden,zentriere:zentriereEdit});
+    bindeSuche(()=>(vorschau?.board || board).nodes,zeigeSuchtreffer);
     bindeDialoge({lesen:()=>({board,teil:ausgewaehlt(),auswahl:markierung}),anwenden,zeige,
         gesichert:()=>stand===gesichert && !schreiben});
     feld("bildschirm").onclick = ()=>bildschirmmodus(!bildschirm);
@@ -141,6 +142,15 @@ function ordneMenue() {
     const zoomDomElement = document.querySelector("footer");
     if (betrachter) feld("ansichtsoptionen").append(feld("menue"),zoomDomElement);
     else feld("hinweis").before(feld("menue"),zoomDomElement);
+}
+
+function zeigeSuchtreffer(id) {
+    if (!bildschirm && !vorschau) wechsle("wahl",id);
+    else macheSichtbar(id);
+    const knotenDomElement = gezeichnetesTeil(id);
+    if (!knotenDomElement.hasAttribute("tabindex")) knotenDomElement.setAttribute("tabindex","-1");
+    knotenDomElement.focus({preventScroll:true});
+    zentriere([knotenDomElement.getBBox()]);
 }
 
 function macheSichtbar(id) {
@@ -412,6 +422,7 @@ function aktualisiere() {
         for (const id of eingeklappt.keys()) if (!eltern.has(id)) eingeklappt.delete(id);
         if (!eingeklappt.size) schrittweise = false;
     }
+    aktualisiereSuche(original.nodes);
     feld("querwahl").hidden = !original.edges.some(k=>k.role==="secondary");
     const lage = betrachter && lageauswahl(original);
     sichtbar = ansichtsLayout(original,lage.gruende);
@@ -536,6 +547,10 @@ function taste(ereignis) {
     if (document.querySelector("dialog[open]") || !feld("druck").hidden) return;
     const name = ereignis.key.toLowerCase();
     const mitSteuerung = ereignis.ctrlKey || ereignis.metaKey;
+    if (mitSteuerung && name==="f" && !ereignis.shiftKey && !ereignis.altKey && !zug) {
+        ereignis.preventDefault();
+        return feld("suchen").click();
+    }
     if (bildschirm) {
         if (sichtbar?.editieren && ereignis.target.closest("[popover]")) return;
         if (mitSteuerung && bearbeitbaresBoard()) return verlaufstaste(ereignis,name);

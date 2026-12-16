@@ -687,6 +687,73 @@ async function informationsebenen() {
     assert.equal(await seite.locator("#zeichnung .grundtext").count(),0);
 }
 
+async function knotensuche() {
+    await starte("Knotensuche");
+    const board = await post("changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"goalTree",id:"team"}
+    ]});
+    const knoten = seite.locator("#zeichnung [data-knoten]");
+    await knoten.first().waitFor();
+    await seite.goto(url+"/#schrittweise");
+    await seite.locator('#zeichnung [data-knoten][aria-expanded="false"]').first().waitFor();
+    assert.equal(await knoten.count(),1);
+    const ausschnitt = ()=>seite.locator("#zeichnung").getAttribute("transform");
+    const anfang = await ausschnitt();
+    const dialog = seite.getByRole("dialog",{name:"Knoten suchen"});
+    const eingabe = dialog.getByRole("combobox");
+    const suchen = seite.getByRole("button",{name:"Knoten suchen",exact:true});
+    await seite.click("#hauptmenue");
+    await suchen.click();
+    assert(!await seite.isVisible("#api"));
+    await eingabe.fill("gibt es nicht");
+    await eingabe.press("Enter");
+    assert(await dialog.getByText("Keine Treffer").isVisible());
+    await eingabe.press("Escape");
+    assert(!await dialog.isVisible());
+    assert.equal(await ausschnitt(),anfang);
+
+    await seite.keyboard.press("Control+f");
+    await seite.keyboard.type("team:condition1");
+    await seite.keyboard.press("Enter");
+    assert.equal(await fokus(),"team:condition1");
+    assert.equal(await knoten.count(),4,"Der zweite Ast bleibt eingeklappt");
+    const boxRect = await fokussierterKnoten.boundingBox();
+    const {width,height} = seite.viewportSize();
+    assert(Math.abs(boxRect.x+boxRect.width/2-width/2)<2);
+    assert(Math.abs(boxRect.y+boxRect.height/2-height/2)<2);
+
+    await seite.keyboard.press("Control+f");
+    await eingabe.fill("Bedingung");
+    assert.equal(await dialog.getByRole("option").count(),2);
+    await eingabe.press("ArrowDown");
+    await eingabe.press("Enter");
+    assert.equal(await fokus(),"team:condition2");
+
+    await seite.goto(url+"/#editor");
+    await suchen.click();
+    await eingabe.fill("nc100");
+    await dialog.getByRole("option",{name:/Notwendige Bedingung/}).click();
+    assert.equal(await seite.inputValue("#text"),"Notwendige Bedingung");
+    assert(await seite.isVisible("aside"));
+    await seite.keyboard.press("Control+f");
+    await eingabe.fill("nc101");
+    await eingabe.press("Escape");
+    assert(await seite.isVisible("aside"),"Abbrechen erhält die Auswahl im Editor");
+    assert.equal(await fokus(),"team:condition1");
+
+    await seite.keyboard.press("Control+f");
+    await eingabe.fill("Entwurf");
+    assert(await dialog.getByText("Keine Treffer").isVisible());
+    await post("changes",{mode:"preview",baseRevision:board.revision,operations:[
+        {op:"addNode",id:"vorschlag",text:"Neuer Entwurf"}
+    ]});
+    await dialog.getByRole("option",{name:/Neuer Entwurf/}).waitFor();
+    await eingabe.press("Enter");
+    assert.equal(await fokus(),"vorschlag");
+    assert(!await seite.isVisible("aside"));
+    assert.deepEqual(lesen(),baumdaten(board));
+}
+
 async function editmodus() {
     await starte("Edit-Modus");
     const anfang = await post("changes",{baseRevision:0,operations:[
@@ -1025,6 +1092,10 @@ async function ergaenzungsbereich() {
     await pruefeBild(seite.locator("#zeichnung"));
     await menueaktion("#alleZu");
     assert.equal(await seite.locator("#zeichnung .trennlinie,#zeichnung [data-gruppe]").count(),0);
+    await seite.keyboard.press("Control+f");
+    await seite.keyboard.type("Offene Frage");
+    await seite.keyboard.press("Enter");
+    assert.equal(await fokus(),"a");
     await menueaktion("#alleAuf");
     await druckansicht();
     await pruefeBild(seite.locator("#seiten .papier").first());
@@ -1173,6 +1244,7 @@ try {
     await editmodusMitLiveAenderungen();
     await layoutvorgaben();
     await zeichnungNachNeustart();
+    await knotensuche();
     await baumprofile();
     await ergaenzungsbereich();
     await raeumlicheNavigation();
