@@ -29,7 +29,7 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
         if (board.faltbar && zielDomElement.id==="zeichnung") knotenDomElement.setAttribute("tabindex","-1");
         if (board.faltbar?.get(box.id)?.length) zeichneFaltung(knotenDomElement,box,board.eingeklappt.has(box.id),editieren);
         if (editieren || (board.bewerten && zielDomElement.id==="zeichnung"))
-            aktiviereBox(knotenDomElement,box,editieren,eltern);
+            aktiviereBox(knotenDomElement,box,editieren,eltern,board.bewerten);
     }
     for (const strich of board.strokes) zeichneStrich(strich,auswahl);
     for (const marke of marks) zeichneMarke(marke);
@@ -38,7 +38,7 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
     return konflikte.length;
 }
 
-function aktiviereBox(knotenDomElement,box,editieren,eltern) {
+function aktiviereBox(knotenDomElement,box,editieren,eltern,modus) {
     knotenDomElement.removeAttribute("aria-expanded");
     knotenDomElement.setAttribute("role","button");
     knotenDomElement.setAttribute("tabindex","0");
@@ -49,6 +49,9 @@ function aktiviereBox(knotenDomElement,box,editieren,eltern) {
         if (!istErgaenzung(box)) tasten += " C";
         if (eltern.has(box.id)) tasten += " N";
         knotenDomElement.setAttribute("aria-keyshortcuts",tasten);
+    } else if (modus==="pruefmodus") {
+        aktion = "Prüfstatus und Hinweis bearbeiten";
+        knotenDomElement.setAttribute("aria-keyshortcuts","1 2 3 Enter Space");
     } else knotenDomElement.setAttribute("aria-keyshortcuts","0 1 2 3 4 5 6 Enter Space");
     knotenDomElement.setAttribute("aria-label",`${box.label || box.text}: ${aktion}`);
 }
@@ -98,7 +101,7 @@ function zeichneEbenen(board) {
         const marken = board.markierungen.get(id);
         if (!marken) continue;
         const box = boxen.get(id);
-        const lage = marken.find(m=>m.ebene==="lagebild");
+        const lage = marken.find(m=>m.flaeche);
         if (lage) zeichneWaermekarte(teilDomElement,box,lage);
         const liste = marken.filter(m=>m!==lage);
         if (!liste.length) continue;
@@ -127,6 +130,7 @@ function markenbreite(marke) {
 }
 
 function zeichneWaermekarte(knotenDomElement,box,lage) {
+    knotenDomElement.classList.add("waermekarte");
     const formDomElement = knotenDomElement.firstElementChild;
     formDomElement.setAttribute("fill",lage.flaeche);
     formDomElement.setAttribute("stroke",lage.farbe);
@@ -144,7 +148,7 @@ function zeichneEbenenmarke(id,marke,x,y) {
     const width = markenbreite(marke);
     const gruppeDomElement = svg("g",{"data-ebene":marke.ebene,"data-ziel":id,
         transform:`translate(${x} ${y})`},zeichnungDomElement);
-    if (zeichnungDomElement.id==="zeichnung" && marke.ebene!=="lagebild") {
+    if (zeichnungDomElement.id==="zeichnung" && !marke.flaeche) {
         gruppeDomElement.setAttribute("role","button");
         gruppeDomElement.setAttribute("tabindex","0");
         gruppeDomElement.setAttribute("aria-label",`${id} · ${marke.titel}`);

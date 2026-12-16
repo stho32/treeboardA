@@ -30,7 +30,7 @@ export function drucklayout(board,{format="A4",orientation="auto",margin=10,mode
 function druckvarianten(board,mode) {
     const {markierungen,lagetitel,faltbar,eingeklappt} = board;
     const gruende = new Map();
-    if (lagetitel) {
+    if (markierungen?.size || lagetitel) {
         for (const box of board.nodes) if (box.lagegrund) gruende.set(box.id,box.lagegrund);
     }
     let vorgaben = [board];

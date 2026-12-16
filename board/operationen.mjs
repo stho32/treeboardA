@@ -7,6 +7,7 @@ import {pruefeGruppen,istErgaenzung} from "../layout/platz.mjs";
 import {aktualisiereKennungen,klasse,nummernkreis,standardklassen,vergib} from "./klassen.mjs";
 import {erzeugeVorlage} from "./vorlagen.mjs";
 import {pruefeZusaetze,zusatz} from "./zusaetze.mjs";
+import {setzePruefstand} from "./ebenen.mjs";
 import {setzeAbstand} from "../layout/baum.mjs";
 
 export function entwirf(original,auftrag) {
@@ -33,6 +34,7 @@ export function entwurfsdaten(original,{operations,layout="bottom-up"}) {
 
 function anwenden(board,schritt) {
     const {op,id,...werte} = schritt;
+    if (op==="setCheck") return setzePruefstand(board,werte);
     if (op==="setSpacing") return setzeAbstand(board,werte);
     if (op==="relayout") return setzeLayout(board,werte);
     if (op==="setTreeType") {

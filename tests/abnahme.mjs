@@ -753,6 +753,71 @@ async function mehrfachauswahl() {
     assert.equal(await knoten("b").locator(".grundtext").textContent(),eintrag.note);
 }
 
+async function pruefmodus() {
+    const name = "Prüfebene";
+    await starte(name);
+    const lage = {targetId:"t:condition1",value:1,note:"Nur im Lagebild"};
+    const vorher = await post("changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"goalTree",id:"t"},
+        {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",entries:[lage]}
+    ]});
+    const knoten = id=>seite.locator(`#zeichnung [data-id="t:${id}"]`);
+    const titel = seite.locator("#prueftitel");
+    const hinweis = "Welche Alternative gibt es?";
+    await seite.goto(url+"/#pruefmodus");
+    await titel.filter({hasText:"0 von 5 geprüft"}).waitFor({timeout:3000});
+    assert.equal(lesen().revision,vorher.revision);
+    await knoten("condition1").click({modifiers:["Control"]});
+    await knoten("condition2").click({modifiers:["Shift"]});
+    await seite.keyboard.press("2");
+    await titel.filter({hasText:"2 zur Klärung"}).waitFor();
+    assert.equal(lesen().revision,vorher.revision+1);
+    await seite.keyboard.press("Escape");
+    await knoten("condition1").click();
+    await seite.getByLabel("Prüfhinweis",{exact:true}).fill(hinweis);
+    await seite.keyboard.press("Control+Enter");
+    await knoten("condition1").locator(".grundtext").waitFor();
+    assert.equal(await knoten("condition1").locator(".grundtext").textContent(),hinweis);
+    // Das Live-Update kann vor der Antwort des Speicherdialogs eintreffen.
+    assert.equal(await fokus(),"t:condition1");
+    await seite.keyboard.press("1");
+    await titel.filter({hasText:"1 von 5 geprüft · 1 zur Klärung"}).waitFor();
+    await seite.keyboard.press("3");
+    await titel.filter({hasText:"0 von 5 geprüft · 1 zur Klärung"}).waitFor();
+    assert.equal(lesen().checks.find(e=>e.targetId===lage.targetId).note,hinweis);
+    assert.deepEqual(lesen().assessments,vorher.assessments);
+    await menueaktion("#ebenenleiste input");
+    assert(!await titel.isVisible());
+    assert.equal(await knoten("condition1").locator(".grundtext").textContent(),lage.note);
+    await menueaktion("#pruefmodus");
+    assert(!await seite.isChecked("#ebenenleiste input"));
+    await menueaktion("#alleZu");
+    assert.equal(await seite.locator("#zeichnung .grundtext").count(),0);
+    const gelb = await (await fetch(url+"/api/checks?status=discuss")).json();
+    assert.deepEqual(gelb.checks.map(e=>e.targetId),["t:condition2"]);
+    await starte(name);
+    await seite.goto(url+"/");
+    await knoten("condition1").waitFor();
+    assert.equal(await seite.locator("#zeichnung .grundtext").count(),0);
+    await menueaktion("#pruefmodus");
+    await titel.filter({hasText:"1 zur Klärung"}).waitFor();
+    assert.equal(await knoten("condition1").locator(".grundtext").textContent(),hinweis);
+    await druckansicht();
+    assert.equal(await seite.locator("#seiten .grundtext").first().textContent(),hinweis);
+    await seite.click("#zurueckZumBoard");
+    await menueaktion("#edit");
+    assert(!await titel.isVisible());
+    assert.equal(await seite.locator("#zeichnung .grundtext").count(),0);
+    await starte("Prüfebene im Wirkungsnetz");
+    await post("changes",{baseRevision:0,operations:[{op:"insertTemplate",template:"futureRealityTree",id:"t"}]});
+    await seite.goto(url+"/#pruefmodus");
+    await knoten("intervention").click();
+    await seite.getByRole("radio",{name:/Geprüft/}).check();
+    await seite.click("#wertSpeichern");
+    await titel.filter({hasText:/1 von/}).waitFor();
+    assert.equal(lesen().checks[0].status,"checked");
+}
+
 async function direktnoten() {
     const name = "Direktnoten";
     await starte(name);
@@ -1542,6 +1607,7 @@ async function baumprofile() {
 
 try {
     await mehrfachauswahl();
+    await pruefmodus();
     await baumnavigation();
     await direktnoten();
     await nachbarnUndKennungen();

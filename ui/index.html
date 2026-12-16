@@ -33,7 +33,8 @@
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L9 19zM14 6l4 4"/></svg>
   </button>
  </div>
- <label id="editwahl"><input type="checkbox" id="edit" value="edit" disabled> Edit-Modus</label>
+ <label class="moduswahl"><input type="checkbox" id="pruefmodus" value="pruefmodus" disabled title="1: Geprüft · 2: Mit der KI klären · 3: Nicht geprüft · Klick oder Enter: Prüfhinweis"> Prüfmodus</label>
+ <label class="moduswahl" id="editwahl"><input type="checkbox" id="edit" value="edit" disabled> Edit-Modus</label>
  <button type="button" id="suchen" aria-label="Knoten suchen" title="Knoten suchen (Strg+F)" aria-keyshortcuts="Control+F Meta+F" aria-haspopup="dialog" aria-controls="knotensuche">
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
   <span>Knoten suchen</span><kbd>Strg+F</kbd>
@@ -108,6 +109,7 @@
  <div class="abschluss"><button type="button" id="detailsZu">Schließen</button></div>
 </dialog>
 <h1 id="lagetitel" class="leiste" hidden></h1>
+<h1 id="prueftitel" class="leiste" hidden></h1>
 <div class="leiste" id="vorschau" hidden>
  <span>Vorschau</span>
  <button type="button" id="annehmen">Übernehmen</button>
@@ -156,8 +158,14 @@
   <h2 id="bewertungTitel">Lagebild bearbeiten</h2>
   <div id="bewertungStand"></div>
   <div id="bewertungKnoten"><strong id="bewertungKennung"></strong><div id="bewertungText"></div></div>
-  <label>Note (1–6) <input id="wert" type="number" min="1" max="6" step="0.1" inputmode="decimal"></label>
-  <label for="warum">Begründung</label>
+  <label id="notenwahl">Note (1–6) <input id="wert" type="number" min="1" max="6" step="0.1" inputmode="decimal"></label>
+  <fieldset id="pruefwahl" hidden disabled>
+   <legend>Prüfstatus</legend>
+   <label><input type="radio" name="pruefstatus" value="checked">1 · Geprüft</label>
+   <label><input type="radio" name="pruefstatus" value="discuss">2 · Mit der KI klären</label>
+   <label><input type="radio" name="pruefstatus" value="unchecked">3 · Nicht geprüft</label>
+  </fieldset>
+  <label id="grundtitel" for="warum">Begründung</label>
   <textarea id="warum" rows="4" placeholder="Warum diese Note?"></textarea>
   <div id="bewertungFehler" role="alert"></div>
   <div id="bewertungTasten">Strg + Pfeiltaste · Speichern und im Baum weitergehen: links/rechts zum Geschwisterknoten, oben zum Elternknoten, unten zum ersten Kind.</div>

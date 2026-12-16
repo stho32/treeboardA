@@ -11,6 +11,7 @@ import {mitWegen} from "../layout/wege.mjs";
 import {drucklayout} from "../layout/druck.mjs";
 import {vorlagen} from "../board/vorlagen.mjs";
 import {aktivesProfil} from "../board/profile.mjs";
+import {pruefkontext} from "../board/ebenen.mjs";
 
 export async function starte(datei,port=0,lanAdresse) {
     const gemeinsam = sitzung(datei);
@@ -92,6 +93,10 @@ function bericht(daten) {
 }
 
 function liefere(url,antwort,datei) {
+    if (url==="/api/checks" || url.startsWith("/api/checks?")) {
+        const status = new URL(url,"http://localhost").searchParams.get("status");
+        return sende(antwort,200,pruefkontext(datei.lesen(),status));
+    }
     if (url==="/api/templates") return sende(antwort,200,vorlagen());
     if (url==="/api/rules") return sende(antwort,200,aktivesProfil(datei.lesen()));
     if (url.startsWith("/api/board?label=")) {

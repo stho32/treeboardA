@@ -21,6 +21,31 @@ curl -sS -X PUT "$API/lan" --json '{"address":null}'
 
 Beide Adressen nutzen dieselbe Datei, Revision und Vorschau. `GET /api/board` meldet auf beiden `X-Board-Access: write`. Über `/api/events` erscheinen Änderungen und Vorschauen auf allen verbundenen Geräten. Browseranfragen müssen von der jeweils aufgerufenen Adresse stammen. Die Freigabe selbst ändert weder Board-Datei noch Revision. Auch über die LAN-Adresse lässt sie sich beenden.
 
+## Manueller Prüfmodus
+
+Der Prüfmodus (`/#pruefmodus`) steht für alle Baumtypen zur Verfügung. Die optionale Sammlung `checks` enthält pro Knoten höchstens einen Eintrag mit `targetId`, `status` und optionalem Prüfhinweis `note`. Ohne Eintrag gilt `unchecked`. Eltern übernehmen keinen Status von ihren Kindern. `checks` ist unabhängig von `assessments`, `findings` und der geometrischen Prüfung `/api/review`.
+
+```bash
+curl -sS "$API/checks"                # alle Knoten mit ihrem Prüfstand
+curl -sS "$API/checks?status=discuss" # nur die gelben Knoten für die KI
+```
+
+Die Antwort `{revision,checks,edges}` bezieht sich auf den gespeicherten Stand, einschließlich eingeklappter Knoten. `checks` enthält zusätzlich die aktuelle Aussage `text` und, soweit vorhanden, die Kennung `label`. `edges` enthält alle direkten Verbindungen zu oder von den Treffern mit `id`, `from`, `to`, `type`, `text` und gegebenenfalls `role`. Über `GET /api/board` lassen sich die Aussagen der Nachbarn anhand ihrer IDs nachlesen.
+
+Zulässige Statuswerte: `checked` (grün, geprüft), `discuss` (gelb, mit der KI klären) und `unchecked` (rot, nicht geprüft). Beispiel für `POST /api/changes` mit der `revision` aus der Abfrage als `baseRevision`:
+
+```json
+{
+  "baseRevision": 7,
+  "operations": [
+    {"op":"setCheck","targetId":"NC #205","status":"discuss","note":"Gibt es ein Gegenbeispiel?"},
+    {"op":"setCheck","targetId":"NC #218","status":"checked"}
+  ]
+}
+```
+
+Ohne `note` bleibt der vorhandene Hinweis erhalten. `note:""` leert ihn. Die Mehrfachauswahl sendet einen Stapel mit einer Operation pro Knoten. Unbekannte Knoten und ungültige Statuswerte führen zu HTTP 400, veraltete Revisionen zu HTTP 409. Beim Löschen des Knotens entfällt sein Prüfstand.
+
 ## Informationsebenen
 
 Das Lagebild ist nur im Goal Tree aktiv (`treeType:"goalTree"`). Bei älteren Dateien ohne Profil genügt ein Knoten mit `classId:"goal"`, `role:"goal"` oder `id:"GOAL"`. Ein explizites Profil hat Vorrang. Bei anderen Baumtypen bleiben gespeicherte `assessments` erhalten, sind aber nicht änderbar. Menü, Direkteinstieg `/#lagebild` und Druck zeigen dort kein Lagebild.
@@ -177,7 +202,7 @@ Automatische Anschlüsse verteilen sich pro Seite für Ein- und Ausgänge nach d
 - `addTensionGroup`: `id`, `nodeIds`, optional `edgeIds`, `strength` (`weak`, `medium`, `strong`). `addLogicGroup`: `id`, `operator` (`and`, `or`) und mindestens zwei verschiedene `edgeIds` zum selben Ziel.
 - Freitext: `addNode` mit `shape:"text"`. Linien und Stift: `addStroke` mit `id`, `stroke` (Hexfarbe) und `points` mit mindestens zwei `{x,y}`.
 - `addAnnotation`: `id`, `targetId` eines Knotens oder Pfeils, `type` (`text`, `symbol`, `traffic`), `text` oder `value` (`check`, `question`, `warning` bzw. `red`, `yellow`, `green`). Optional `anchor` (`top`, `right`, `bottom`, `left`), `position` auf dem Pfeil (0 bis 1), `dx`, `dy` und `footnoteId`. `addFootnote` mit `id` und `text`. Über `update` und `remove` ändern oder entfernen.
-- `POST /api/print-layout` erhält z. B. `{"format":"A4","orientation":"auto","margin":10,"mode":"layout","multiPage":true}`. Formate A0–A5, `portrait`, `landscape` oder `auto`, Rand in mm. `keep` berechnet die Zeichnung mit den Vorgaben des Boards, `layout` vergleicht normale und kompakte Anordnung für das Papier. Die Antwort enthält die Zeichnung mit Wegpunkten, Seiten mit Ausschnitten, `references`, `notes`, `fontPt`, `splitGroups`, `oversized` und `issues`. Der Druck im Browser berücksichtigt zusätzlich den sichtbaren Ausschnitt des Baums, Faltungen und das eingeblendete Lagebild. Die Datei bleibt unverändert.
+- `POST /api/print-layout` erhält z. B. `{"format":"A4","orientation":"auto","margin":10,"mode":"layout","multiPage":true}`. Formate A0–A5, `portrait`, `landscape` oder `auto`, Rand in mm. `keep` berechnet die Zeichnung mit den Vorgaben des Boards, `layout` vergleicht normale und kompakte Anordnung für das Papier. Die Antwort enthält die Zeichnung mit Wegpunkten, Seiten mit Ausschnitten, `references`, `notes`, `fontPt`, `splitGroups`, `oversized` und `issues`. Der Druck im Browser berücksichtigt zusätzlich die sichtbaren Äste, Faltungen und die aktive Ebene (Lagebild oder Prüfmodus). Auswahlrahmen erscheinen nicht im Druck. Die Datei bleibt unverändert.
 
 ## Zielbaum aus Markdown
 

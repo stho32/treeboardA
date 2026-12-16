@@ -1,5 +1,5 @@
 "use strict";
-import {auswertung,kategorien,notenAenderung,offen,schwere,statusnamen} from "./board/ebenen.mjs";
+import {auswertung,kategorien,notenAenderung,offen,pruefstaende,schwere,statusnamen} from "./board/ebenen.mjs";
 import {findeKnoten} from "./board/klassen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
 import {neueId} from "./browser.mjs";
@@ -19,7 +19,7 @@ export function bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung) {
     zeichneNeu = aktualisiere;
     fokussiere = fokussiereZiel;
     bindeBewertung(weiterNachBewertung);
-    for (const eingabeDomElement of document.querySelectorAll("#ebenenleiste input,#edit"))
+    for (const eingabeDomElement of document.querySelectorAll("#ebenenleiste input,.moduswahl input"))
         eingabeDomElement.onchange = ()=>schalteEbene(eingabeDomElement.value,eingabeDomElement.checked);
     feld("detailsZu").onclick = ()=>feld("ebenen").close();
     feld("ebenen").onclose = ()=>feld("hauptmenue").focus();
@@ -45,7 +45,7 @@ function aktiviereMarke(ereignis) {
     if (!markeDomElement) return;
     ereignis.preventDefault();
     const {ebene,ziel:id} = markeDomElement.dataset;
-    if (ebene==="lagebild") return;
+    if (ebene==="lagebild" || ebene==="pruefmodus") return;
     oeffne(ebene,id);
 }
 
@@ -63,27 +63,27 @@ export function waehleRegister(ebene) {
     ziel = befundId = undefined;
     feld("ebenen").close();
     modus = "normal";
-    if (ebene!=="lagebild") return;
+    if (ebene!=="lagebild" && ebene!=="pruefmodus") return;
     modus = register = ebene;
 }
 
-export function lageauswahl(board) {
-    if (!istZielbaum(board)) return {verfuegbar:false};
-    const stand = board.assessments?.[0];
+export function ebenenansicht(board) {
+    const verfuegbar = istZielbaum(board);
+    let stand;
+    if (verfuegbar) stand = board.assessments?.[0];
     const gruende = new Map();
-    if (stand && modus==="lagebild") {
-        for (const e of stand.entries) {
-            if (e.note?.trim()) gruende.set(e.targetId,e.note.trim());
-        }
-    }
-    return {stand,gruende,verfuegbar:true};
+    let eintraege = [];
+    if (stand && modus==="lagebild") eintraege = stand.entries;
+    if (modus==="pruefmodus") eintraege = board.checks || [];
+    for (const e of eintraege) if (e.note?.trim()) gruende.set(e.targetId,e.note.trim());
+    return {stand,gruende,verfuegbar};
 }
 
 export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) {
     feld("ebenenleiste").hidden = !mitLagebild;
     if (!mitLagebild) {
         if (modus==="lagebild") modus = "normal";
-        feld("bewertung").close();
+        if (modus!=="pruefmodus") feld("bewertung").close();
         if (register==="lagebild") feld("ebenen").close();
     }
     const titelDomElement = feld("lagetitel");
@@ -110,10 +110,14 @@ export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) 
     bewertungskontext = undefined;
     feld("edit").checked = modus==="edit";
     feld("edit").disabled = vorschau;
+    feld("pruefmodus").checked = modus==="pruefmodus";
+    feld("pruefmodus").disabled = vorschau;
+    feld("prueftitel").hidden = modus!=="pruefmodus";
     bild.editieren = modus==="edit" && !vorschau;
     if (!feld("ebenen").open && (modus==="normal" || modus==="edit")) return;
     if (modus==="lagebild" && stand && !vorschau) bild.bewerten = modus;
-    const werte = auswertung(board,stand);
+    let werte;
+    if (modus!=="pruefmodus" || register==="validierung") werte = auswertung(board,stand);
     if (bild.bewerten) bewertungskontext = {board,werte,stand};
     if (feld("ebenen").open) {
         inhaltDomElement.replaceChildren();
@@ -122,7 +126,21 @@ export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) 
         else if (!stand) erstesLagebild(board);
         else lagebild(board,stand,vorschau);
     }
+    if (modus==="pruefmodus") return zeigePruefstand(board,bild,vorschau);
     return markierungen(board,bild,werte,stand);
+}
+
+function zeigePruefstand(board,bild,vorschau) {
+    const werte = pruefstaende(board);
+    const alle = [...werte.values()];
+    const geprueft = alle.filter(e=>e.status==="checked").length;
+    const gelb = alle.filter(e=>e.status==="discuss").length;
+    feld("prueftitel").textContent = `Prüfmodus · ${geprueft} von ${alle.length} geprüft · ${gelb} zur Klärung`;
+    if (!vorschau) {
+        bild.bewerten = modus;
+        bewertungskontext = {board,werte};
+    }
+    return new Map(bild.nodes.map(({id})=>[id,[ampelmarke(werte.get(id))]]));
 }
 
 function text(tag,inhalt,elternDomElement=inhaltDomElement) {
@@ -390,27 +408,53 @@ export function waehleBewertung(id) {
     feld("bewertung").rueckkehr = {id};
     const wert = werte.get(id);
     const box = board.nodes.find(n=>n.id===id);
-    feld("bewertungStand").textContent = stichtag(stand);
-    feld("bewertungKennung").textContent = `${box.label || id} · ${note(wert)}`;
     feld("bewertungText").textContent = box.text;
     feld("bewertungFehler").textContent = "";
+    feld("notenwahl").hidden = feld("wert").disabled = !stand;
+    feld("pruefwahl").hidden = feld("pruefwahl").disabled = !!stand;
+    if (stand) zeigeNotenfelder(board,box,stand,wert);
+    else zeigePrueffelder(board,box,wert);
+    for (const knotenDomElement of feld("zeichnung").querySelectorAll("[data-knoten]"))
+        if (knotenDomElement.dataset.id===id) knotenDomElement.classList.add("wirdBewertet");
+    feld("bewertung").showModal();
+    if (!stand) return feld("pruefwahl").querySelector(":checked").focus();
+    feld("wert").focus();
+    feld("wert").select();
+}
+
+function zeigeNotenfelder(board,box,stand,wert) {
+    feld("bewertungTitel").textContent = "Lagebild bearbeiten";
+    feld("bewertungStand").textContent = stichtag(stand);
+    feld("bewertungKennung").textContent = `${box.label || box.id} · ${note(wert)}`;
+    feld("grundtitel").textContent = "Begründung";
     const eingabeDomElement = feld("wert");
     eingabeDomElement.value = wert.eintrag?.value || "";
     eingabeDomElement.placeholder = "Unbewertet";
     if (wert.ids.length>1) eingabeDomElement.placeholder = "Automatisch aus Unterknoten";
     const grundDomElement = feld("warum");
+    grundDomElement.placeholder = "Warum diese Note?";
     grundDomElement.value = wert.eintrag?.note || "";
     feld("notenformular").onsubmit = ereignis=>{
         ereignis.preventDefault();
         let value;
         if (eingabeDomElement.value!=="") value = eingabeDomElement.valueAsNumber;
-        speichereDialogbewertung(board,id,{value,note:grundDomElement.value});
+        speichereDialogbewertung(board,box.id,{value,note:grundDomElement.value});
     };
-    for (const knotenDomElement of feld("zeichnung").querySelectorAll("[data-knoten]"))
-        if (knotenDomElement.dataset.id===id) knotenDomElement.classList.add("wirdBewertet");
-    feld("bewertung").showModal();
-    eingabeDomElement.focus();
-    eingabeDomElement.select();
+}
+
+function zeigePrueffelder(board,box,wert) {
+    feld("bewertungTitel").textContent = "Knoten prüfen";
+    feld("bewertungStand").textContent = "Gelbe Knoten kann die KI über die API abrufen.";
+    feld("bewertungKennung").textContent = box.label || box.id;
+    feld("grundtitel").textContent = "Prüfhinweis";
+    feld("warum").placeholder = "Was möchtest du festhalten oder hinterfragen?";
+    feld("warum").value = wert.note || "";
+    const statusfelder = feld("notenformular").elements.pruefstatus;
+    statusfelder.value = wert.status;
+    feld("notenformular").onsubmit = ereignis=>{
+        ereignis.preventDefault();
+        speichereDialogbewertung(board,box.id,{status:statusfelder.value,note:feld("warum").value});
+    };
 }
 
 async function speichereDialogbewertung(board,id,bewertung) {
@@ -430,6 +474,10 @@ async function speichereDialogbewertung(board,id,bewertung) {
 }
 
 export async function speichereBewertung(board,ids,bewertung) {
+    if (bewertung.status) {
+        const checks = ids.map(targetId=>({op:"setCheck",targetId,...bewertung}));
+        return sendeAenderung(board.revision,...checks);
+    }
     const operations = notenAenderung(board,ids,bewertung);
     if (!operations.length) return board;
     return sendeAenderung(board.revision,...operations);
@@ -487,13 +535,27 @@ function markierungen(board,bild,werte,stand) {
     return marken;
 }
 
+const gruen = {farbe:"#087564",flaeche:"#cef3df",kopf:"#a1e2c2"};
+const gelb = {farbe:"#906009",flaeche:"#fff0b8",kopf:"#ffda79"};
+const rot = {farbe:"#b83442",flaeche:"#ffd9d9",kopf:"#ffb4b8"};
+
+function ampelmarke({status,note}) {
+    const marke = {
+        checked:{...gruen,kurz:"OK",titel:"Geprüft"},
+        discuss:{...gelb,kurz:"?",titel:"Mit der KI klären"},
+        unchecked:{...rot,kurz:"–",titel:"Nicht geprüft"}
+    }[status];
+    if (note?.trim()) marke.titel += "\n"+note.trim();
+    return {ebene:"pruefmodus",...marke};
+}
+
 function lagemarke(wert) {
     let palette = {farbe:"#687388",flaeche:"#edf0f5",kopf:"#d8dee8"};
     let kurz = "–";
     if (wert.index!==null) {
-        palette = {farbe:"#087564",flaeche:"#cef3df",kopf:"#a1e2c2"};
-        if (wert.index<80) palette = {farbe:"#906009",flaeche:"#fff0b8",kopf:"#ffda79"};
-        if (wert.note>=3.5) palette = {farbe:"#b83442",flaeche:"#ffd9d9",kopf:"#ffb4b8"};
+        palette = gruen;
+        if (wert.index<80) palette = gelb;
+        if (wert.note>=3.5) palette = rot;
         kurz = note(wert).slice(5);
     }
     let titel = note(wert)+" · "+zusammenfassung(wert);

@@ -49,7 +49,7 @@ footer{bottom:18px;left:18px}
 #fehler button{background:#fff3f4}
 #hauptmenue,#api{top:18px;right:18px}
 #hauptmenue{width:44px;height:44px;justify-content:center}
-body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste,#editwahl),body.betrachter:not(.editieren) header,.leiste[popover]:not(:popover-open){display:none}
+body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste,.moduswahl,#prueftitel),body.betrachter:not(.editieren) header,.leiste[popover]:not(:popover-open){display:none}
 #api:popover-open{inset:70px 18px auto auto;margin:0;width:min(278px,94vw);max-height:calc(100dvh - 84px);overflow:auto;flex-direction:column;align-items:stretch;color:inherit;padding:10px;gap:2px;box-shadow:0 10px 38px #24304a26}
 #dateiname{padding:6px 10px 12px;overflow-wrap:anywhere}
 #ansichtsoptionen{border-block:1px solid #e4e7ef;padding:6px 0;margin-bottom:4px}
@@ -95,8 +95,8 @@ body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80p
 #ebeneninhalt :is(#naechsterBefund,#entscheiden){background:#5545c9;color:white;justify-items:center}
 #ebeneninhalt .vorschlagsbox{border:2px dashed #aa7616;padding:10px;border-radius:8px;background:#fffbeb}
 #ebeneninhalt .kennzahl{background:#f1f4fb;padding:12px;border-radius:10px;font-weight:600;white-space:pre-line}
-#zeichnung [data-ebene]:not([data-ebene=lagebild]){cursor:pointer}
-#zeichnung [data-ebene=lagebild]{cursor:default}
+#zeichnung [data-ebene][role=button]{cursor:pointer}
+#zeichnung [data-ebene]:not([role=button]){cursor:default}
 #zeichnung [data-ebene] text,.papier [data-ebene] text{fill:white;font:bold 12px Board,sans-serif;pointer-events:none}
 #zeichnung [data-ebene][role=button]:is(:focus,:hover) rect{stroke:#19213e;stroke-width:2}
 #weiter{background:#5545c9;color:white;padding:0 12px}
@@ -110,15 +110,15 @@ body.betrachter:has(#auswahlzahl:not([hidden])) #hinweis{bottom:68px}
 #querwahl input{width:auto;accent-color:#5545c9}
 body.lesen nav,body.lesen #aktionen,body.lesen:not(.editieren) header button{display:none}
 body.betrachter :is(#bildschirm,aside),body.betrachter:not(.editieren) #anfang,body:not(.betrachter) :is(#lagetitel,#druckansicht){display:none}
-#lagetitel{pointer-events:none;top:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:10px 18px;text-align:center;font-size:18px;line-height:1.2;letter-spacing:-.3px}
-body:has(#druck:not([hidden])) :is(#lagetitel,#auswahlzahl,#ebenen,#api,#hauptmenue,#ebenenleiste){display:none}
+#lagetitel,#prueftitel{pointer-events:none;top:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:10px 18px;text-align:center;font-size:18px;line-height:1.2;letter-spacing:-.3px}
+body:has(#druck:not([hidden])) :is(#lagetitel,#prueftitel,#auswahlzahl,#ebenen,#api,#hauptmenue,#ebenenleiste){display:none}
 #ebenenleiste{display:flex;align-items:center;padding:0 10px 4px}
 #ebenenleiste button{padding:0;color:#5141c7}
-#ebenenleiste label,#editwahl{display:flex;flex:1;justify-content:flex-start;gap:7px;cursor:pointer;padding:8px 0;font-size:14px}
-#editwahl{padding-inline:10px}
-#ebenenleiste input,#editwahl input{width:auto;accent-color:#5545c9}
-#ebenenleiste label:has(:checked),#editwahl:has(:checked){color:#5141c7}
-#ebenenleiste label:has(:disabled),#editwahl:has(:disabled){color:#788399;cursor:default}
+#ebenenleiste label,#api .moduswahl{display:flex;flex:1;justify-content:flex-start;gap:7px;cursor:pointer;padding:8px 0;font-size:14px}
+#api .moduswahl{padding-inline:10px}
+#ebenenleiste input,.moduswahl input{width:auto;accent-color:#5545c9}
+#ebenenleiste label:has(:checked),.moduswahl:has(:checked){color:#5141c7}
+#ebenenleiste label:has(:disabled),.moduswahl:has(:disabled){color:#788399;cursor:default}
 body:not(.editieren) #editTitel,body.editieren #name,body:not(.betrachter) #leer p,body.editieren #leer p{display:none}
 body.editieren header div{max-width:none}
 #editTitel{color:#5141c7}
@@ -153,13 +153,15 @@ body.editieren header div{max-width:none}
 .nachfolger{--richtung:#b54009}
 .fokus{--richtung:#6334cc}
 #zeichnung [data-kante]:is(.vorgaenger,.nachfolger) :is(path:nth-child(2),.spitze),#zeichnung [data-bruecke]:is(.vorgaenger,.nachfolger) path:last-child{stroke:var(--richtung);stroke-width:4;opacity:1;stroke-dasharray:none}
-#zeichnung [data-knoten]:is(.vorgaenger,.nachfolger,.fokus)>:first-child{stroke:var(--richtung);stroke-width:4;stroke-dasharray:none;fill:color-mix(in srgb,var(--richtung) 10%,white)}
-#zeichnung [data-knoten]:is(.vorgaenger,.nachfolger,.fokus)>rect:nth-child(2){fill:color-mix(in srgb,var(--richtung) 22%,white)}
-#zeichnung [data-knoten].fokus>:first-child{stroke-width:5;fill:#eee8ff}
+#zeichnung [data-knoten]:is(.vorgaenger,.nachfolger,.fokus)>:first-child{stroke:var(--richtung);stroke-width:4;stroke-dasharray:none}
+#zeichnung [data-knoten].fokus>:first-child{stroke-width:5}
+#zeichnung [data-knoten]:not(.waermekarte):is(.vorgaenger,.nachfolger)>:first-child{fill:color-mix(in srgb,var(--richtung) 10%,white)}
+#zeichnung [data-knoten]:not(.waermekarte):is(.vorgaenger,.nachfolger,.fokus)>rect:nth-child(2){fill:color-mix(in srgb,var(--richtung) 22%,white)}
+#zeichnung [data-knoten]:not(.waermekarte).fokus>:first-child{fill:#eee8ff}
 #zeichnung [data-kante].vorgaenger path:nth-child(2),#zeichnung [data-knoten].vorgaenger>:first-child{stroke-dasharray:10 4}
 #zeichnung [data-kante]:is(.vorgaenger,.nachfolger) .spitze{stroke-width:3}
 @media(max-width:600px){
- #lagetitel{top:58px;padding:6px 12px;font-size:16px}
+ #lagetitel,#prueftitel{top:64px;padding:6px 12px;font-size:16px}
 }
 body.lesen #zeichnung [data-id]{cursor:grab}
 body.betrachter #flaeche{touch-action:pinch-zoom}
@@ -198,6 +200,14 @@ dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
 #bewertungKnoten{margin:18px 0;padding:14px;background:#f3f2fd;border-radius:10px;font-size:16px;white-space:pre-line}
 #bewertungKennung{display:block;color:#5141c7;font-size:13px;margin-bottom:4px}
 #bewertung label{font-weight:600}
+#pruefwahl{margin:0;padding:0;display:flex;gap:5px;flex-wrap:wrap;border:0}
+#pruefwahl legend{font-size:13px;font-weight:600;color:#515e75;padding:0}
+#pruefwahl label{cursor:pointer;border:1px solid transparent;gap:5px;border-radius:8px;padding:8px 7px;justify-content:flex-start}
+#pruefwahl label:has(:checked){border-color:currentColor}
+#pruefwahl input{margin:0;width:auto;accent-color:currentColor}
+#pruefwahl label:has([value=checked]){background:#cef3df;color:#075e50}
+#pruefwahl label:has([value=discuss]){background:#fff0b8;color:#785007}
+#pruefwahl label:has([value=unchecked]){background:#ffd9d9;color:#9c2534}
 #bewertung textarea{width:100%}
 #bewertung .abschluss{flex-wrap:wrap}
 #bewertungFehler{color:#aa2345}

@@ -78,13 +78,14 @@ Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Tex
 - **Betrachten:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.
 - **Knoten suchen:** Strg+F (Mac: Cmd+F) öffnet die Suche. Sie ist auch im Hauptmenü und im Editor über die Lupe erreichbar. ID, Kennung oder Text eingeben, etwa `NC #205`, `nc205` oder `psychologische Sicherheit`. Treffer anklicken oder mit den Pfeiltasten auswählen und mit Enter bestätigen. Treeboard öffnet bei Bedarf den Ast und zentriert den Knoten. Esc bricht die Suche ab.
 - **Lagebild (nur Goal Tree):** Mit dem Stift im Menü den Stichtag festlegen und „Lagebild“ einschalten. Mit den Pfeiltasten einen Knoten auswählen und `1` bis `6` drücken. Treeboard speichert die Schulnote sofort und behält den Fokus am Knoten. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
-- **Edit-Modus:** Im Hauptmenü aktivieren. Edit und Lagebild schließen einander aus. Sind beide Häkchen aus, ist der normale Modus aktiv.
+- **Prüfmodus:** In allen Baumtypen im Hauptmenü oder über `/#pruefmodus` öffnen. `1` markiert einen Knoten als geprüft, `2` zur Klärung mit der KI und `3` als ungeprüft.
+- **Edit-Modus:** Im Hauptmenü aktivieren. Edit-Modus, Prüfmodus und Lagebild schließen einander aus. Ohne Häkchen bei diesen drei Modi ist die Normalansicht aktiv.
 - **Zeichenwerkzeuge:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
 - **Automatisieren:** Im Menü die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.
 
 ### Im Baum navigieren
 
-In der Normalansicht, im Edit-Modus und im Lagebild gilt dieselbe Steuerung. Mit `Pos1` beginnst du an der Wurzel. Bei jedem Fokuswechsel per Tastatur gleitet der Knoten bei gleichem Zoom in die Fenstermitte. Drückst du gleich weiter, steuert die Ansicht direkt das neue Ziel an. Bei aktivierter Einstellung „Bewegung reduzieren“ erscheint der Knoten sofort in der Mitte.
+In allen vier Modi gilt dieselbe Steuerung. Mit `Pos1` beginnst du an der Wurzel. Bei jedem Fokuswechsel per Tastatur gleitet der Knoten bei gleichem Zoom in die Fenstermitte. Drückst du gleich weiter, steuert die Ansicht direkt das neue Ziel an. Bei aktivierter Einstellung „Bewegung reduzieren“ erscheint der Knoten sofort in der Mitte.
 
 | Bedienung | Wirkung |
 |---|---|
@@ -99,7 +100,7 @@ Geschwister folgen ihrer sichtbaren Reihenfolge von links nach rechts, auch wenn
 
 ### Mehrere Knoten auswählen
 
-Im **Lagebild** schaltet `Strg`+Klick (Mac: `⌘`+Klick) oder `Umschalt`+Klick einzelne Knoten zur Auswahl hinzu oder wieder heraus. Violette Rahmen und ein Zähler zeigen die Auswahl. Eine Ziffer gilt für alle markierten Knoten zusammen und speichert sie in einer Revision. Die Auswahl bleibt bestehen. `Esc` oder ein Klick auf eine freie Stelle hebt sie auf. Ein normaler Klick öffnet die Details eines einzelnen Knotens.
+Im **Lagebild** und im **Prüfmodus** schaltet `Strg`+Klick (Mac: `⌘`+Klick) oder `Umschalt`+Klick einzelne Knoten zur Auswahl hinzu oder wieder heraus. Violette Rahmen und ein Zähler zeigen die Auswahl. Eine Ziffer gilt für alle markierten Knoten zusammen und speichert sie in einer Revision. Die Auswahl bleibt bestehen. `Esc` oder ein Klick auf eine freie Stelle hebt sie auf. Ein normaler Klick öffnet die Details eines einzelnen Knotens.
 
 ### Knoten im Lagebild bewerten
 
@@ -113,6 +114,18 @@ Im **Lagebild** schaltet `Strg`+Klick (Mac: `⌘`+Klick) oder `Umschalt`+Klick e
 | `Esc` im Dialog | Eingabe verwerfen |
 
 Eine eigene Note am Elternknoten ersetzt dort die automatisch berechnete Note. Das Notenfeld im Dialog leeren und speichern, um wieder den Durchschnitt anzuzeigen.
+
+### Knoten prüfen und mit der KI hinterfragen
+
+| Taste | Farbe | Bedeutung |
+|---|---|---|
+| `1` | Grün | Geprüft |
+| `2` | Gelb | Mit der KI klären |
+| `3` | Rot | Nicht geprüft (Ausgangszustand) |
+
+Klick oder `Enter` öffnet den Prüfhinweis. `Strg+Enter` speichert ihn. Die Zifferntasten ändern nur den Status. Jeder Knoten hat einen eigenen Prüfstand, auch Eltern und Ergänzungen. Die Fortschrittsanzeige zählt den gesamten Baum einschließlich eingeklappter Äste. Prüfhinweise erscheinen nur im Prüfmodus und in dessen Druckansicht.
+
+Für eine Besprechung markierst du die Knoten gelb und gibst der KI über **API kopieren** die Adresse. Beispielauftrag: „Lies `GET /api/checks?status=discuss` und hinterfrage mit mir die markierten Aussagen anhand der Prüfhinweise. Stelle jeweils eine Frage.“ Die [Prüfabfrage](Dokumentation/API.md#manueller-prüfmodus) liefert auch die direkten Beziehungen. Du entscheidest, wann ein Punkt geklärt ist.
 
 ### Knoten im Edit-Modus bearbeiten
 

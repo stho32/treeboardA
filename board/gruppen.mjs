@@ -8,6 +8,7 @@ export function entferne(board,id) {
     }
     if (![...board.nodes,...board.edges].some(teil=>teil.id===id)) throw Error("Knoten oder Kante fehlt.");
     board.nodes = board.nodes.filter(box=>box.id!==id);
+    if (board.checks) board.checks = board.checks.filter(e=>e.targetId!==id);
     board.edges = board.edges.filter(kante=>![kante.id,kante.from,kante.to].includes(id));
     for (const gruppe of board.groups) gruppe.nodeIds = gruppe.nodeIds.filter(knoten=>knoten!==id);
     board.groups = board.groups.filter(gruppe=>gruppe.nodeIds.length>1);

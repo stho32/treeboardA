@@ -6,6 +6,45 @@ export const statusnamen = {open:"Offen",clarifying:"In Klärung",confirmed:"Bes
 export const schwere = {objection:"Einwand",question:"Klärungsbedarf",suggestion:"Vorschlag",pass:"Ohne Einwand"};
 export const kategorien = {explanation:"Erklärung",observation:"Beobachtung",workshop:"Workshop"};
 
+const pruefstatus = ["checked","discuss","unchecked"];
+
+export function setzePruefstand(board,{targetId,status,note}) {
+    if (!board.checks) board.checks = [];
+    let eintrag = board.checks.find(e=>e.targetId===targetId);
+    if (!eintrag) {
+        eintrag = {targetId};
+        board.checks.push(eintrag);
+    }
+    eintrag.status = status;
+    if (note!==undefined) eintrag.note = note;
+}
+
+export function pruefstaende(board) {
+    const gespeichert = new Map((board.checks || []).map(e=>[e.targetId,e]));
+    return new Map(board.nodes.map(({id})=>[id,gespeichert.get(id) || {targetId:id,status:"unchecked"}]));
+}
+
+export function pruefkontext(board,status) {
+    if (status!==null && !pruefstatus.includes(status)) throw Error("Unbekannter Prüfstatus.");
+    const staende = pruefstaende(board);
+    const checks = board.nodes.filter(n=>status===null || staende.get(n.id).status===status)
+        .map(({id,label,text})=>({...staende.get(id),label,text}));
+    const ids = new Set(checks.map(e=>e.targetId));
+    const edges = board.edges.filter(k=>ids.has(k.from) || ids.has(k.to))
+        .map(({id,from,to,role,type,text})=>({id,from,to,role,type,text}));
+    return {revision:board.revision,checks,edges};
+}
+
+function pruefePruefstaende(board) {
+    if (!Array.isArray(board.checks)) throw Error("checks muss eine Liste sein.");
+    const frei = new Set(board.nodes.map(n=>n.id));
+    for (const eintrag of board.checks) {
+        if (!frei.delete(eintrag.targetId)) throw Error("Prüfknoten fehlt oder ist doppelt.");
+        if (!pruefstatus.includes(eintrag.status)) throw Error("Unbekannter Prüfstatus.");
+        pruefeTexte(eintrag,["note"]);
+    }
+}
+
 export function entscheideBefund(board,{id,status,reason=""}) {
     const befund = board.findings?.find(f=>f.id===id);
     if (!befund) throw Error("Befund fehlt.");
@@ -24,6 +63,7 @@ export function offen(f) {
 }
 
 export function pruefeEbenen(board,ziele) {
+    if (board.checks!==undefined) pruefePruefstaende(board);
     if (!board.findings && !board.notes && !board.assessments) return;
     const staende = new Map((board.assessments || []).map(s=>[s.id,s]));
     if (staende.size>1) throw Error("Pro Datei ist nur ein Lagebild möglich. Für einen weiteren Stichtag die Datei kopieren.");

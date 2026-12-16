@@ -23,7 +23,7 @@ async function start(t) {
         assert.equal(antwort.status,status,JSON.stringify(body));
         return body;
     }
-    return {sende,lesen:()=>JSON.parse(readFileSync(pfad,"utf8"))};
+    return {url,sende,lesen:()=>JSON.parse(readFileSync(pfad,"utf8"))};
 }
 
 const operations = [
@@ -33,6 +33,42 @@ const operations = [
     {op:"addEdge",id:"a",from:"team",to:"ziel"},
     {op:"addEdge",id:"b",from:"plan",to:"ziel"}
 ];
+
+test("Prüfmodus: Die KI erhält nur gelbe Knoten mit ihrem Umfeld und dem bestätigten Stand",async t=>{
+    const {url,sende,lesen} = await start(t);
+    const hole = async filter=>{
+        const antwort = await fetch(url+"/api/checks"+filter);
+        assert.equal(antwort.status,200);
+        return antwort.json();
+    };
+    await sende({baseRevision:0,operations});
+    const vorher = lesen();
+    const alle = await hole("");
+    assert.deepEqual(alle.checks.map(e=>e.status),["unchecked","unchecked","unchecked"]);
+    assert.deepEqual(lesen(),vorher);
+    const operation = {op:"setCheck",targetId:"plan",status:"discuss",note:"Ist das notwendig?"};
+    const entwurf = await sende({baseRevision:1,mode:"preview",operations:[
+        operation,{op:"setCheck",targetId:"team",status:"checked"}
+    ]});
+    assert.deepEqual((await hole("?status=discuss")).checks,[]);
+    await sende({baseRevision:1,previewId:entwurf.previewId});
+    const gelb = await hole("?status=discuss");
+    assert.equal(gelb.revision,2);
+    assert.deepEqual(gelb.checks,[{targetId:"plan",text:"Plan steht",status:"discuss",note:operation.note}]);
+    assert.deepEqual(gelb.edges.map(k=>[k.from,k.to]),[["plan","ziel"]]);
+    const gespeichert = lesen();
+    assert.equal(gespeichert.checks.length,2);
+    await sende({baseRevision:1,operations:[operation]},409);
+    await sende({baseRevision:2,operations:[{...operation,status:"checked"},{...operation,targetId:"b"}]},400);
+    await sende({baseRevision:2,operations:[{...operation,status:"passed"}]},400);
+    assert.equal((await fetch(url+"/api/checks?status=falsch")).status,400);
+    assert.deepEqual(lesen(),gespeichert);
+    await sende({baseRevision:2,operations:[{op:"setCheck",targetId:"plan",status:"checked"}]});
+    assert.deepEqual((await hole("?status=discuss")).checks,[]);
+    assert.equal(lesen().checks.find(e=>e.targetId==="plan").note,operation.note);
+    await sende({baseRevision:3,operations:[{op:"remove",id:"plan"}]});
+    assert.deepEqual(lesen().checks,[{targetId:"team",status:"checked"}]);
+});
 
 test("S05/S06: ein Stapel, eine Revision, keine Teiländerungen bei Fehler oder Konkurrenz",async t=>{
     const {sende,lesen} = await start(t);

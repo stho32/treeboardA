@@ -15,7 +15,7 @@ import {bindeDruck} from "./druck.mjs";
 import {bindeFreigabe} from "./freigabe.mjs";
 import {bindeEditmodus,knotenaktion} from "./edit.mjs";
 import {neueId,kopiereAdresse} from "./browser.mjs";
-import {bindePanel,bindeSuche,aktualisiereSuche,lageauswahl,zeigeEbenen,waehleRegister,waehleBewertung,speichereBewertung} from "./panel.mjs";
+import {bindePanel,bindeSuche,aktualisiereSuche,ebenenansicht,zeigeEbenen,waehleRegister,waehleBewertung,speichereBewertung} from "./panel.mjs";
 
 const feld = id=>document.getElementById(id);
 const flaecheDomElement = feld("flaeche");
@@ -443,11 +443,11 @@ function aktualisiere() {
     aktualisiereSuche(original.nodes);
     feld("querwahl").hidden = !original.edges.some(k=>k.role==="secondary");
     const bisherigerModus = sichtbar?.bewerten;
-    const lage = betrachter && lageauswahl(original);
-    sichtbar = ansichtsLayout(original,lage.gruende);
+    const ebene = betrachter && ebenenansicht(original);
+    sichtbar = ansichtsLayout(original,ebene.gruende);
     if (betrachter) {
         navigation = baumnavigation(sichtbar,herkunft);
-        sichtbar.markierungen = zeigeEbenen(original,sichtbar,!!vorschau,lage);
+        sichtbar.markierungen = zeigeEbenen(original,sichtbar,!!vorschau,ebene);
     }
     document.body.classList.toggle("editieren",!!sichtbar.editieren);
     feld("alleZu").hidden = !betrachter || !original.edges.length;
@@ -490,6 +490,7 @@ function aktualisiere() {
         if (ruecklaeufe>1) hinweis = `${ruecklaeufe} Querverbindungen mit Rücklauf`;
     }
     if (sichtbar.bewerten==="lagebild") hinweis = "Strg/Cmd oder Umschalt + Klick: auswählen · 1–6: Note · 0: zurücksetzen · Enter oder Klick: Details";
+    if (sichtbar.bewerten==="pruefmodus") hinweis = "Strg/Cmd oder Umschalt + Klick: auswählen · 1: geprüft · 2: mit KI klären · 3: nicht geprüft · Enter: Hinweis";
     if (sichtbar.editieren) hinweis = "E: Bearbeiten · C: Kind · N: Nachbar · Entf: Ast löschen · Rechtsklick: Menü";
     feld("hinweis").textContent = hinweis;
 }
@@ -1034,6 +1035,8 @@ function geheImBaum(id,taste) {
 }
 
 function direktbewertung(modus,taste) {
+    if (modus==="pruefmodus" && /^[123]$/.test(taste))
+        return {status:{1:"checked",2:"discuss",3:"unchecked"}[taste]};
     if (modus!=="lagebild" || !/^[0-6]$/.test(taste)) return;
     if (taste==="0") return {value:undefined};
     return {value:Number(taste)};
@@ -1061,7 +1064,7 @@ async function speichereDirekt() {
         return true;
     } catch (fehler) {
         const ausstehend = offeneBewertungen.map(({ids,bewertung})=>
-            `${ids.join(", ")}: ${bewertung.value || "zurücksetzen"}`).join(" · ");
+            `${ids.join(", ")}: ${bewertung.status || bewertung.value || "zurücksetzen"}`).join(" · ");
         fehlerDomElement.textContent = `Nicht gespeichert (${ausstehend}): ${fehler.message}`;
         fehlerDomElement.hidden = false;
         offeneBewertungen.length = 0;
