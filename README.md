@@ -19,7 +19,7 @@ Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt d
 2. **Link kopieren** und auf dem zweiten Rechner öffnen. Alle Geräte im gewählten IPv4-Subnetz haben dieselben Rechte wie der lokale Rechner. Änderungen und Vorschauen erscheinen auf beiden Rechnern live.
 3. **Freigabe beenden** trennt die LAN-Verbindungen. Das geht von beiden Rechnern aus. Die lokale Sitzung läuft weiter.
 
-Im Hauptmenü schaltet **Edit-Modus** die direkte Bearbeitung des Baums ein. Im Goal Tree öffnet der **Stift neben Lagebild** den Dialog für Stichtag und Skala. Die Datei liegt weiterhin auf dem Rechner, auf dem Treeboard läuft.
+Im Hauptmenü schaltet **Edit-Modus** die direkte Bearbeitung des Baums ein. Im Goal Tree öffnet der **Stift neben Lagebild** den Dialog für den Stichtag. Die Datei liegt weiterhin auf dem Rechner, auf dem Treeboard läuft.
 
 Die Freigabe gilt für den laufenden Prozess. Für einen Neustart mit derselben Adresse die private IPv4-Adresse des Rechners und den Port angeben, zum Beispiel:
 
@@ -77,7 +77,7 @@ Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Tex
 
 - **Betrachten:** Ziehen verschiebt den Ausschnitt, das Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.
 - **Knoten suchen:** Strg+F (Mac: Cmd+F) öffnet die Suche. Sie ist auch im Hauptmenü und im Editor über die Lupe erreichbar. ID, Kennung oder Text eingeben, etwa `NC #205`, `nc205` oder `psychologische Sicherheit`. Treffer anklicken oder mit den Pfeiltasten auswählen und mit Enter bestätigen. Treeboard öffnet bei Bedarf den Ast und zentriert den Knoten. Esc bricht die Suche ab.
-- **Lagebild (nur Goal Tree):** Mit dem Stift im Menü einen Stichtag und eine Skala festlegen. Bei aktivierter Checkbox öffnen Klick oder Enter die Bewertung. Pfeiltasten bewegen den Fokus, Strg+Pfeiltaste speichert und öffnet die nächste Box in dieser Richtung. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
+- **Lagebild (nur Goal Tree):** Mit dem Stift im Menü den Stichtag festlegen. Bei aktivierter Checkbox öffnen Klick oder Enter die Bewertung. Pfeiltasten bewegen den Fokus, Strg+Pfeiltaste speichert und öffnet die nächste Box in dieser Richtung. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
 - **Edit-Modus:** Im Hauptmenü aktivieren. Edit und Lagebild schließen einander aus. Sind beide Häkchen aus, ist der normale Modus aktiv.
 - **Zeichenwerkzeuge:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
 - **Automatisieren:** Im Menü die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.

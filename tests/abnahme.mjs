@@ -501,7 +501,7 @@ async function informationsebenen() {
         {op:"addNote",id:"n",kind:"explanation",text:"Warum diese Aussage wichtig ist",targetId:"a"},
         {op:"addNote",id:"e",kind:"workshop",text:"Beziehung klären",targetId:"p"},
         {op:"addFinding",id:"f",targetId:"p",criterion:"Skip-Test",severity:"objection",question:"Ist das notwendig?",proposal:"Eine weitere Bedingung"},
-        {op:"addAssessment",id:"neu",subject:"Werk",date:"2026-11-01",scale:"ampel3",entries:[{targetId:"a",value:"rot",evidence:"Protokoll 3"}]}
+        {op:"addAssessment",id:"neu",subject:"Werk",date:"2026-11-01",scale:"schulnoten",entries:[{targetId:"a",value:6,evidence:"Protokoll 3"}]}
     ];
     await post("changes",{baseRevision:0,operations});
     await seite.locator("#ebenenleiste input:enabled").waitFor({state:"attached"});
@@ -579,11 +579,11 @@ async function informationsebenen() {
     await modal.waitFor({state:"hidden"});
     await zielnote.filter({hasText:"1,0"}).waitFor();
     assert.notEqual(await flaechenfarbe("#zeichnung","GOAL"),kritisch);
-    assert.deepEqual(lesen().assessments[0].entries[0],{targetId:"a",value:"grün",checked:"2026-12-01",evidence:"Protokoll 3",note:"Abnahme erfolgreich"});
+    assert.deepEqual(lesen().assessments[0].entries[0],{targetId:"a",value:1,checked:"2026-12-01",evidence:"Protokoll 3",note:"Abnahme erfolgreich"});
     await menueaktion("#alleZu");
     await wurzel.press("Enter");
     assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),1);
-    await seite.fill("#wert","2");
+    await seite.fill("#wert","3.5");
     await seite.fill("#warum","Teilziel noch offen");
     await seite.click("#wertSpeichern");
     await zielnote.filter({hasText:"3,5"}).waitFor();
@@ -624,10 +624,12 @@ async function informationsebenen() {
     await seite.goto(url+"/");
     await oeffneLagebildDialog();
     assert.equal(await seite.locator("#neuesObjekt").count(),0);
+    assert.equal(await seite.locator("#ebeneninhalt select").count(),0);
     await seite.fill("#neuerTag","2026-12-01");
     await seite.click("#anlegen");
     await seite.locator("#stichtag").waitFor();
     assert.equal(lesen().assessments[0].date,"2026-12-01");
+    assert.equal(lesen().assessments[0].scale,"schulnoten");
     assert.deepEqual(lesen().assessments[0].entries,[]);
     await seite.click("#detailsZu");
     assert(!await seite.isChecked("#ebenenleiste input"));

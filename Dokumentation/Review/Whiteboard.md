@@ -302,8 +302,8 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
 
 ## Epic 3 · Lagebild
 
-- [x] **S61 · Datierten Stand einspielen.** Als KI-Client möchte ich Bewertungen zu einem Stichtag mit Skala, Belegen, Prüfdatum, Wiedervorlage und Notizen übermitteln.
-  - **Wenn** ein Lagebild importiert wird, **dann** bleibt der Baum inhaltlich unverändert. Pro Datei gibt es höchstens einen Stand. Ungültige Skalenwerte und unbekannte Knoten werden abgewiesen.
+- [x] **S61 · Datierten Stand einspielen.** Als KI-Client möchte ich Schulnoten zu einem Stichtag mit Belegen, Prüfdatum, Wiedervorlage und Notizen übermitteln.
+  - **Wenn** ein Lagebild importiert wird, **dann** bleibt der Baum inhaltlich unverändert. Pro Datei gibt es höchstens einen Stand. Nur Schulnoten von 1 bis 6 sind zulässig. Andere Skalen und unbekannte Knoten werden abgewiesen.
 - [x] **S62 · Istzustand lesen.** Als Leser möchte ich zum Stichtag Bewertungen, offene Einschätzungen und kritische Stellen erkennen.
   - **Wenn** ich einen Ast einklappe, **dann** bleiben alle bewertbaren Bedingungen darunter in der Berechnung. Panel und Markierung zeigen den aggregierten Stand. Der Lageindex und die Gesamtnote folgen dem Lagebild-Kontrakt; fehlende Bewertungen zählen nicht als Erfüllung.
 - **S63 · Veränderung vergleichen (zurückgestellt).** Der Zeitvergleich ist aus dem Lagebild entfernt. Ein möglicher späterer Vergleich wird als eigenständiges Feature betrachtet. Siehe S71.
@@ -319,7 +319,7 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
   - **Wenn** ich den Stift neben „Lagebild“ anklicke, **dann** öffnet sich der Dialog, ohne das Häkchen zu ändern.
 
 - [x] **S68 · Lagebild anlegen.** Als Verantwortlicher möchte ich ein Lagebild zum Baum erstellen.
-  - **Wenn** noch kein Lagebild vorliegt, **dann** kann ich über den Stift neben „Lagebild“ Stichtag und Skala festlegen und einen leeren Stand speichern. Die Bearbeitung folgt S75.
+  - **Wenn** noch kein Lagebild vorliegt, **dann** kann ich über den Stift neben „Lagebild“ den Stichtag festlegen und einen leeren Stand mit Schulnoten speichern.
 
 - [x] **S69 · Lagebild als Wärmekarte.** Als Leser möchte ich auch in der Gesamtansicht erkennen, welche Äste kritisch sind.
   - **Wenn** ich das Lagebild einschalte, **dann** färbt sich die gesamte Box nach der Einzel- oder Gesamtnote: Grün bei Lageindex ab 80, Gelb darunter, Rot ab Note 3,5 und Grau ohne Bewertung. Rechts oben in der Kopfzeile steht die Note oder ein Strich. Auch eingeklappte Äste und der Druck verwenden die Wärmekarte.

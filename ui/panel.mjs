@@ -1,5 +1,5 @@
 "use strict";
-import {auswertung,kategorien,offen,schwere,statusnamen,skalen} from "./board/ebenen.mjs";
+import {auswertung,kategorien,offen,schwere,statusnamen} from "./board/ebenen.mjs";
 import {findeKnoten} from "./board/klassen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
 import {neueId} from "./browser.mjs";
@@ -327,11 +327,8 @@ function datumsfeld(id,datum) {
 
 function erstesLagebild(board) {
     const tagDomElement = datumsfeld("neuerTag",new Date().toLocaleDateString("sv-SE"));
-    const namen = {schulnoten:"Schulnoten (1–6)",ampel3:"Ampel",grade4:"Vier Abstufungen",stufen5:"5 ist am besten",stufen10:"10 ist am besten"};
-    let scale = "schulnoten";
-    auswahl("skala","Skala",Object.entries(namen),scale,wert=>{scale = wert;});
     speichertaste("anlegen","Lagebild anlegen",board.revision,()=>({
-        op:"addAssessment",id:neueId(),date:tagDomElement.value,scale,entries:[]
+        op:"addAssessment",id:neueId(),date:tagDomElement.value,scale:"schulnoten",entries:[]
     }));
 }
 
@@ -380,7 +377,6 @@ function bindeBewertung(weiterNachBewertung) {
         delete dialogDomElement.dataset.richtung;
     };
     dialogDomElement.onclose = ()=>{
-        feld("notenfeld").replaceChildren();
         feld("notenformular").onsubmit = null;
         feld("zeichnung").querySelector(".wirdBewertet")?.classList.remove("wirdBewertet");
         const {id,richtung,gespeichert} = dialogDomElement.rueckkehr;
@@ -398,24 +394,18 @@ export function waehleBewertung(id) {
     feld("bewertungKennung").textContent = `${box.label || id} · ${note(wert)}`;
     feld("bewertungText").textContent = box.text;
     feld("bewertungFehler").textContent = "";
-    feld("notenfeld").replaceChildren();
-    const stufen = skalen[stand.scale];
-    const eingabeDomElement = notenfeld(stufen,wert.eintrag?.value);
-    const hatKinder = wert.ids.length>1;
-    let standard = "Unbewertet";
-    if (hatKinder) standard = "Automatisch aus Unterknoten";
-    eingabeDomElement.placeholder = standard;
+    const eingabeDomElement = feld("wert");
+    eingabeDomElement.value = wert.eintrag?.value || "";
+    eingabeDomElement.placeholder = "Unbewertet";
+    if (wert.ids.length>1) eingabeDomElement.placeholder = "Automatisch aus Unterknoten";
     const grundDomElement = feld("warum");
     grundDomElement.value = wert.eintrag?.note || "";
     feld("notenformular").onsubmit = ereignis=>{
         ereignis.preventDefault();
         let value;
-        if (eingabeDomElement.value!=="") {
-            value = eingabeDomElement.valueAsNumber;
-            if (typeof stufen[0]==="string") value = stufen[value-1];
-        }
+        if (eingabeDomElement.value!=="") value = eingabeDomElement.valueAsNumber;
         const eintrag = {...wert.eintrag,targetId:id,value,checked:stand.date,note:grundDomElement.value};
-        if (hatKinder) eintrag.graded = value!=null;
+        if (wert.ids.length>1) eintrag.graded = value!=null;
         const entries = stand.entries.filter(e=>e.targetId!==id);
         speichereBewertung(board.revision,{op:"update",id:stand.id,entries:[...entries,eintrag]});
     };
@@ -440,22 +430,6 @@ async function speichereBewertung(baseRevision,operation) {
     } finally {
         feld("wertSpeichern").disabled = feld("bewertungAbbrechen").disabled = false;
     }
-}
-
-function notenfeld(stufen,wert) {
-    const eingabeDomElement = text("input","",text("label",`Note (1–${stufen.length})`,feld("notenfeld")));
-    eingabeDomElement.id = "wert";
-    eingabeDomElement.type = "number";
-    eingabeDomElement.min = "1";
-    eingabeDomElement.max = String(stufen.length);
-    eingabeDomElement.step = "0.1";
-    eingabeDomElement.inputMode = "decimal";
-    if (typeof stufen[0]==="string") {
-        eingabeDomElement.step = "1";
-        text("p",stufen.map((stufe,i)=>`${i+1} = ${stufe}`).join(" · "),feld("notenfeld"));
-        if (wert!=null) eingabeDomElement.value = stufen.indexOf(wert)+1;
-    } else if (wert!=null) eingabeDomElement.value = wert;
-    return eingabeDomElement;
 }
 
 function speichertaste(id,titel,baseRevision,operation) {

@@ -9,8 +9,17 @@ const aendere = (board,...operations)=>entwirf(board,{operations});
 const basis = aendere(leer,...["GOAL","a","b","c"].map((id,i)=>({op:"addNode",id,x:200*i,y:200,text:id})),
     ...["a","b","c"].map(from=>({op:"addEdge",id:"p"+from,from,to:"GOAL"})),
     {op:"addEdge",id:"quer",role:"secondary",from:"a",to:"b"});
-const stand = {op:"addAssessment",id:"heute",subject:"Werk",date:"2026-10-12",scale:"ampel3",
-    entries:[{targetId:"a",value:"grün"},{targetId:"b",value:"rot"}]};
+const stand = {op:"addAssessment",id:"heute",subject:"Werk",date:"2026-10-12",scale:"schulnoten",
+    entries:[{targetId:"a",value:1},{targetId:"b",value:6}]};
+
+test("Lagebilder lassen sich nur mit Schulnoten anlegen und fortschreiben",()=>{
+    const board = aendere(basis,stand);
+    for (const scale of ["ampel3","grade4","stufen5","stufen10"]) {
+        assert.throws(()=>aendere(basis,{...stand,scale,entries:[]}),/schulnoten/);
+        assert.throws(()=>aendere(board,{op:"update",id:stand.id,scale,entries:[]}),/schulnoten/);
+    }
+    assert.throws(()=>aendere(board,{op:"update",id:stand.id,entries:[{targetId:"a",value:"grün"}]}),/Bewertung/);
+});
 
 test("S105: Bewertungen ruhen beim Profilwechsel und bleiben beim Wechsel zurück erhalten",()=>{
     const zielbaum = aendere(basis,stand);
@@ -25,7 +34,7 @@ test("S105: Bewertungen ruhen beim Profilwechsel und bleiben beim Wechsel zurüc
 });
 
 test("S73: Zehntelnoten fließen in Schnitt, Verteilung und Lageindex ein",()=>{
-    const bild = {...stand,scale:"schulnoten",entries:[{targetId:"a",value:2.3},{targetId:"b",value:3.5}]};
+    const bild = {...stand,entries:[{targetId:"a",value:2.3},{targetId:"b",value:3.5}]};
     const ziel = auswertung(aendere(basis,bild),bild).get("GOAL");
     assert.equal(ziel.note,2.9);
     assert.equal(ziel.index,62);
@@ -33,6 +42,13 @@ test("S73: Zehntelnoten fließen in Schnitt, Verteilung und Lageindex ein",()=>{
     assert.deepEqual(ziel.verteilung,[{wert:2.3,anzahl:1},{wert:3.5,anzahl:1}]);
     for (const value of [0.9,6.1,2.35,"2.3"])
         assert.throws(()=>aendere(basis,{...bild,entries:[{targetId:"a",value}]}),/Bewertung/);
+});
+
+test("Der Lageindex verwendet den ungerundeten Notendurchschnitt",()=>{
+    const bild = {...stand,entries:[{targetId:"a",value:2.3},{targetId:"b",value:2.4}]};
+    const ziel = auswertung(aendere(basis,bild),bild).get("GOAL");
+    assert.equal(ziel.note,2.4);
+    assert.equal(ziel.index,73);
 });
 
 test("S54–60: Befunde und Notizen an Pfeilen, Statusverlauf und Schutz vor falschen Verweisen",()=>{
@@ -53,7 +69,7 @@ test("S54–60: Befunde und Notizen an Pfeilen, Statusverlauf und Schutz vor fal
 });
 
 test("S76: Pro Datei ein Lagebild, jede bewertete Bedingung genau einmal",()=>{
-    const alt = {...stand,id:"alt",date:"2026-10-01",entries:[{targetId:"a",value:"rot"},{targetId:"b",value:"rot"}]};
+    const alt = {...stand,id:"alt",date:"2026-10-01",entries:[{targetId:"a",value:6},{targetId:"b",value:6}]};
     const board = aendere(basis,stand);
     assert.throws(()=>aendere(board,{...alt,subject:"Anderes Team"}),/Lagebild/);
     const werte = auswertung(board,stand);
@@ -65,10 +81,7 @@ test("S76: Pro Datei ein Lagebild, jede bewertete Bedingung genau einmal",()=>{
     assert.equal(ziel.bewertet,2);
     assert.equal(aendere(board,{op:"update",id:stand.id,date:alt.date}).assessments[0].date,alt.date);
     assert.equal(werte.get("c").index,null);
-    assert.throws(()=>aendere(basis,{...stand,entries:[{targetId:"a",value:5}]}),/Bewertung/);
-    assert.throws(()=>aendere(basis,{...stand,entries:[{targetId:"fehlt",value:"rot"}]}),/Ziel/);
-    for (const [scale,value,index] of [["grade4","1. Abstufung",83],["schulnoten",1,100],["stufen5",3,50],["stufen10",1,0]]) {
-        const bild = aendere(basis,{...stand,scale,entries:[{targetId:"a",value}]});
-        assert.equal(auswertung(bild,bild.assessments[0]).get("GOAL").index,index);
-    }
+    assert.equal(werte.get("a").index,100);
+    assert.equal(werte.get("b").index,0);
+    assert.throws(()=>aendere(basis,{...stand,entries:[{targetId:"fehlt",value:6}]}),/Ziel/);
 });

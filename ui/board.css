@@ -190,7 +190,7 @@ dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
 .abschluss{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
 #bewertung{width:min(94vw,520px);overflow-wrap:anywhere}
 #bewertung h2{margin-bottom:3px}
-#bewertungStand,#notenfeld p{font-size:13px;color:#596580}
+#bewertungStand{font-size:13px;color:#596580}
 #bewertungKnoten{margin:18px 0;padding:14px;background:#f3f2fd;border-radius:10px;font-size:16px;white-space:pre-line}
 #bewertungKennung{display:block;color:#5141c7;font-size:13px;margin-bottom:4px}
 #bewertung label{font-weight:600}

@@ -5,10 +5,6 @@ export const statusnamen = {open:"Offen",clarifying:"In Klärung",confirmed:"Bes
     rejected:"Begründet verworfen",fixed:"Behoben",recheck:"Erneut prüfen",passed:"Ohne Einwand"};
 export const schwere = {objection:"Einwand",question:"Klärungsbedarf",suggestion:"Vorschlag",pass:"Ohne Einwand"};
 export const kategorien = {explanation:"Erklärung",observation:"Beobachtung",workshop:"Workshop"};
-export const skalen = {
-    grade4:["Ideal","1. Abstufung","2. Abstufung","Voll versaut"],
-    schulnoten:[1,2,3,4,5,6],ampel3:["grün","gelb","rot"],stufen5:[5,4,3,2,1],stufen10:[10,9,8,7,6,5,4,3,2,1]
-};
 
 export function entscheideBefund(board,{id,status,reason=""}) {
     const befund = board.findings?.find(f=>f.id===id);
@@ -69,14 +65,14 @@ function datum(wert) {
 }
 
 function pruefeStand(stand,kinder) {
-    if (!datum(stand.date) || !Object.hasOwn(skalen,stand.scale) || !Array.isArray(stand.entries))
-        throw Error("Lagebild benötigt Stichtag, Skala und Einträge.");
+    if (stand.scale!=="schulnoten") throw Error('Für Lagebilder ist nur die Skala "schulnoten" (1–6) zulässig.');
+    if (!datum(stand.date) || !Array.isArray(stand.entries)) throw Error("Lagebild benötigt Stichtag und Einträge.");
     pruefeTexte(stand,["note"]);
     const bekannt = new Set();
     for (const e of stand.entries) {
         if (!kinder.has(e.targetId) || bekannt.has(e.targetId)) throw Error("Ziel fehlt oder ist doppelt.");
         bekannt.add(e.targetId);
-        if (e.value!=null && (!gueltigeNote(skalen[stand.scale],e.value) || (kinder.get(e.targetId).length && e.graded!==true)))
+        if (e.value!=null && (!gueltigeNote(e.value) || (kinder.get(e.targetId).length && e.graded!==true)))
             throw Error(`Ungültige Bewertung für ${e.targetId}.`);
         if (e.checked!==undefined && !datum(e.checked)) throw Error("Ungültiges Prüfdatum.");
         if (e.due!==undefined && !datum(e.due)) throw Error("Ungültige Wiedervorlage.");
@@ -84,9 +80,8 @@ function pruefeStand(stand,kinder) {
     }
 }
 
-function gueltigeNote(stufen,wert) {
-    if (typeof stufen[0]==="string") return stufen.includes(wert);
-    return Number.isFinite(wert) && wert>=1 && wert<=stufen.length && Number.isInteger(wert*10);
+function gueltigeNote(wert) {
+    return Number.isFinite(wert) && wert>=1 && wert<=6 && Number.isInteger(wert*10);
 }
 
 // Für Kanten zählt die Quellbedingung. Zweitnennungen erzeugen keinen zweiten Teilbaum.
@@ -104,7 +99,7 @@ export function auswertung(board,stand) {
         const teil = kinder.get(id).map(ast);
         const ids = [id,...teil.flatMap(t=>t.ids)];
         const elemente = ids.flatMap(n=>[n,...pfeile.get(n)]);
-        const lage = astbewertung(id,ids,kinder,eintraege,stand?.scale);
+        const lage = astbewertung(id,ids,kinder,eintraege);
         const wert = {...pruefstand(elemente,befunde),...lage,ids,eintrag:eintraege.get(id)};
         ergebnis.set(id,wert);
         return wert;
@@ -113,12 +108,12 @@ export function auswertung(board,stand) {
     return ergebnis;
 }
 
-function astbewertung(id,ids,kinder,eintraege,skala) {
+function astbewertung(id,ids,kinder,eintraege) {
     const bedingungen = ids.filter(n=>!kinder.get(n).length || eintraege.get(n)?.graded);
-    const lage = bewertung(bedingungen,eintraege,skala);
+    const lage = bewertung(bedingungen,eintraege);
     const eintrag = eintraege.get(id);
     if (!eintrag?.graded || eintrag.value==null) return lage;
-    const {note,index} = bewertung([id],eintraege,skala);
+    const {note,index} = bewertung([id],eintraege);
     return {...lage,note,index};
 }
 
@@ -130,24 +125,14 @@ function pruefstand(ids,befunde) {
     return {alle,offen:offenListe,geprueft:new Set(alle.map(f=>f.targetId)).size,umfang:ids.length};
 }
 
-function bewertung(ids,eintraege,skala) {
+function bewertung(ids,eintraege) {
     const werte = ids.map(id=>eintraege.get(id)?.value).filter(w=>w!=null);
     const basis = {anzahl:ids.length,bewertet:werte.length,index:null,note:null,kritisch:0};
     if (!werte.length) return basis;
-    const stufen = skalen[skala];
     // Ganze Zehntel bis zur letzten Rundung, auch bei halben Rundungsschritten.
-    let maximum = (stufen.length-1)*10;
-    if (skala==="grade4") maximum = 60;
-    function mangel(wert) {
-        if (skala==="grade4") return [0,10,30,60][stufen.indexOf(wert)];
-        if (skala==="ampel3") return stufen.indexOf(wert)*10;
-        return Math.abs(wert*10-stufen[0]*10);
-    }
-    const maengel = werte.map(mangel);
-    const summe = maengel.reduce((gesamt,m)=>gesamt+m,0);
-    const gesamt = maximum*werte.length;
-    const verteilung = [...new Set(werte)].sort((a,b)=>mangel(a)-mangel(b))
+    const mittelInZehnteln = werte.reduce((summe,wert)=>summe+wert*10,0)/werte.length;
+    const verteilung = [...new Set(werte)].sort((a,b)=>a-b)
         .map(w=>({wert:w,anzahl:werte.filter(v=>v===w).length}));
-    return {...basis,index:Math.round(100*(gesamt-summe)/gesamt),note:(10+Math.round(50*summe/gesamt))/10,
-        kritisch:maengel.filter(m=>m*2>=maximum).length,verteilung,schlechtester:verteilung.at(-1).wert};
+    return {...basis,index:Math.round((60-mittelInZehnteln)*2),note:Math.round(mittelInZehnteln)/10,
+        kritisch:werte.filter(w=>w>=3.5).length,verteilung,schlechtester:verteilung.at(-1).wert};
 }
