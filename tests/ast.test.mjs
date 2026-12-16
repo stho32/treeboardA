@@ -52,6 +52,22 @@ test("NC: Die erste freie Nummer oberhalb des gleichartigen Elternknotens zählt
     assert.equal(board.nodes.length,7);
 });
 
+test("Manuelle Suffixe bei Kind und Nachbar lassen die reine Zahl für die Automatik frei",()=>{
+    const basis = entwirf(leer,{operations:[vorlage]});
+    const mitKind = entwirf(basis,{operations:kindAnfuegen(basis,"t:condition1",{...kind,number:102,suffix:"a"})});
+    const neben = {id:"rechts",kantenId:"p2",text:"Zweite Bedingung",number:102,suffix:"b"};
+    const paar = entwirf(mitKind,{operations:nachbarAnfuegen(mitKind,kind.id,neben)});
+    assert.deepEqual(paar.nodes.slice(-2).map(n=>n.label),["NC 102a","NC 102b"]);
+    assert.throws(()=>kindAnfuegen(paar,"t:condition2",{...kind,number:102,suffix:"b"}),/102b.*belegt/);
+    assert.throws(()=>kindAnfuegen(paar,"t:condition2",{...kind,number:99,suffix:"a"}),/100/);
+    const automatisch = {id:"frei",kantenId:"p3",text:"Dritte Bedingung"};
+    const unterFaktor = entwirf(paar,{operations:kindAnfuegen(paar,"t:factor2",automatisch)});
+    assert.equal(unterFaktor.nodes.at(-1).label,"NC 102");
+    const unterKind = entwirf(paar,{operations:kindAnfuegen(paar,kind.id,automatisch)});
+    assert.equal(unterKind.nodes.at(-1).label,"NC 103");
+    assert.equal(unterKind.edges.at(-1).to,kind.id);
+});
+
 test("Nur derselbe Knotentyp erbt Kreis und Untergrenze; eigene Startwerte und Schritte bleiben wirksam",()=>{
     const board = entwirf(leer,{operations:[vorlage,
         {op:"setNumberRange",id:"teil",prefix:"T",start:20,step:5},

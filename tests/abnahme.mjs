@@ -417,6 +417,17 @@ async function bedienung() {
     await seite.click("#anwenden");
     await gespeichert();
     assert.equal(lesen().nodes[3].label,"NC 42");
+    await seite.click("#kennung");
+    await seite.fill("[name=number]","42a");
+    await seite.click("#anwenden");
+    await gespeichert();
+    assert.equal(lesen().nodes[3].label,"NC 42a");
+    await seite.click("#kennung");
+    assert.equal(await seite.inputValue("[name=number]"),"42a");
+    await seite.fill("[name=number]","42");
+    await seite.click("#anwenden");
+    await gespeichert();
+    assert.equal(lesen().nodes[3].label,"NC 42");
     await seite.click("#anmerkung");
     await seite.fill("[name=text]","Beleg");
     await seite.fill("[name=neu]","Quelle im Protokoll");
@@ -1293,7 +1304,7 @@ async function editmodus() {
     await seite.goto(url+"/");
     const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="${id}"]`);
     const aktion = (id,name)=>seite.locator(`#zeichnung [data-ziel="${id}"][data-aktion="${name}"]`);
-    const eingabe = seite.getByRole("dialog").getByRole("textbox");
+    const eingabe = seite.getByRole("dialog").getByRole("textbox",{name:"Text",exact:true});
     const lagebild = "#ebenenleiste input";
     const ziel = knoten("t:goal");
     const links = knoten("t:factor1");
@@ -1432,7 +1443,7 @@ async function nachbarnUndKennungen() {
     const typ = dialog.getByLabel("Knotentyp");
     const kreis = dialog.getByLabel("Nummernkreis");
     const nummer = dialog.getByLabel("Nummer",{exact:true});
-    const text = dialog.getByRole("textbox");
+    const text = dialog.getByRole("textbox",{name:"Text",exact:true});
     const speichern = dialog.getByRole("button",{name:"Speichern (Strg+Enter)"});
     await knoten("t:factor2").click();
     await menueaktion("#edit");
@@ -1511,6 +1522,31 @@ async function nachbarnUndKennungen() {
     assert.deepEqual(folge(stand),["t:condition1","alt",id]);
     assert.equal(stand.nodes.find(n=>n.id==="alt").number,1);
     assert.equal(stand.nodes.find(n=>n.id==="alt").text,"Alte Nummer behalten");
+
+    await menueaktion("#edit");
+    await knoten("t:condition1").press("c");
+    await text.fill("Kind mit Buchstaben");
+    await nummer.fill("313ab");
+    await speichern.click();
+    assert.match(await dialog.getByRole("alert").textContent(),/Buchstabe/);
+    assert.deepEqual(lesen(),stand);
+    await nummer.fill("313a");
+    await nummer.press("Control+Enter");
+    await gespeichert();
+    const mitSuffix = await fokus();
+    await seite.reload();
+    await knoten(mitSuffix).getByText("NC #313a",{exact:true}).waitFor();
+    await menueaktion("#edit");
+    await knoten(mitSuffix).press("e");
+    assert.equal(await nummer.inputValue(),"313a");
+    await nummer.fill("313");
+    await speichern.click();
+    assert.match(await dialog.getByRole("alert").textContent(),/313.*belegt/);
+    assert.equal(lesen().nodes.find(n=>n.id===mitSuffix).suffix,"a");
+    await nummer.fill("313b");
+    await speichern.click();
+    await gespeichert();
+    assert.equal(lesen().nodes.find(n=>n.id===mitSuffix).label,"NC #313b");
     console.log("Edit-Modus: Nachbarn, Nummernvorschläge, Konflikte, Typ- und Kreiswechsel bestanden.");
 }
 

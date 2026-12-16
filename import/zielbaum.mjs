@@ -1,4 +1,5 @@
 "use strict";
+import {liesNummer} from "../board/klassen.mjs";
 
 const zielId = "GOAL";
 const hausstil = {
@@ -41,12 +42,12 @@ function bestimmeArt(inhalt) {
     if (ziel) return {art:"ziel",id:zielId,text:ziel[1]};
     const faktor = inhalt.match(/^CSF\s*#(\d+)\s*[—–:-]?\s*(.*)$/);
     if (faktor) return {art:"faktor",id:`CSF #${faktor[1]}`,text:faktor[2].split(" Leitsatz:")[0]};
-    const bedingung = inhalt.match(/^(?:NC\s*)?#(\d+)([a-z]?)\s*[—–:-]?\s*(.*)$/);
+    const bedingung = inhalt.match(/^(?:NC\s*)?(#\d+[\p{L}\d_]*)\s*[—–:-]?\s*(.*)$/u);
     if (!bedingung) return {art:"unbekannt",id:"",text:inhalt};
-    const [,nummer,buchstabe,text] = bedingung;
-    const id = `NC #${nummer}${buchstabe}`;
+    const [,kennung,text] = bedingung;
+    const id = knotenId(kennung);
+    if (!id) throw Error(`Ungültige NC-Kennung ${kennung}: Auf die Zahl darf ein Kleinbuchstabe von a bis z folgen.`);
     if (/\(aus [^)]*\)/.test(text)) return {art:"zweitnennung",id,text:""};
-    if (buchstabe) return {art:"bedingung",id,text:`#${nummer}${buchstabe} ${text}`};
     return {art:"bedingung",id,text};
 }
 
@@ -99,7 +100,7 @@ function sammleQuerpfeile(zeilen) {
 function nenneKnoten(vermerk,richtung) {
     const treffer = vermerk.match(new RegExp(`^\\*?\\s*${richtung}\\s*(.+)$`));
     if (!treffer) return [];
-    const nennungen = treffer[1].matchAll(/(CSF\s*#?\d+|#\d+[a-z]?|\d+)(?:\s*\(([^)]*)\))?/g);
+    const nennungen = treffer[1].matchAll(/(CSF\s*#?\d+|#\d+[\p{L}\d_]*|\d+)(?:\s*\(([^)]*)\))?/gu);
     return [...nennungen].flatMap(([,knoten,genauer])=>{
         if (!genauer) return [knoten];
         return genauer.split(",").map(name=>name.trim());
@@ -143,9 +144,7 @@ export function gleicheAb(board,baum,{anordnen=false}={}) {
     const aenderungen = [
         ...profilFuer(board),
         ...entfallen.map(id=>[`Überzählig im Board: ${id}`,{op:"remove",id}]),
-        ...baum.knoten.filter(k=>!alteKnoten.some(box=>box.id===k.id)).map(k=>[`Fehlt im Board: ${k.id}`,neuerKnoten(k)]),
-        ...baum.knoten.filter(k=>alteKnoten.some(box=>box.id===k.id && box.text!==k.text))
-            .map(k=>[`Text weicht ab: ${k.id}`,{op:"update",id:k.id,text:k.text}]),
+        ...gleicheKnotenAb(alteKnoten,baum.knoten),
         ...alteKanten.filter(alt=>!sollKanten.some(soll=>gleich(alt,soll)))
             .map(alt=>[`Pfeil überzählig: ${alt.from} → ${alt.to}`,{op:"remove",id:alt.id}]),
         ...sollKanten.filter(soll=>!alteKanten.some(alt=>gleich(alt,soll)))
@@ -185,12 +184,28 @@ function profilFuer(board) {
     return aenderungen;
 }
 
-function neuerKnoten({id,text}) {
-    const nummer = id.match(/^(CSF|NC) #(\d+)$/);
+function gleicheKnotenAb(alteKnoten,knoten) {
+    const bisher = new Map(alteKnoten.map(box=>[box.id,box]));
+    const neu = [], geaendert = [];
+    for (const {id,text} of knoten) {
+        const box = bisher.get(id);
+        const kennung = baumkennung(id);
+        if (!box) {
+            const maxWidth = hausstil.textbreite[kennung.classId];
+            neu.push([`Fehlt im Board: ${id}`,{op:"addNode",id,text,maxWidth,...hausstil.box,...kennung}]);
+        } else if (kennung.suffix && !box.classId) {
+            // Bei älteren Importen stand die Kennung im Text. Die Form bleibt trotz Klassenwechsel erhalten.
+            geaendert.push([`NC-Kennung fehlt: ${id}`,{op:"update",id,text,shape:box.shape,...kennung}]);
+        } else if (box.text!==text) {
+            geaendert.push([`Text weicht ab: ${id}`,{op:"update",id,text}]);
+        }
+    }
+    return [...neu,...geaendert];
+}
+
+function baumkennung(id) {
+    if (id===zielId) return {classId:"goal",number:1};
+    const [art,nummer] = id.split(" #");
     const klassen = {CSF:"factor",NC:"condition"};
-    let kennung = {};
-    if (id===zielId) kennung = {classId:"goal",number:1};
-    if (nummer) kennung = {classId:klassen[nummer[1]],number:Number(nummer[2])};
-    const maxWidth = hausstil.textbreite[kennung.classId || "condition"];
-    return {op:"addNode",id,text,maxWidth,...hausstil.box,...kennung};
+    return {classId:klassen[art],...liesNummer(nummer)};
 }

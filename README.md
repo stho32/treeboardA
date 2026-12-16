@@ -82,6 +82,8 @@ node bin/zielbaum.mjs "Goal Tree Thema _v_final.md" "Treeboard Thema.json" --pru
 
 Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Texte, Pfeile und die Reihenfolge der Geschwister ab. Gestaltung, Ergänzungen, Notizen und Feststellungen bleiben erhalten. `--pruefen` schreibt nichts und endet mit Exit-Code 1, wenn Board und Markdown voneinander abweichen. `--anordnen` aktiviert die kompakte Anordnung mit Ziel oben. Einzelheiten stehen in der [API-Dokumentation](Dokumentation/API.md#zielbaum-aus-markdown).
 
+Auch `#102a` und `#102b` sind vollständige Bedingungen. Bei älteren Importen steht die Kennung noch im Text. Der nächste Abgleich übernimmt sie in die Kopfzeile desselben Knotens. Die technischen IDs und damit auch Pfeile, Prüfhinweise und Bewertungen bleiben erhalten.
+
 ## Bedienung
 
 Unter **Hauptmenü → Arbeitsmodus** wählst du einen der vier Modi. Mit den Tastenkürzeln wechselst du direkt am Knoten. Fokus, Zoom, Ausschnitt und eingeklappte Äste bleiben dabei erhalten.
@@ -162,7 +164,9 @@ Knoten anklicken oder mit den Pfeiltasten auswählen. Rechtsklick öffnet das Kn
 
 **Nummerierung:** Nur wenn Elternknoten und Kind denselben Knotentyp haben, übernimmt das Kind den Nummernkreis des Elternknotens und erhält die erste freie Nummer oberhalb der Elternnummer. Sind `NC #314` und `NC #315` belegt, schlägt Treeboard unter `NC #313` also `NC #316` vor. Bei anderem Typ gilt der eigene Nummernkreis des Kindes. Für Nachbarn zählt der gemeinsame Elternknoten. Die Aktion steht nur bei einem eindeutigen Elternknoten zur Verfügung.
 
-Du kannst den Vorschlag überschreiben oder das Nummernfeld für die automatische Vergabe leeren. Jede Nummer darf im gewählten Kreis nur einmal vorkommen, auch in eingeklappten Ästen. Neue NC-Nummern beginnen bei 100. Ältere kleinere Kennungen bleiben beim Bearbeiten erhalten.
+Du kannst den Vorschlag überschreiben oder das Nummernfeld für die automatische Vergabe leeren. Neue NC-Nummern beginnen bei 100. Ältere kleinere Kennungen bleiben beim Bearbeiten erhalten.
+
+**Nummern mit Buchstaben:** Gib im Feld „Nummer“ beispielsweise `102a` ein. Auf die Zahl darf ein Kleinbuchstabe von `a` bis `z` folgen. `102`, `102a` und `102b` können im selben Nummernkreis je einmal vorkommen, auch über eingeklappte Äste hinweg. Die Automatik vergibt nur reine Zahlen: Ist nur `102a` belegt, bleibt `102` frei. Welche Knoten zusammengehören, bestimmen die Pfeile.
 
 Im Goal Tree erzeugt das Plus am Ziel einen Erfolgsfaktor, darunter eine Bedingung. **Rechtsklick → Lösung hinzufügen** setzt eine Lösung unter die gestrichelte Linie und verbindet sie über einen gepunkteten Bezug. Dieser Bezug zählt bei der Bewertung des Hauptbaums nicht als Kind.
 

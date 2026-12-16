@@ -34,6 +34,39 @@ const operations = [
     {op:"addEdge",id:"b",from:"plan",to:"ziel"}
 ];
 
+test("Die API speichert die vollständige Kennung, verhindert Duplikate und vergibt automatisch nur Zahlen",async t=>{
+    const {url,sende,lesen} = await start(t);
+    const nc = {op:"addNode",classId:"condition",number:102};
+    await sende({baseRevision:0,operations:[
+        {op:"setTreeType",treeType:"goalTree"},
+        {op:"setNumberRange",id:"nc",separator:" #",digits:4},
+        {...nc,id:"ohne"},{...nc,id:"eins",suffix:"a"},{...nc,id:"zwei",suffix:"b"},
+        {op:"addNode",classId:"factor",number:102,suffix:"a",id:"andererKreis"}
+    ]});
+    const gespeichert = lesen();
+    assert.deepEqual(gespeichert.nodes.map(n=>n.label),["NC #0102","NC #0102a","NC #0102b","CSF 102a"]);
+    const treffer = await fetch(url+"/api/board?label="+encodeURIComponent("NC #0102a"));
+    assert.deepEqual((await treffer.json()).map(n=>n.id),["eins"]);
+    const update = {op:"update",id:"zwei"};
+    const konflikt = await sende({baseRevision:1,operations:[{...update,suffix:"a"}]},400);
+    assert.match(konflikt.error,/0102a.*belegt/);
+    for (const suffix of ["aa","2","A",false,null]) {
+        await sende({baseRevision:1,operations:[{...update,suffix}]},400);
+    }
+    await sende({baseRevision:1,operations:[{...update,number:"auto",suffix:"c"}]},400);
+    assert.deepEqual(lesen(),gespeichert);
+    await sende({baseRevision:1,operations:[
+        {...update,number:"auto"},
+        {op:"update",id:"eins",text:"Neuer Wortlaut"},
+        {op:"setNumberRange",id:"nc",digits:1}
+    ]});
+    const [,eins,zwei] = lesen().nodes;
+    assert.equal(eins.header,"NC #102a");
+    assert.equal(eins.text,"Neuer Wortlaut");
+    assert.equal(zwei.label,"NC #100");
+    assert(!("suffix" in zwei));
+});
+
 test("Prüfmodus: Die KI erhält nur gelbe Knoten mit ihrem Umfeld und dem bestätigten Stand",async t=>{
     const {url,sende,lesen} = await start(t);
     const hole = async filter=>{

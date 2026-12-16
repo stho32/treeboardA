@@ -80,9 +80,9 @@ test("S106: Absatzform kennt Bereiche, Zweitnennungen und den Vermerk am Ankerkn
         ["GOAL",null,"Planbar liefern."],
         ["CSF #1","GOAL","Verlässlich liefern"],
         ["NC #10","CSF #1","Ehrlicher Plan (→ eigener Zielbaum)"],
-        ["NC #10a","NC #10","#10a Auftrag klar"],
+        ["NC #10a","NC #10","Auftrag klar"],
         ["NC #107","NC #10a","Ziel definiert"],
-        ["NC #110a","NC #10a","#110a Eigentümerschaft zugeordnet"],
+        ["NC #110a","NC #10a","Eigentümerschaft zugeordnet"],
         ["CSF #2","GOAL","Besser werden"],
         ["NC #201","CSF #2","Rückblick findet statt"]
     ]);
@@ -155,10 +155,59 @@ test("S106: Ein breiter Baum wird beim Aufbau in der Höhe gestaffelt, ein spät
     assert.deepEqual(mitAnordnung,[{op:"relayout",compactWidth:900}]);
 });
 
-test("S106: Bereiche mit Buchstabenkennung bleiben ohne Klasse und tragen die Kennung im Text",()=>{
-    const bereich = baue(absatzform).nodes.find(n=>n.id==="NC #10a");
-    assert.equal(bereich.classId,undefined);
-    assert.equal(bereich.text,"#10a Auftrag klar");
+test("Buchstabenkennungen werden auch unter 100 als Bedingungen mit eigener Kopfzeile importiert",()=>{
+    const board = baue(absatzform);
+    const bereich = board.nodes.find(n=>n.id==="NC #10a");
+    assert.equal(bereich.classId,"condition");
+    assert.equal(bereich.numberRangeId,"nc");
+    assert.equal(bereich.number,10);
+    assert.equal(bereich.suffix,"a");
+    assert.equal(bereich.header,"NC #10a");
+    assert.equal(bereich.text,"Auftrag klar");
+    assert.deepEqual(gleicheAb(board,liesZielbaum(absatzform)).operationen,[]);
+});
+
+test("Ein ungültiges Suffix darf weder eine kürzere NC verdrängen noch einen Querpfeil dorthin lenken",()=>{
+    const mitFehler = absatzform.replace("*#10a Auftrag","#10aa Falsche Kennung\n    - *#10a Auftrag");
+    assert.throws(()=>liesZielbaum(mitFehler),/#10aa/);
+    const baum = liesZielbaum(absatzform.replace("→ #10)","→ #10aa)"));
+    assert.deepEqual(baum.warnungen,["NC #201 → #10aa: Ziel fehlt im Übersichtsbaum."]);
+    assert(!baum.querpfeile.some(([von])=>von==="NC #201"));
+});
+
+test("Der Abgleich übernimmt klassenlose NCs am selben Knoten, samt Querpfeil, Gestaltung und Bewertungen",()=>{
+    const markdown = `## Der Baum
+- **ZIEL: Training wirkt**
+  - CSF #1 Der Kunde erreicht sein Ziel
+    - #102 Der Kunde bleibt dabei
+      - NC #102a Fortschritt sichtbar \`→ #302\`
+      - #102b Übung bekannt
+    - #302 Weiterempfehlung`;
+    const id = "NC #102a";
+    const alt = entwirf(baue(markdown),{operations:[
+        {op:"update",id,shape:"ellipse",maxWidth:215},
+        {op:"addNote",id:"notiz",targetId:id,kind:"workshop",text:"Beispiel mitbringen"},
+        {op:"setCheck",targetId:id,status:"discuss"},
+        {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",entries:[{targetId:id,value:2}]}
+    ]});
+    for (const box of alt.nodes.filter(n=>[id,"NC #102b"].includes(n.id))) {
+        for (const feld of ["classId","numberRangeId","number","suffix","label","header","headerColor"]) delete box[feld];
+    }
+    alt.nodes.find(n=>n.id===id).text = "#102a Fortschritt sichtbar";
+    const baum = liesZielbaum(markdown);
+    assert.equal(gleicheAb(alt,baum).unterschiede.length,2);
+    const neu = baue(markdown,alt);
+    const a = neu.nodes.find(n=>n.id===id);
+    assert.equal(a.text,"Fortschritt sichtbar");
+    assert.equal(a.shape,"ellipse");
+    assert.equal(a.maxWidth,215);
+    assert.deepEqual(neu.nodes.filter(n=>n.classId==="condition").map(n=>n.label),["NC #102",id,"NC #102b","NC #302"]);
+    assert(neu.edges.some(k=>k.from===id && k.to==="NC #302" && k.role==="secondary"));
+    assert.deepEqual(neu.edges,alt.edges);
+    assert.deepEqual(neu.notes,alt.notes);
+    assert.deepEqual(neu.checks,alt.checks);
+    assert.deepEqual(neu.assessments,alt.assessments);
+    assert.deepEqual(gleicheAb(neu,baum).operationen,[]);
 });
 
 test("S106: Ein unveränderter Baum erzeugt keine Operation",()=>{

@@ -85,7 +85,7 @@ export function nummernvorgabe(angebot,classId,numberRangeId,eltern) {
 
 export function naechsteNummer(board,kreis,ab=kreis.next) {
     if (kreis.id==="nc" && kreis.start===1 && istZielbaum(board)) ab = Math.max(ab,ncStart);
-    const belegt = new Set(board.nodes.filter(box=>box.numberRangeId===kreis.id).map(box=>box.number));
+    const belegt = new Set(board.nodes.filter(box=>box.numberRangeId===kreis.id && !box.suffix).map(box=>box.number));
     const schritte = Math.max(0,Math.ceil((ab-kreis.start)/kreis.step));
     let nummer = kreis.start+schritte*kreis.step;
     while (Number.isSafeInteger(nummer)) {
@@ -95,45 +95,77 @@ export function naechsteNummer(board,kreis,ab=kreis.next) {
     throw Error("Nummernkreis ausgeschöpft.");
 }
 
-export function editKennung(board,{classId,numberRangeId,number},eltern,bisher) {
-    if (!classId) return {};
-    const {kreis,ab} = nummernvorgabe(klassenangebot(board),classId,numberRangeId,eltern);
-    if (number===undefined) {
-        number = naechsteNummer(board,kreis,ab);
-        // Nur die reguläre Automatik rückt den Zähler weiter, ein Ast darf frühere Lücken füllen.
-        if (number===naechsteNummer(board,kreis)) number = "auto";
-    } else pruefeEditNummer(board,kreis.id,number,bisher);
-    return {classId,numberRangeId:kreis.id,number};
+export function liesNummer(eingabe) {
+    const treffer = eingabe.trim().match(/^(\d+)([a-z])?$/);
+    if (!treffer) throw Error("Bitte eine ganze Zahl mit höchstens einem Buchstaben (a–z) eingeben, z. B. 102a.");
+    return {number:Number(treffer[1]),suffix:treffer[2]};
 }
 
-function pruefeEditNummer(board,numberRangeId,number,bisher) {
-    if (!Number.isSafeInteger(number) || number<0) throw Error("Bitte eine gültige ganze Nummer eingeben.");
-    if (bisher?.numberRangeId===numberRangeId && bisher.number===number) return;
-    if (numberRangeId==="nc" && number<ncStart) throw Error(`NC-Nummern beginnen bei ${ncStart}.`);
-    const belegt = belegung(board,numberRangeId,number);
+export function nummerntext({number,suffix=""},stellen=1) {
+    if (number===undefined) return "";
+    return String(number).padStart(stellen,"0")+suffix;
+}
+
+export function editKennung(board,{classId,numberRangeId,number,suffix},eltern,bisher) {
+    if (!classId) return {};
+    const {kreis,ab} = nummernvorgabe(klassenangebot(board),classId,numberRangeId,eltern);
+    const kennung = {classId,numberRangeId:kreis.id,number,suffix};
+    if (number===undefined && suffix===undefined) {
+        kennung.number = naechsteNummer(board,kreis,ab);
+        // Nur die reguläre Automatik rückt den Zähler weiter, ein Ast darf frühere Lücken füllen.
+        if (kennung.number===naechsteNummer(board,kreis)) kennung.number = "auto";
+    } else pruefeEditNummer(board,kennung,bisher);
+    return kennung;
+}
+
+function pruefeEditNummer(board,kennung,bisher) {
+    pruefeNummer(kennung);
+    if (bisher && gleicheNummer(bisher,kennung)) return;
+    if (kennung.numberRangeId==="nc" && kennung.number<ncStart) throw Error(`NC-Nummern beginnen bei ${ncStart}.`);
+    const belegt = belegung(board,kennung);
     if (belegt) throw Error(`${belegt.label} ist bereits durch „${belegt.text || belegt.id}“ belegt.`);
 }
 
-function belegung(board,numberRangeId,number,bisher) {
-    return board.nodes.find(k=>k!==bisher && k.numberRangeId===numberRangeId && k.number===number);
+function pruefeNummer({number,suffix=""}) {
+    if (!Number.isSafeInteger(number) || number<0) throw Error("Bitte eine gültige ganze Nummer eingeben.");
+    if (typeof suffix!=="string" || !/^[a-z]?$/.test(suffix)) throw Error("Als Suffix ist ein Kleinbuchstabe von a bis z erlaubt.");
 }
 
-export function vergib(board,box,{classId=box.classId,numberRangeId,number}) {
-    if (!classId && !numberRangeId && number===undefined) return;
+function gleicheNummer(a,b) {
+    return a.numberRangeId===b.numberRangeId && a.number===b.number && (a.suffix || "")===(b.suffix || "");
+}
+
+function belegung(board,kennung) {
+    return board.nodes.find(box=>box!==kennung && gleicheNummer(box,kennung));
+}
+
+export function vergib(board,box,{classId=box.classId,numberRangeId,number,suffix}) {
+    if (!classId && !numberRangeId && number===undefined && suffix===undefined) return;
     standardklassen(board);
     if (!numberRangeId && classId===box.classId) numberRangeId = box.numberRangeId;
     const kreis = kreisFuer(board,classId,numberRangeId);
-    if (number===undefined && box.numberRangeId===kreis.id) number = box.number;
-    if (number===undefined || number==="auto") {
-        number = naechsteNummer(board,kreis);
-        kreis.next = number+kreis.step;
-    }
+    vergibNummer(board,box,kreis,number,suffix);
     if (board.treeType && classId!==box.classId) {
         const vorgabe = profil(board.treeType).classes.find(k=>k.id===classId);
         if (vorgabe) box.shape = vorgabe.shape;
     }
-    Object.assign(box,{classId,numberRangeId:kreis.id,number});
+    Object.assign(box,{classId,numberRangeId:kreis.id});
     beschrifte(board,box);
+}
+
+function vergibNummer(board,box,kreis,number,suffix) {
+    if (number===undefined && box.numberRangeId===kreis.id) {
+        number = box.number;
+        if (suffix===undefined) suffix = box.suffix;
+    }
+    if (number===undefined || number==="auto") {
+        if (suffix!==undefined && suffix!=="") throw Error("Ein Suffix braucht eine manuell vergebene Nummer.");
+        number = naechsteNummer(board,kreis);
+        kreis.next = number+kreis.step;
+    }
+    box.number = number;
+    if (suffix===undefined || suffix==="") delete box.suffix;
+    else box.suffix = suffix;
 }
 
 export function aktualisiereKennungen(board) {
@@ -141,15 +173,17 @@ export function aktualisiereKennungen(board) {
     for (const art of board.classes || []) pruefeKlasse(board,art);
     for (const box of board.nodes) {
         if (box.classId) beschrifte(board,box);
+        else if (box.suffix!==undefined) throw Error(`Suffix ohne Knotenklasse: ${box.id}`);
     }
 }
 
 function beschrifte(board,box) {
     const art = board.classes?.find(k=>k.id===box.classId);
     const kreis = board.numberRanges?.find(k=>k.id===box.numberRangeId);
-    if (!art || !kreis || !Number.isSafeInteger(box.number) || box.number<0) throw Error(`Ungültige Kennung: ${box.id}`);
-    box.label = kreis.prefix+kreis.separator+String(box.number).padStart(kreis.digits,"0");
-    const belegt = belegung(board,kreis.id,box.number,box);
+    if (!art || !kreis) throw Error(`Ungültige Kennung: ${box.id}`);
+    pruefeNummer(box);
+    box.label = kreis.prefix+kreis.separator+nummerntext(box,kreis.digits);
+    const belegt = belegung(board,box);
     if (belegt) throw Error(`${box.label} belegt durch ${belegt.id}. Nächste freie Nummer: ${naechsteNummer(board,kreis)}`);
     box.header = "";
     if (art.showHeader) box.header = [art.symbol,box.label].filter(Boolean).join(" · ");

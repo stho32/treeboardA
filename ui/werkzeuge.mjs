@@ -1,7 +1,7 @@
 "use strict";
 import {vorlagen} from "./board/vorlagen.mjs";
 import {istNetz,profil} from "./board/profile.mjs";
-import {naechsteNummer,standardklassen} from "./board/klassen.mjs";
+import {liesNummer,naechsteNummer,nummerntext,standardklassen} from "./board/klassen.mjs";
 import {abstaende,vorschlagGruppen} from "./layout/baum.mjs";
 import {drucken} from "./druck.mjs";
 import {neueId} from "./browser.mjs";
@@ -161,18 +161,22 @@ function klassen(id=standardklasse().id) {
 }
 
 function kennung() {
-    dialog("Klasse und Nummer",daten=>{
-        if (daten.number==="") daten.number = "auto";
-        sende([{op:"update",id:teil.id,...daten}]);
+    dialog("Klasse und Nummer",({number,...kennung})=>{
+        let nummer = {number:"auto"};
+        if (number!=="") nummer = liesNummer(number);
+        sende([{op:"update",id:teil.id,...kennung,...nummer}]);
     });
     const artDomElement = zeile("classId","Klasse",teil.classId || standardklasse().id,board.classes.map(k=>[k.id,k.name]));
     const kreisDomElement = zeile("numberRangeId","Nummernkreis",teil.numberRangeId || standardklasse().numberRangeId,board.numberRanges.map(k=>[k.id,k.prefix]));
-    const nummerDomElement = zeile("number","Manuell (leer: Auto)",teil.number,"number");
+    const nummerDomElement = zeile("number","Manuell (leer: Auto)",nummerntext(teil));
+    nummerDomElement.autocapitalize = "off";
+    nummerDomElement.spellcheck = false;
     const vorschauDomElement = hinweis("");
     function vorschau() {
         const kreis = board.numberRanges.find(k=>k.id===kreisDomElement.value);
         const nummer = naechsteNummer(board,kreis);
-        vorschauDomElement.textContent = `Automatisch: ${kreis.prefix}${kreis.separator}${String(nummer).padStart(kreis.digits,"0")}`;
+        const kennung = kreis.prefix+kreis.separator+nummerntext({number:nummer},kreis.digits);
+        vorschauDomElement.textContent = `Automatisch: ${kennung} · Manuell z. B. ${nummer}a`;
     }
     artDomElement.onchange = ()=>{
         kreisDomElement.value = board.classes.find(k=>k.id===artDomElement.value).numberRangeId;

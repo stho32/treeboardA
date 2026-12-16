@@ -113,13 +113,13 @@ export function vorgabeKlasse(board,eltern) {
     return "condition";
 }
 
-export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRangeId,number}) {
+export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRangeId,number,suffix}) {
     const eltern = board.nodes.find(n=>n.id===elternId);
     if (!eltern) throw Error("Elternknoten fehlt.");
     if (classId===undefined) classId = vorgabeKlasse(board,eltern);
     if (istErgaenzung(eltern) && !istErgaenzung({classId})) throw Error("Unter einer Ergänzung sind nur Lösungen und Annotationen möglich.");
     if (classId==="solution" && !istErgaenzung(eltern) && !istZielbaum(board)) throw Error("Lösungen nur im Goal Tree anfügen.");
-    const kennung = editKennung(board,{classId,numberRangeId,number},eltern);
+    const kennung = editKennung(board,{classId,numberRangeId,number,suffix},eltern);
     const kind = {op:"addNode",id,text,...kennung};
     const muster = board.nodes.find(n=>n.classId===classId);
     if (muster) Object.assign(kind,{fill:muster.fill,stroke:muster.stroke,maxWidth:muster.maxWidth});

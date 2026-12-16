@@ -186,7 +186,13 @@ Bei CRT, FRT, PRT und TT hat die Profilanordnung Vorrang vor Zielbaumoptionen wi
 }
 ```
 
-`addNode` und `update` akzeptieren `classId` (`goal`, `factor`, `condition`), `numberRangeId` (`goal`, `csf`, `nc`) und `number` (Zahl oder `"auto"`). Beim Anlegen mit Klasse ist Automatik voreingestellt. Im Goal Tree beginnt der Standardkreis `nc` bei 100. Explizite Nummern etwa aus Importen bleiben erhalten. Eine Nummer ist pro Nummernkreis im ganzen Board eindeutig. `GET /api/board?label=NC%20100` sucht die formatierte Kennung. Beispieloperationen:
+`addNode` und `update` akzeptieren `classId` (`goal`, `factor`, `condition`), `numberRangeId` (`goal`, `csf`, `nc`), `number` (nichtnegative ganze Zahl oder `"auto"`) und optional `suffix` (ein Kleinbuchstabe von `a` bis `z`). Beim Anlegen mit Klasse ist Automatik voreingestellt. Im Goal Tree beginnt der Standardkreis `nc` bei 100. Explizite Nummern etwa aus Importen bleiben erhalten.
+
+- `{"op":"addNode","id":"fortschritt","classId":"condition","number":102,"suffix":"a","text":"Fortschritt sichtbar"}` erzeugt im importierten Zielbaum `NC #102a`. `GET /api/board?label=NC%20%23102a` sucht die formatierte Kennung.
+- Eindeutig ist die Kombination aus Nummernkreis, Zahl und Suffix. `102a` und `102b` lassen `102` frei. Die Automatik vergibt nur reine Zahlen und lässt sich nicht mit einem Buchstaben kombinieren.
+- `update` mit `suffix:"b"` ändert nur den Buchstaben einer vorhandenen Nummer, `suffix:""` entfernt ihn. Wer `number` explizit angibt, setzt die ganze Nummer neu, ohne `suffix` also eine reine Zahl. Eine reine Textänderung behält die Kennung bei.
+
+Beispiel für einen eigenen Nummernkreis:
 
 ```json
 [
@@ -225,7 +231,7 @@ Automatische Anschlüsse verteilen sich pro Seite für Ein- und Ausgänge nach d
 | `**ZIEL: …**` als Listenpunkt oder `**Ziel: …**` als Absatz | Knoten `GOAL`, Klasse `goal` |
 | `**CSF #2 — Name:** Aussage`, ein Zusatz ab „Leitsatz:“ entfällt | Knoten `CSF #2`, Klasse `factor`, Pfeil zum Ziel |
 | `NC #107 Text` oder `#107 Text`, eingerückt unter dem Elternknoten | Knoten `NC #107`, Klasse `condition`, Hauptpfeil (`primary`) zum Elternknoten |
-| `#10a Text` (Kennung mit Buchstabe) | Knoten `NC #10a` ohne Klasse, die Kennung steht im Text |
+| `#10a Text` oder `NC #10a Text` | Knoten `NC #10a`, Klasse `condition`, `number:10`, `suffix:"a"`; die Einrückung bestimmt den Elternknoten |
 | `` `→ #300` ``, `` `* → CSF #1` ``, `*(→ 2, 4)*` (Zahl ohne `#` = CSF) | Querpfeil (`secondary`) vom Knoten zum genannten Ziel |
 | `` `* → CSF #1 (#110, #102)` `` | Querpfeile zu den Knoten in der Klammer statt zum CSF |
 | `` `← #400` `` | Querpfeil vom genannten Knoten hierher |
@@ -234,6 +240,10 @@ Automatische Anschlüsse verteilen sich pro Seite für Ein- und Ausgänge nach d
 | `` `⇄ ZB00014#103` ``, `` `[Einflussbereich]` ``, Zeilen ohne Kennung | nicht übernommen |
 
 **Abgleich.** Zum Baum gehören die Knoten `GOAL`, `CSF #…` und `NC #…` sowie die Pfeile zwischen ihnen. Die Reihenfolge der Geschwister folgt dem Markdown. Dabei behalten vorhandene Pfeile ihre IDs und Notizen. Ergänzungen mit ihren Bezügen, Gruppen, Notizen, Feststellungen und Lagebild bleiben erhalten.
+
+Bei älteren Importen erkennt `--pruefen` klassenlose Bedingungen mit Buchstabenkennung. Der Abgleich ohne `--pruefen` ergänzt die Klasse und die Nummer am vorhandenen Knoten und übernimmt aus dem Markdown nur die Aussage als Text. Ein bereits vor dem Update laufender Server benötigt einen Neustart, um die neuen Kennungen zu verarbeiten.
+
+Ein ungültiges Suffix am Knoten (z. B. `#102aa`) bricht den Import vor dem Schreiben ab. Ein Querverweis auf `#102aa` wird als fehlendes Ziel gemeldet und führt nicht versehentlich zu `#102a`.
 
 Ein neues Board erhält das Profil `goalTree`, Kennungen in der Schreibweise des Baums (`CSF #1`, `NC #100`), `levelGap:46`, die horizontalen Abstände `10/24/64` und `compactWidth:1314`. Neue Knoten und Pfeile tragen den Hausstil: Textbreite 406 für das Ziel, 290 für einen CSF, 146 für eine Bedingung; Boxen weiß mit Rand `#617291`; Hauptpfeile `#506078` durchgezogen, Querpfeile `#a55420` gestrichelt. Ein späterer Abgleich behält individuelle Gestaltung und Abstände bei. `--anordnen` aktiviert die kompakte Anordnung mit Ziel oben und der gemerkten Breite oder 1314 px. Ein unbekanntes Pfeilziel erzeugt eine Warnung und entfällt.
 

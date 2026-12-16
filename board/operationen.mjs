@@ -152,8 +152,8 @@ function setze(teil,werte,erlaubt) {
     if (typeof teil.text!=="string" || !/^#[\da-f]{6}$/i.test(teil.stroke)) throw Error("Ungültiger Text oder Kontur.");
 }
 
-function aktualisiereBox(board,box,{classId,numberRangeId,number,...werte}) {
-    vergib(board,box,{classId,numberRangeId,number});
+function aktualisiereBox(board,box,{classId,numberRangeId,number,suffix,...werte}) {
+    vergib(board,box,{classId,numberRangeId,number,suffix});
     setze(box,werte,["text","shape","fill","stroke","maxWidth","role","color"]);
     if (!formen.includes(box.shape) || !/^#[\da-f]{6}$/i.test(box.fill) ||
         !Number.isFinite(box.maxWidth) || box.maxWidth<60 || box.maxWidth>2000) throw Error("Ungültige Form oder Textbreite.");

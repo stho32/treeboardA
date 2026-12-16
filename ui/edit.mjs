@@ -1,6 +1,6 @@
 "use strict";
 import {kindAnfuegen,nachbarAnfuegen,astLoeschen,eindeutigeEltern,vorgabeKlasse} from "./board/ast.mjs";
-import {klassenangebot,nummernvorgabe,naechsteNummer,editKennung} from "./board/klassen.mjs";
+import {klassenangebot,nummernvorgabe,naechsteNummer,editKennung,liesNummer,nummerntext} from "./board/klassen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
 import {istErgaenzung} from "./platz.mjs";
 import {neueId} from "./browser.mjs";
@@ -198,7 +198,7 @@ function bindeKennung(board,aktion,box,eltern) {
     waehleStandardkreis();
     return ()=>{
         const kennung = {classId:klasseDomElement.value,numberRangeId:kreisDomElement.value};
-        if (manuell) kennung.number = nummerDomElement.valueAsNumber;
+        if (manuell) Object.assign(kennung,liesNummer(nummerDomElement.value));
         return kennung;
     };
 
@@ -222,12 +222,12 @@ function bindeKennung(board,aktion,box,eltern) {
         kreisDomElement.value = kreis.id;
         manuell = aktion==="bearbeiten" && box.numberRangeId===kreis.id;
         nummerDomElement.value = nummerDomElement.placeholder = "";
-        if (manuell) nummerDomElement.value = box.number;
+        if (manuell) nummerDomElement.value = nummerntext(box);
         try {
             const nummer = naechsteNummer(board,kreis,ab);
             nummerDomElement.placeholder = nummer;
             if (!manuell) nummerDomElement.value = nummer;
-            feld("knotenVorschlag").textContent = `Automatisch bei leerem Feld: ${nummer}`;
+            feld("knotenVorschlag").textContent = `Automatisch bei leerem Feld: ${nummer} · Manuell z. B. ${nummer}a`;
         } catch (fehler) {
             feld("knotenVorschlag").textContent = fehler.message;
         }
