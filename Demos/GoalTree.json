@@ -2,6 +2,7 @@
   "version": 1,
   "treeType": "goalTree",
   "revision": 0,
+  "levelGap": 24,
   "nodes": [
     {
       "id": "team:goal",
@@ -84,7 +85,7 @@
       "text": "Fachbereich und Entwicklung erarbeiten Beispiele gemeinsam",
       "fill": "#edeaff",
       "stroke": "#5545c9",
-      "maxWidth": 245,
+      "maxWidth": 295,
       "classId": "solution",
       "numberRangeId": "l",
       "number": 1,
@@ -105,6 +106,34 @@
       "label": "A 01",
       "header": "A 01",
       "headerColor": "#ffdf97"
+    },
+    {
+      "id": "stornofrist",
+      "shape": "rect",
+      "text": "Stornierungen kurz vor und nach Fristende vergleichen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "solution",
+      "numberRangeId": "l",
+      "number": 2,
+      "label": "L 02",
+      "header": "L 02",
+      "headerColor": "#a1e2c2"
+    },
+    {
+      "id": "erstattung",
+      "shape": "rect",
+      "text": "Den Erstattungsbetrag für jeden Fall testen",
+      "fill": "#edeaff",
+      "stroke": "#5545c9",
+      "maxWidth": 225,
+      "classId": "solution",
+      "numberRangeId": "l",
+      "number": 3,
+      "label": "L 03",
+      "header": "L 03",
+      "headerColor": "#a1e2c2"
     }
   ],
   "edges": [
@@ -166,6 +195,24 @@
       "from": "frage",
       "to": "team:condition2",
       "role": "reference"
+    },
+    {
+      "id": "frist-workshop",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "stornofrist",
+      "to": "workshop",
+      "role": "primary"
+    },
+    {
+      "id": "erstattung-workshop",
+      "type": "arrow",
+      "text": "",
+      "stroke": "#39435a",
+      "from": "erstattung",
+      "to": "workshop",
+      "role": "primary"
     }
   ],
   "groups": [
@@ -173,12 +220,57 @@
       "id": "schritte",
       "nodeIds": [
         "workshop",
-        "frage"
+        "frage",
+        "stornofrist",
+        "erstattung"
       ],
       "label": "Nächster Workshop"
     }
   ],
   "strokes": [],
+  "assessments": [
+    {
+      "id": "lage-workshop",
+      "date": "2026-12-16",
+      "scale": "schulnoten",
+      "entries": [
+        {
+          "targetId": "team:condition1",
+          "value": 2,
+          "note": "Im Code und im Vertrag steht jetzt „Stornofrist“."
+        },
+        {
+          "targetId": "team:condition2",
+          "value": 4,
+          "note": "Bisher gibt es nur ein Beispiel vor Fristende."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "targetId": "team:goal",
+      "status": "checked"
+    },
+    {
+      "targetId": "team:condition1",
+      "status": "checked"
+    },
+    {
+      "targetId": "team:condition2",
+      "status": "discuss",
+      "note": "Was gilt, wenn die Stornierung genau zum Fristende eingeht?"
+    },
+    {
+      "targetId": "workshop",
+      "status": "checked"
+    },
+    {
+      "targetId": "erstattung",
+      "status": "discuss",
+      "note": "Wie testen wir eine teilweise Erstattung bei einem Rabatt?"
+    }
+  ],
   "classes": [
     {
       "id": "goal",
@@ -255,7 +347,7 @@
       "digits": 2,
       "start": 1,
       "step": 1,
-      "next": 2,
+      "next": 4,
       "prefix": "L"
     },
     {

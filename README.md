@@ -47,11 +47,18 @@ Im Editor (`/#editor`) erstellt **Board → Vorlagen** ein bearbeitbares Beispie
 
 | Beispiel | Darstellung |
 |---|---|
-| Goal Tree | Ziel oben, Erfolgsfaktoren und Bedingungen darunter, Ergänzungsbereich mit Gruppenrahmen |
+| Goal Tree | Software sicher ändern: Lagebild, Prüfhinweise und zwei Unterlösungen im Workshop |
 | Current Reality Tree | Zwei unerwünschte Wirkungen, eine gemeinsame Ursache und eine Rückkopplung |
 | Future Reality Tree | Stufenweise Softwareauslieferung mit Negativast und eigener Wirkung der Gegenmaßnahme |
 | Prerequisite Tree | Pilotbetrieb mit zwei Zwischenzielen und einem achteckigen Hindernis |
 | Transition Tree | Raumreservierung und Einladung als zwei aufeinanderfolgende Schritte |
+
+**In der Goal-Tree-Demo ausprobieren:**
+
+1. Klicke auf **L 01 – Gemeinsamer Workshop**, um die beiden Unterlösungen ein- und auszuklappen.
+2. Schalte im Hauptmenü **Lagebild** ein. Markiere **NC 01 – Fachbegriffe** und **NC 02 – Beispiele** mit `Umschalt`+Klick. Drücke `3`: Beide Noten ändern sich, die unterschiedlichen Begründungen bleiben erhalten.
+3. Wechsle zum **Prüfmodus**. Die beiden gelben Knoten stellen Fragen zu Fristende und Erstattung. `GET /api/checks?status=discuss` liefert genau diese Fragen mit den zugehörigen Aussagen.
+4. Schalte bei Bedarf die **Minimap** im Hauptmenü ein. Klicke darin auf eine Unterlösung, um sie zu zentrieren. Mit **Beenden** schließt du die lokale Sitzung.
 
 Der [LTP-Praxistest](reports/Treeboard%20im%20LTP%20Praxistest.md) dokumentiert den Ausgangsstand vor der Einführung der Darstellungsprofile.
 
