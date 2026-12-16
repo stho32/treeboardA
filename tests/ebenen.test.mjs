@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {entwirf} from "../board/operationen.mjs";
-import {auswertung} from "../board/ebenen.mjs";
+import {auswertung,notenAenderung} from "../board/ebenen.mjs";
 
 const leer = {nodes:[],edges:[],groups:[],strokes:[]};
 const aendere = (board,...operations)=>entwirf(board,{operations});
@@ -11,6 +11,20 @@ const basis = aendere(leer,...["GOAL","a","b","c"].map((id,i)=>({op:"addNode",id
     {op:"addEdge",id:"quer",role:"secondary",from:"a",to:"b"});
 const stand = {op:"addAssessment",id:"heute",subject:"Werk",date:"2026-10-12",scale:"schulnoten",
     entries:[{targetId:"a",value:1},{targetId:"b",value:6}]};
+
+test("Sammelnoten ersetzen nur die Auswahl, die Null löscht keine Begründungen und erzeugt keine leeren Einträge",()=>{
+    const board = aendere(basis,{...stand,entries:[...stand.entries,{targetId:"c",note:"Prüfen"}]});
+    const ids = ["GOAL","a","c"];
+    const neu = aendere(board,...notenAenderung(board,ids,{value:3}));
+    const werte = auswertung(neu,neu.assessments[0]);
+    assert.deepEqual(ids.map(id=>werte.get(id).note),[3,3,3]);
+    assert.deepEqual(werte.get("b").eintrag,stand.entries[1]);
+    const zurueck = aendere(neu,...notenAenderung(neu,ids,{value:undefined}));
+    const danach = auswertung(zurueck,zurueck.assessments[0]);
+    assert.equal(danach.get("GOAL").note,6);
+    assert.equal(danach.get("c").eintrag.note,"Prüfen");
+    assert.deepEqual(notenAenderung(zurueck,ids,{value:undefined}),[]);
+});
 
 test("Lagebilder lassen sich nur mit Schulnoten anlegen und fortschreiben",()=>{
     const board = aendere(basis,stand);

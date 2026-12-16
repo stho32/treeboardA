@@ -28,7 +28,7 @@
 <div class="leiste" id="api" popover>
  <strong id="dateiname"></strong>
  <div id="ebenenleiste">
-  <label><input type="checkbox" value="lagebild" title="Lagebild anzeigen · 1–6: Note setzen · 0: Note zurücksetzen · Klick oder Enter: Details" disabled>Lagebild</label>
+  <label><input type="checkbox" value="lagebild" title="Strg/Cmd oder Umschalt + Klick: Mehrfachauswahl · 1–6: Note setzen · 0: Note zurücksetzen · Klick oder Enter: Details" disabled>Lagebild</label>
   <button type="button" data-register="lagebild" aria-haspopup="dialog" aria-controls="ebenen" aria-label="Lagebild bearbeiten" title="Lagebild bearbeiten" disabled>
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L9 19zM14 6l4 4"/></svg>
   </button>
@@ -213,6 +213,7 @@
  <button type="button" id="passen">Einpassen</button>
 </footer>
 <output id="hinweis"></output>
+<output id="auswahlzahl" class="leiste" hidden></output>
 <output id="notenFehler" class="leiste" role="alert" hidden></output>
 <script type="module" src="/board.mjs"></script>
 </body>

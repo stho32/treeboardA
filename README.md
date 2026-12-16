@@ -97,6 +97,10 @@ In der Normalansicht, im Edit-Modus und im Lagebild gilt dieselbe Steuerung. Mit
 
 Geschwister folgen ihrer sichtbaren Reihenfolge von links nach rechts, auch wenn sie in der Höhe versetzt sind. Bei „Ziel links“ zählt die Reihenfolge von oben nach unten. Querverbindungen ändern die Zugehörigkeit zum Ast nicht. Mehrere Wurzeln bilden eine eigene Reihe, ebenso Lösungen und Annotationen.
 
+### Mehrere Knoten auswählen
+
+Im **Lagebild** schaltet `Strg`+Klick (Mac: `⌘`+Klick) oder `Umschalt`+Klick einzelne Knoten zur Auswahl hinzu oder wieder heraus. Violette Rahmen und ein Zähler zeigen die Auswahl. Eine Ziffer gilt für alle markierten Knoten zusammen und speichert sie in einer Revision. Die Auswahl bleibt bestehen. `Esc` oder ein Klick auf eine freie Stelle hebt sie auf. Ein normaler Klick öffnet die Details eines einzelnen Knotens.
+
 ### Knoten im Lagebild bewerten
 
 | Taste | Aktion |

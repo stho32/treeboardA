@@ -44,8 +44,9 @@ let vergleich;
 let sichtbar;
 let navigation;
 const herkunft = new Map();
-const offeneNoten = [];
-let notenspeicherung;
+const bewertungsauswahl = new Set();
+const offeneBewertungen = [];
+let bewertungsspeicherung;
 const eingeklappt = new Map();
 let schrittweise = false;
 
@@ -95,7 +96,7 @@ async function starte() {
             history.replaceState({datei:document.title,revision:board.revision,hash:location.hash,
                 quer:feld("quer").checked,ansicht,schrittweise,eingeklappt},"");
         }
-        if (stand!==gesichert || zug || notenspeicherung) ereignis.preventDefault();
+        if (stand!==gesichert || zug || bewertungsspeicherung) ereignis.preventDefault();
     };
     const druckansicht = history.state;
     if (druckansicht) history.replaceState(null,"");
@@ -339,7 +340,10 @@ function ordneAusschnitt(original,edges,verborgen,gruende) {
 
 function aktiviereKnoten(id) {
     if (sichtbar.editieren) return gezeichnetesTeil(id).focus({preventScroll:true});
-    if (sichtbar.bewerten) return oeffneBewertung(id);
+    if (sichtbar.bewerten) {
+        loeseBewertungsauswahl();
+        return oeffneBewertung(id);
+    }
     const anker = sichtbar.nodes.find(n=>n.id===id);
     const faltung = eingeklappt.get(id);
     if (faltung) eingeklappt.delete(id);
@@ -438,6 +442,7 @@ function aktualisiere() {
     }
     aktualisiereSuche(original.nodes);
     feld("querwahl").hidden = !original.edges.some(k=>k.role==="secondary");
+    const bisherigerModus = sichtbar?.bewerten;
     const lage = betrachter && lageauswahl(original);
     sichtbar = ansichtsLayout(original,lage.gruende);
     if (betrachter) {
@@ -451,6 +456,8 @@ function aktualisiere() {
     feld("alleAuf").hidden = !eingeklappt.size;
     const fokus = document.querySelector("#zeichnung [data-knoten]:focus")?.dataset.id;
     const anzahl = zeichne(sichtbar,auswahl);
+    if (bisherigerModus!==sichtbar.bewerten) bewertungsauswahl.clear();
+    zeigeBewertungsauswahl();
     if (!sichtbar.bewerten) feld("notenFehler").hidden = true;
     for (const teilDomElement of document.querySelectorAll("#zeichnung [data-id]")) {
         const id = teilDomElement.dataset.id;
@@ -482,7 +489,7 @@ function aktualisiere() {
         if (ruecklaeufe===1) hinweis = "Eine Querverbindung mit Rücklauf";
         if (ruecklaeufe>1) hinweis = `${ruecklaeufe} Querverbindungen mit Rücklauf`;
     }
-    if (sichtbar.bewerten) hinweis = "Pfeiltasten: navigieren · 1–6: Note setzen · 0: Note zurücksetzen · Enter oder Klick: Details";
+    if (sichtbar.bewerten==="lagebild") hinweis = "Strg/Cmd oder Umschalt + Klick: auswählen · 1–6: Note · 0: zurücksetzen · Enter oder Klick: Details";
     if (sichtbar.editieren) hinweis = "E: Bearbeiten · C: Kind · N: Nachbar · Entf: Ast löschen · Rechtsklick: Menü";
     feld("hinweis").textContent = hinweis;
 }
@@ -558,6 +565,30 @@ function erweitereAuswahl(id) {
     else if (!markierung.includes(id)) markierung.push(id);
     feld("gruppieren").hidden = markierung.length<2;
     aktualisiere();
+}
+
+function markiereZurBewertung(id) {
+    if (!bewertungsauswahl.delete(id)) bewertungsauswahl.add(id);
+    gezeichnetesTeil(id)?.focus({preventScroll:true});
+    zeigeBewertungsauswahl();
+}
+
+function loeseBewertungsauswahl() {
+    if (!bewertungsauswahl.size) return;
+    bewertungsauswahl.clear();
+    zeigeBewertungsauswahl();
+}
+
+function zeigeBewertungsauswahl() {
+    const anzeigeDomElement = feld("auswahlzahl");
+    anzeigeDomElement.hidden = true;
+    if (!sichtbar.bewerten) return;
+    const ids = new Set(sichtbar.nodes.map(n=>n.id));
+    for (const id of bewertungsauswahl) if (!ids.has(id)) bewertungsauswahl.delete(id);
+    for (const knotenDomElement of feld("zeichnung").querySelectorAll("[data-knoten]"))
+        knotenDomElement.setAttribute("aria-pressed",String(bewertungsauswahl.has(knotenDomElement.dataset.id)));
+    anzeigeDomElement.hidden = !bewertungsauswahl.size;
+    anzeigeDomElement.textContent = `${bewertungsauswahl.size} Knoten ausgewählt · Esc: aufheben`;
 }
 
 function gruppiere(bilden) {
@@ -657,7 +688,10 @@ function beginne(ereignis) {
         ereignis.preventDefault();
         zug.nurFokus = true;
         if (target.closest("[data-knoten]")) zug.knotenziel = id;
-    } else if (target.closest("[data-knoten][role=button]")) zug.knotenziel = id;
+    } else if (target.closest("[data-knoten][role=button]")) {
+        zug.knotenziel = id;
+        zug.mehrfach = sichtbar.bewerten && (ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey);
+    } else if (!id && sichtbar.bewerten) zug.leer = true;
 }
 
 // Das Neuzeichnen der Auswahl ersetzt das ursprüngliche SVG-Klickziel.
@@ -679,8 +713,9 @@ function ziehe(ereignis) {
     const dx = ereignis.clientX-zug.clientX;
     const dy = ereignis.clientY-zug.clientY;
     if (zug.hand) {
-        if (zug.knotenziel && Math.hypot(dx,dy)<4) return;
+        if ((zug.knotenziel || zug.leer) && Math.hypot(dx,dy)<4) return;
         delete zug.knotenziel;
+        delete zug.leer;
         ansicht.x = zug.ansicht.x+dx;
         ansicht.y = zug.ansicht.y+dy;
         zeigeAnsicht();
@@ -699,10 +734,12 @@ function ziehe(ereignis) {
 
 function beende(abbruch) {
     if (!zug) return;
-    const {hand,vorher,box,strich,knotenziel,nurFokus} = zug;
+    const {hand,vorher,box,strich,knotenziel,nurFokus,mehrfach,leer} = zug;
     zug = undefined;
+    if (!abbruch && leer) loeseBewertungsauswahl();
     if (!abbruch && knotenziel) {
         if (nurFokus) gezeichnetesTeil(knotenziel)?.focus({preventScroll:true});
+        else if (mehrfach) markiereZurBewertung(knotenziel);
         else aktiviereKnoten(knotenziel);
     }
     if (hand) return verarbeiteWartendes();
@@ -969,9 +1006,12 @@ function zeigeNachbarn(id) {
 function navigiereBaum(ereignis) {
     if (ereignis.altKey || ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey || ereignis.isComposing) return;
     if (ereignis.target.closest("input:not([type=checkbox]),textarea,select,[contenteditable]")) return;
-    if (sichtbar.bewerten && /^[0-6]$/.test(ereignis.key) && ereignis.target.matches("#zeichnung [data-knoten]:focus")) {
+    if (ereignis.key==="Escape") return loeseBewertungsauswahl();
+    const hatZiel = bewertungsauswahl.size || ereignis.target.matches("#zeichnung [data-knoten]:focus");
+    const bewertung = direktbewertung(sichtbar.bewerten,ereignis.key);
+    if (bewertung && hatZiel) {
         ereignis.preventDefault();
-        if (!ereignis.repeat) benoteDirekt(ereignis.target.dataset.id,ereignis.key);
+        if (!ereignis.repeat) bewerteDirekt(ereignis.target.dataset.id,bewertung);
         return;
     }
     if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(ereignis.key)) return;
@@ -993,36 +1033,45 @@ function geheImBaum(id,taste) {
     return ziel;
 }
 
-function benoteDirekt(id,taste) {
-    let value;
-    if (taste!=="0") value = Number(taste);
-    offeneNoten.push({id,value});
-    if (!notenspeicherung) notenspeicherung = speichereDirektnoten().finally(()=>{notenspeicherung = undefined;});
+function direktbewertung(modus,taste) {
+    if (modus!=="lagebild" || !/^[0-6]$/.test(taste)) return;
+    if (taste==="0") return {value:undefined};
+    return {value:Number(taste)};
 }
 
-async function speichereDirektnoten() {
+function bewerteDirekt(id,bewertung) {
+    let ids = [id];
+    if (bewertungsauswahl.size) ids = [...bewertungsauswahl];
+    offeneBewertungen.push({ids,bewertung});
+    if (!bewertungsspeicherung) bewertungsspeicherung = speichereDirekt().finally(()=>{bewertungsspeicherung = undefined;});
+}
+
+async function speichereDirekt() {
     const fehlerDomElement = feld("notenFehler");
     fehlerDomElement.hidden = true;
     // Jede Änderung ersetzt die gesamte Eintragsliste. Folgeeingaben brauchen den bestätigten Stand.
     let grundlage = board;
     try {
-        while (offeneNoten.length) {
-            const {id,value} = offeneNoten[0];
-            grundlage = await speichereBewertung(grundlage,id,{value});
-            offeneNoten.shift();
+        while (offeneBewertungen.length) {
+            const {ids,bewertung} = offeneBewertungen[0];
+            grundlage = await speichereBewertung(grundlage,ids,bewertung);
+            offeneBewertungen.shift();
             uebernimmBewertung(grundlage);
         }
+        return true;
     } catch (fehler) {
-        const ausstehend = offeneNoten.map(n=>`${n.id}: ${n.value || "zurücksetzen"}`).join(" · ");
+        const ausstehend = offeneBewertungen.map(({ids,bewertung})=>
+            `${ids.join(", ")}: ${bewertung.value || "zurücksetzen"}`).join(" · ");
         fehlerDomElement.textContent = `Nicht gespeichert (${ausstehend}): ${fehler.message}`;
         fehlerDomElement.hidden = false;
-        offeneNoten.length = 0;
+        offeneBewertungen.length = 0;
+        return false;
     }
 }
 
 async function oeffneBewertung(id) {
-    if (notenspeicherung) {
-        await notenspeicherung;
+    if (bewertungsspeicherung) {
+        await bewertungsspeicherung;
         if (!sichtbar.bewerten || document.activeElement.dataset.id!==id) return;
     }
     waehleBewertung(id);

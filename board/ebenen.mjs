@@ -84,6 +84,23 @@ function gueltigeNote(wert) {
     return Number.isFinite(wert) && wert>=1 && wert<=6 && Number.isInteger(wert*10);
 }
 
+export function notenAenderung(board,ids,bewertung) {
+    const stand = board.assessments[0];
+    const {kinder} = struktur(board);
+    const eintraege = new Map(stand.entries.map(e=>[e.targetId,e]));
+    let geaendert = false;
+    for (const targetId of ids) {
+        const bisher = eintraege.get(targetId);
+        if (bewertung.value==null && bisher?.value==null && bewertung.note===undefined) continue;
+        const eintrag = {...bisher,targetId,...bewertung,checked:stand.date};
+        if (bisher?.graded || kinder.get(targetId).length) eintrag.graded = eintrag.value!=null;
+        eintraege.set(targetId,eintrag);
+        geaendert = true;
+    }
+    if (!geaendert) return [];
+    return [{op:"update",id:stand.id,entries:[...eintraege.values()]}];
+}
+
 // Für Kanten zählt die Quellbedingung. Zweitnennungen erzeugen keinen zweiten Teilbaum.
 export function auswertung(board,stand) {
     const {kinder} = struktur(board);

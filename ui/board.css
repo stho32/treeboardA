@@ -44,6 +44,7 @@ input[type=color]{height:32px;padding:2px}
 #loeschen{background:#fff3f4}
 footer{bottom:18px;left:18px}
 #hinweis{bottom:24px;padding:6px 12px;border-radius:9px;color:#4f5970;background:#f8f9fc;text-align:center;pointer-events:none}
+#auswahlzahl{bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;color:#5141c7;font-weight:600;padding:8px 14px}
 #fehler,#notenFehler{top:86px;width:max-content;max-width:95vw;flex-wrap:wrap;overflow-wrap:anywhere}
 #fehler button{background:#fff3f4}
 #hauptmenue,#api{top:18px;right:18px}
@@ -100,7 +101,8 @@ body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80p
 #zeichnung [data-ebene][role=button]:is(:focus,:hover) rect{stroke:#19213e;stroke-width:2}
 #weiter{background:#5545c9;color:white;padding:0 12px}
 #weiter:hover{background:#4938b6}
-body.betrachter #hinweis{bottom:76px}
+body.betrachter #hinweis{bottom:18px;max-width:52vw}
+body.betrachter:has(#auswahlzahl:not([hidden])) #hinweis{bottom:68px}
 @media(max-width:850px){
  body.betrachter #hinweis{display:none}
 }
@@ -109,7 +111,7 @@ body.betrachter #hinweis{bottom:76px}
 body.lesen nav,body.lesen #aktionen,body.lesen:not(.editieren) header button{display:none}
 body.betrachter :is(#bildschirm,aside),body.betrachter:not(.editieren) #anfang,body:not(.betrachter) :is(#lagetitel,#druckansicht){display:none}
 #lagetitel{pointer-events:none;top:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:10px 18px;text-align:center;font-size:18px;line-height:1.2;letter-spacing:-.3px}
-body:has(#druck:not([hidden])) :is(#lagetitel,#ebenen,#api,#hauptmenue,#ebenenleiste){display:none}
+body:has(#druck:not([hidden])) :is(#lagetitel,#auswahlzahl,#ebenen,#api,#hauptmenue,#ebenenleiste){display:none}
 #ebenenleiste{display:flex;align-items:center;padding:0 10px 4px}
 #ebenenleiste button{padding:0;color:#5141c7}
 #ebenenleiste label,#editwahl{display:flex;flex:1;justify-content:flex-start;gap:7px;cursor:pointer;padding:8px 0;font-size:14px}
@@ -164,7 +166,6 @@ body.betrachter #flaeche{touch-action:pinch-zoom}
 body.lesen #zeichnung [data-knoten][role=button]{cursor:pointer}
 #zeichnung .faltzeichen text,.papier .faltzeichen text{font-size:21px;font-weight:700;fill:white;letter-spacing:1px;text-rendering:geometricPrecision}
 #zeichnung [data-knoten].ziel text,.papier [data-knoten].ziel text{font-weight:700}
-@media(max-width:1260px){body.betrachter #hinweis{bottom:76px}}
 #zeichnung [data-neben] path{opacity:.72}
 #zeichnung [data-neben] path:hover{opacity:1}
 #zeichnung [data-kante].verfolgt path:nth-child(2),#zeichnung .verfolgt:not([data-kante])>:first-child{stroke:#5032da;stroke-width:4;opacity:1}
@@ -203,6 +204,8 @@ dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
 #bewertungTasten{margin-top:10px;font-size:12px;color:#596580}
 #ebeneninhalt #lageReset{color:#a7293d;background:#fff2f3;justify-items:center}
 #zeichnung [data-knoten]:is(:focus,.menueziel){outline:4px solid #5133cb;outline-offset:3px}
+#zeichnung [data-knoten][aria-pressed=true]>:first-child{stroke:#6636e0;stroke-width:4;stroke-dasharray:none;vector-effect:non-scaling-stroke}
+#zeichnung [data-knoten][aria-pressed=true]:focus{outline:2px dashed #5133cb}
 #zeichnung [data-knoten].wirdBewertet>:first-child{stroke:#5141c7;stroke-width:5}
 #anwenden,#ausgeben{background:#5545c9;color:white;padding:6px 15px}
 #meldung{color:#aa2345;white-space:pre-line}

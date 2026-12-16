@@ -1,8 +1,7 @@
 "use strict";
-import {auswertung,kategorien,offen,schwere,statusnamen} from "./board/ebenen.mjs";
+import {auswertung,kategorien,notenAenderung,offen,schwere,statusnamen} from "./board/ebenen.mjs";
 import {findeKnoten} from "./board/klassen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
-import {struktur} from "./baum.mjs";
 import {neueId} from "./browser.mjs";
 
 const feld = id=>document.getElementById(id);
@@ -113,7 +112,7 @@ export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) 
     feld("edit").disabled = vorschau;
     bild.editieren = modus==="edit" && !vorschau;
     if (!feld("ebenen").open && (modus==="normal" || modus==="edit")) return;
-    bild.bewerten = modus==="lagebild" && !!stand && !vorschau;
+    if (modus==="lagebild" && stand && !vorschau) bild.bewerten = modus;
     const werte = auswertung(board,stand);
     if (bild.bewerten) bewertungskontext = {board,werte,stand};
     if (feld("ebenen").open) {
@@ -420,7 +419,7 @@ async function speichereDialogbewertung(board,id,bewertung) {
     try {
         const dialogDomElement = feld("bewertung");
         const richtung = dialogDomElement.dataset.richtung;
-        const gespeichert = await speichereBewertung(board,id,bewertung);
+        const gespeichert = await speichereBewertung(board,[id],bewertung);
         Object.assign(dialogDomElement.rueckkehr,{richtung,gespeichert});
         dialogDomElement.close();
     } catch (fehler) {
@@ -430,15 +429,10 @@ async function speichereDialogbewertung(board,id,bewertung) {
     }
 }
 
-export async function speichereBewertung(board,id,bewertung) {
-    const stand = board.assessments[0];
-    const bisher = stand.entries.find(e=>e.targetId===id);
-    if (bewertung.value==null && bisher?.value==null && bewertung.note===undefined) return board;
-    const eintrag = {...bisher,targetId:id,...bewertung,checked:stand.date};
-    if (bisher?.graded || struktur(board).kinder.get(id).length) eintrag.graded = eintrag.value!=null;
-    const entries = stand.entries.filter(e=>e.targetId!==id);
-    entries.push(eintrag);
-    return sendeAenderung(board.revision,{op:"update",id:stand.id,entries});
+export async function speichereBewertung(board,ids,bewertung) {
+    const operations = notenAenderung(board,ids,bewertung);
+    if (!operations.length) return board;
+    return sendeAenderung(board.revision,...operations);
 }
 
 function speichertaste(id,titel,baseRevision,operation) {
@@ -456,9 +450,9 @@ function speichertaste(id,titel,baseRevision,operation) {
     return tasteDomElement;
 }
 
-async function sendeAenderung(baseRevision,operation) {
+async function sendeAenderung(baseRevision,...operations) {
     const antwort = await fetch("/api/changes",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({baseRevision,operations:[operation]})});
+        body:JSON.stringify({baseRevision,operations})});
     if (!antwort.ok) throw Error((await antwort.json()).error);
     return antwort.json();
 }

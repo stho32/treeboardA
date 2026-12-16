@@ -42,6 +42,7 @@ Für `POST /api/changes` die aktuelle `baseRevision` und beispielsweise folgende
 - `assessments`: höchstens ein Lagebild je Datei. `date` ist der Stichtag (ISO-Kalendertag). Für einen neuen Stand die Datei kopieren und dort den Stichtag ändern, z. B. `{"op":"update","id":"stand-dez","date":"2027-01-15"}`. Bei Altdaten mit mehreren Ständen je Kopie nur einen Eintrag und die dazugehörigen Notizen behalten.
 - **Schulnoten:** `scale` muss `"schulnoten"` sein. Andere Skalen werden auch beim Öffnen einer Datei abgewiesen. `value` ist eine JSON-Zahl von 1 (beste Note) bis 6 (schlechteste Note) in Zehntelschritten, z. B. `"value":2.3`. Fehlende Werte oder `null` bleiben unbewertet. Bewertbar sind Blätter der Haupthierarchie und mit `graded:true` gekennzeichnete innere Knoten.
 - **Auswertung:** Die Note eines Astes ist der auf eine Nachkommastelle gerundete Durchschnitt der bewerteten Bedingungen. Der Lageindex ist `20 × (6 − ungerundeter Durchschnitt)`, auf ganze Punkte gerundet. Ab Note 3,5 ist eine Bewertung kritisch. Eine eigene Note am Elternknoten bestimmt dessen angezeigte Note und Lageindex.
+- **Mehrfachauswahl:** Die Oberfläche aktualisiert `entries` für alle ausgewählten Knoten in einer Operation und behält individuelle Begründungen, Belege und Wiedervorlagen. Die Taste `0` entfernt die eigene Note und beendet bei Eltern die manuelle Bewertung. `0` ist kein gültiger API-Wert für `value`.
 
 ## Datei und Laufzeitboard
 

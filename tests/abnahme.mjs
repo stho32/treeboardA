@@ -710,6 +710,49 @@ async function informationsebenen() {
     assert.equal(await seite.locator("#zeichnung .grundtext").count(),0);
 }
 
+async function mehrfachauswahl() {
+    await starte("Mehrfachauswahl");
+    const eintrag = {targetId:"b",value:2.3,note:"Nachweis vorhanden",evidence:"Protokoll",due:"2027-01-15"};
+    const vorher = await post("changes",{baseRevision:0,operations:[
+        ...["GOAL","a","b","c"].map(id=>({op:"addNode",id,text:id})),
+        ...["a","b","c"].map(from=>({op:"addEdge",id:"p"+from,from,to:"GOAL"})),
+        {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",entries:[eintrag,{targetId:"c",value:3}]}
+    ]});
+    await seite.goto(url+"/#lagebild");
+    const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="${id}"]`);
+    const markiere = (id,taste)=>knoten(id).click({modifiers:[taste]});
+    const anzahl = ()=>seite.locator('#zeichnung [aria-pressed="true"]').count();
+    const note = id=>seite.locator(`#zeichnung [data-ebene=lagebild][data-ziel="${id}"] text`);
+    await markiere("GOAL","Control");
+    assert(!await seite.isVisible("#bewertung"));
+    await markiere("c","Shift");
+    await markiere("b","Meta");
+    await markiere("c","Control");
+    assert.equal(await anzahl(),2);
+    assert.equal(lesen().revision,vorher.revision);
+    await seite.keyboard.press("5");
+    await note("b").filter({hasText:"5,0"}).waitFor();
+    assert.equal(await note("GOAL").textContent(),"5,0");
+    assert.equal(await note("c").textContent(),"3,0");
+    assert.equal(await anzahl(),2);
+    assert.equal(lesen().revision,vorher.revision+1);
+    await seite.keyboard.press("0");
+    await note("b").filter({hasText:"–"}).waitFor();
+    assert.equal(await note("GOAL").textContent(),"3,0");
+    const nachher = lesen();
+    assert.equal(nachher.revision,vorher.revision+2);
+    assert.deepEqual(nachher.assessments[0].entries.find(e=>e.targetId==="b"),
+        {targetId:"b",note:eintrag.note,evidence:eintrag.evidence,due:eintrag.due,checked:"2026-12-16"});
+    await seite.keyboard.press("Escape");
+    assert.equal(await anzahl(),0);
+    await markiere("a","Control");
+    await seite.mouse.click(15,400);
+    assert.equal(await anzahl(),0);
+    await seite.reload();
+    await note("b").filter({hasText:"–"}).waitFor();
+    assert.equal(await knoten("b").locator(".grundtext").textContent(),eintrag.note);
+}
+
 async function direktnoten() {
     const name = "Direktnoten";
     await starte(name);
@@ -1498,6 +1541,7 @@ async function baumprofile() {
 }
 
 try {
+    await mehrfachauswahl();
     await baumnavigation();
     await direktnoten();
     await nachbarnUndKennungen();
