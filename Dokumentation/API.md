@@ -80,6 +80,7 @@ IDs sind eindeutige Zeichenketten. Knoten vor referenzierenden Pfeilen und Grupp
 
 - `addNode`: `id`, optional `text`, `classId`, `shape` (`rect`, `roundRect`, `squareRect`, `hexagon`, `octagon`, `ellipse`, `diamond`, `text`), `fill`, `stroke` (je `#rrggbb`), `maxWidth` (60–2000). Ein altes Zahlenpaar `x`, `y` und `fixed` werden beim Anlegen ignoriert.
 - `addEdge`: `id`, `from`, `to`; optional `text`, `stroke`, `type` (`arrow`, `line`, `conflict`) und `role` (`primary`, `secondary`, `feedback`). Wegpunkte gibt der Layouter vor.
+- `orderChildren`: `id` des Elternknotens und `nodeIds` in der gewünschten Reihenfolge. Mindestens zwei verschiedene Kinder mit je einem `primary`-Pfeil zum Elternknoten. Die Pfeile tauschen ihre Plätze in `edges` und behalten IDs, Gestaltung und Verweise.
 - `update`: `id` und zu ändernde Felder. `remove`: `id` eines Knotens oder Pfeils. Das Löschen eines Knotens entfernt seine Pfeile und verkleinert oder löst seine Gruppe auf. Manuelle Positionsänderungen (`x`, `y`, `fixed`, `via`, `moveGroup`) werden mit HTTP 400 abgelehnt.
 - `group`: `id`, `nodeIds` (mindestens zwei verschiedene, noch freie Knoten desselben Bereichs), optional `label` für einen gestrichelten Rahmen. `update` mit `id` und `label` benennt ihn um. Ohne Beschriftung bleibt die Gruppe unsichtbar. `ungroup`: `id`. Im Editor mit Umschalt + Klick auswählen, „Gruppieren“ drücken und den Gruppennamen eingeben.
 - `relayout`: setzt Layoutoptionen. `columns:true` setzt das Ziel links, sonst oben. Geschwister stehen standardmäßig nebeneinander, Eltern mittig zwischen den äußeren Kindern. Auch `role:"secondary"` kann die Quelle samt Teilbaum unter die Zielunterkante verschieben. Das hat Vorrang vor bündigen Ebenen. Bei Kreisen hat die Haupthierarchie Vorrang.
@@ -182,11 +183,11 @@ Automatische Anschlüsse verteilen sich pro Seite für Ein- und Ausgänge nach d
 | `*(→ eigener Zielbaum)*` | Zusatz „(→ eigener Zielbaum)“ am Knotentext |
 | `` `⇄ ZB00014#103` ``, `` `[Einflussbereich]` ``, Zeilen ohne Kennung | nicht übernommen |
 
-**Abgleich.** Zum Baum gehören die Knoten `GOAL`, `CSF #…` und `NC #…` sowie die Pfeile zwischen ihnen. Ergänzungen mit ihren Bezügen, Gruppen, Notizen, Feststellungen und Lagebild bleiben erhalten.
+**Abgleich.** Zum Baum gehören die Knoten `GOAL`, `CSF #…` und `NC #…` sowie die Pfeile zwischen ihnen. Die Reihenfolge der Geschwister folgt dem Markdown. Dabei behalten vorhandene Pfeile ihre IDs und Notizen. Ergänzungen mit ihren Bezügen, Gruppen, Notizen, Feststellungen und Lagebild bleiben erhalten.
 
 Ein neues Board erhält das Profil `goalTree`, Kennungen in der Schreibweise des Baums (`CSF #1`, `NC #100`), `levelGap:46`, die horizontalen Abstände `10/24/64` und `compactWidth:1314`. Neue Knoten und Pfeile tragen den Hausstil: Textbreite 406 für das Ziel, 290 für einen CSF, 146 für eine Bedingung; Boxen weiß mit Rand `#617291`; Hauptpfeile `#506078` durchgezogen, Querpfeile `#a55420` gestrichelt. Ein späterer Abgleich behält individuelle Gestaltung und Abstände bei. `--anordnen` aktiviert die kompakte Anordnung mit Ziel oben und der gemerkten Breite oder 1314 px. Ein unbekanntes Pfeilziel erzeugt eine Warnung und entfällt.
 
-**Exit-Codes:** 0 synchron oder geschrieben, 1 Abweichungen bei `--pruefen` (eine Zeile pro Abweichung), 2 Fehler. Verweist eine Notiz, eine Feststellung oder ein Lagebild auf einen entfallenen Knoten, scheitert der Abgleich; der Verweis ist vorher im Board zu lösen.
+**Exit-Codes:** 0 synchron oder geschrieben, 1 Abweichungen bei `--pruefen` (eine Zeile pro Abweichung, auch bei geänderter Reihenfolge), 2 Fehler. Verweist eine Notiz, eine Feststellung oder ein Lagebild auf einen entfallenen Knoten, scheitert der Abgleich; der Verweis ist vorher im Board zu lösen.
 
 ## Layout prüfen
 

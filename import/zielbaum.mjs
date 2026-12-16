@@ -151,13 +151,28 @@ export function gleicheAb(board,baum,{anordnen=false}={}) {
         ...sollKanten.filter(soll=>!alteKanten.some(alt=>gleich(alt,soll)))
             .map(soll=>[`Pfeil fehlt: ${soll.from} → ${soll.to}`,{op:"addEdge",id:`${soll.from} → ${soll.to}`,...soll,stroke:hausstil.pfeil[soll.role]}]),
         ...sollKanten.flatMap(soll=>alteKanten.filter(alt=>gleich(alt,soll) && alt.role!==soll.role)
-            .map(alt=>[`Pfeilrolle weicht ab: ${soll.from} → ${soll.to}`,{op:"update",id:alt.id,role:soll.role}]))
+            .map(alt=>[`Pfeilrolle weicht ab: ${soll.from} → ${soll.to}`,{op:"update",id:alt.id,role:soll.role}])),
+        ...abweichendeFolgen(alteKanten,baum.knoten)
     ];
     const operationen = aenderungen.map(([,operation])=>operation);
     const istNeuesBoard = !board.nodes.length && operationen.length>0;
     if (istNeuesBoard) operationen.push({op:"setSpacing",...hausstil.abstand});
     if (istNeuesBoard || anordnen) operationen.push({op:"relayout",compactWidth:board.compactWidth || hausstil.staffelbreite});
     return {operationen,unterschiede:aenderungen.map(([unterschied])=>unterschied)};
+}
+
+function abweichendeFolgen(alteKanten,knoten) {
+    const kinder = new Map(knoten.map(k=>[k.id,[]]));
+    for (const {id,eltern} of knoten) if (eltern) kinder.get(eltern).push(id);
+    const aenderungen = [];
+    for (const [id,nodeIds] of kinder) {
+        if (nodeIds.length<2) continue;
+        // Bestehende Pfeile behalten ihren Platz, neue kommen beim Abgleich ans Ende.
+        const vorhanden = alteKanten.filter(k=>k.to===id && nodeIds.includes(k.from)).map(k=>k.from);
+        if (vorhanden.every((kind,index)=>kind===nodeIds[index])) continue;
+        aenderungen.push([`Reihenfolge der Kinder weicht ab: ${id}`,{op:"orderChildren",id,nodeIds}]);
+    }
+    return aenderungen;
 }
 
 function profilFuer(board) {

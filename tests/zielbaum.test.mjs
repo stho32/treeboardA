@@ -167,6 +167,31 @@ test("S106: Ein unveränderter Baum erzeugt keine Operation",()=>{
     assert.deepEqual(unterschiede,[]);
 });
 
+test("S106: Eine neue Geschwisterfolge ordnet vorhandene und eingefügte Äste ohne Verlust der Pfeilnotiz",()=>{
+    const markdown = `## Der Baum
+- **ZIEL: Liefern**
+  - CSF #1 Qualität
+    - #101 Prüfen
+    - #102 Verbessern`;
+    const pfeil = "NC #101 → CSF #1";
+    const alt = entwirf(baue(markdown),{operations:[
+        {op:"update",id:pfeil,stroke:"#338844"},
+        {op:"addNote",id:"hinweis",targetId:pfeil,kind:"explanation",text:"Begründung"}
+    ]});
+    const getauscht = markdown.replace("    - #101 Prüfen\n    - #102 Verbessern","    - #102 Verbessern\n    - #101 Prüfen");
+    const linksNachRechts = board=>board.nodes.filter(n=>n.classId==="condition").sort((a,b)=>a.x-b.x).map(n=>n.id);
+    assert.deepEqual(linksNachRechts(alt),["NC #101","NC #102"]);
+    assert.deepEqual(gleicheAb(alt,liesZielbaum(getauscht)).unterschiede,["Reihenfolge der Kinder weicht ab: CSF #1"]);
+    const neu = baue(getauscht,alt);
+    assert.deepEqual(linksNachRechts(neu),["NC #102","NC #101"]);
+    const erweitert = getauscht.replace("    - #101","    - #103 Messen\n    - #101");
+    const mitMessen = baue(erweitert,neu);
+    assert.deepEqual(linksNachRechts(mitMessen),["NC #102","NC #103","NC #101"]);
+    assert.equal(mitMessen.edges.find(k=>k.id===pfeil).stroke,"#338844");
+    assert.deepEqual(mitMessen.notes,alt.notes);
+    assert.deepEqual(gleicheAb(mitMessen,liesZielbaum(erweitert)).operationen,[]);
+});
+
 test("S106: Der Abgleich ordnet nach Text- und Strukturänderungen neu an und behält die Gestaltung",()=>{
     let board = baue(listenform);
     board = entwirf(board,{operations:[

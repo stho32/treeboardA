@@ -75,6 +75,7 @@ function anwenden(board,schritt) {
             board.edges.push(kante);
             return;
         }
+        case "orderChildren": return ordneKinder(board,id,werte.nodeIds);
         case "group":
             board.groups.push({id,nodeIds:werte.nodeIds});
             if (werte.label!==undefined) board.groups.at(-1).label = werte.label;
@@ -97,6 +98,20 @@ function anwenden(board,schritt) {
             return aktualisiereBox(board,teil,werte);
         default: throw Error(`Unbekannte Operation: ${op}`);
     }
+}
+
+function ordneKinder(board,id,nodeIds) {
+    if (!Array.isArray(nodeIds) || nodeIds.length<2 || new Set(nodeIds).size!==nodeIds.length)
+        throw Error("Mindestens zwei verschiedene Kinder erforderlich.");
+    const pfeile = board.edges.filter(k=>k.role==="primary" && k.to===id && nodeIds.includes(k.from));
+    const nachKind = new Map(pfeile.map(k=>[k.from,k]));
+    if (pfeile.length!==nodeIds.length || nachKind.size!==nodeIds.length)
+        throw Error("Jedes Kind braucht genau einen Hauptpfeil zum Elternknoten.");
+    let index = 0;
+    board.edges = board.edges.map(k=>{
+        if (!pfeile.includes(k)) return k;
+        return nachKind.get(nodeIds[index++]);
+    });
 }
 
 function setzeLayout(board,{columns=false,compactWidth,upwardSecondary}) {

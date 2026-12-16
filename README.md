@@ -55,7 +55,7 @@ node bin/zielbaum.mjs "Goal Tree Thema _v_final.md" "Treeboard Thema.json"
 node bin/zielbaum.mjs "Goal Tree Thema _v_final.md" "Treeboard Thema.json" --pruefen
 ```
 
-Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Texte und Pfeile ab. Gestaltung, Ergänzungen, Notizen und Feststellungen bleiben erhalten. `--pruefen` schreibt nichts und endet mit Exit-Code 1, wenn Board und Markdown voneinander abweichen. `--anordnen` aktiviert die kompakte Anordnung mit Ziel oben. Einzelheiten stehen in der [API-Dokumentation](Dokumentation/API.md#zielbaum-aus-markdown).
+Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Texte, Pfeile und die Reihenfolge der Geschwister ab. Gestaltung, Ergänzungen, Notizen und Feststellungen bleiben erhalten. `--pruefen` schreibt nichts und endet mit Exit-Code 1, wenn Board und Markdown voneinander abweichen. `--anordnen` aktiviert die kompakte Anordnung mit Ziel oben. Einzelheiten stehen in der [API-Dokumentation](Dokumentation/API.md#zielbaum-aus-markdown).
 
 ## Bedienung
 
