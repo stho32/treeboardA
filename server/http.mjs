@@ -114,6 +114,7 @@ function liefere(url,antwort,datei) {
         ["/board.css",["ui/board.css","text/css"]],
         ["/favicon.ico",["ui/favicon.svg","image/svg+xml"]],
         ["/board.mjs",["ui/board.mjs","text/javascript"]],
+        ["/edit.mjs",["ui/edit.mjs","text/javascript"]],
         ["/browser.mjs",["ui/browser.mjs","text/javascript"]],
         ["/ebenen.mjs",["board/ebenen.mjs","text/javascript"]],
         ["/panel.mjs",["ui/panel.mjs","text/javascript"]],
@@ -133,7 +134,7 @@ function liefere(url,antwort,datei) {
         ["/review.mjs",["layout/review.mjs","text/javascript"]],
         ["/wege.mjs",["layout/wege.mjs","text/javascript"]]
     ]);
-    for (const name of ["board/dokument","board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
+    for (const name of ["board/ast","board/dokument","board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
         "layout/baum","layout/platz","layout/review","layout/marken","layout/text","layout/wege","layout/druck"])
         dateien.set(`/${name}.mjs`,[`${name}.mjs`,"text/javascript"]);
     if (!dateien.has(url)) return sende(antwort,404,{error:"Nicht gefunden."});

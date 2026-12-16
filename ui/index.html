@@ -9,13 +9,16 @@
 <svg id="flaeche" aria-label="Zeichenfläche">
  <defs>
   <pattern id="raster" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#d2d7e2"/></pattern>
+  <path id="zeichen-bearbeiten" d="M-7 7l1-4L4-7a2.1 2.1 0 0 1 3 3L-3 6zM2-5l3 3"/>
+  <path id="zeichen-kind" d="M-6 0H6M0-6V6"/>
+  <path id="zeichen-loeschen" d="M-5-5L5 5M5-5L-5 5"/>
  </defs>
  <rect width="100%" height="100%" fill="url(#raster)"/>
  <g id="zeichnung"></g>
 </svg>
 <header class="leiste">
  <img class="logo" src="/favicon.ico" alt="Treeboard">
- <div><strong id="name">Treeboard</strong><small id="status" role="status">Laden …</small></div>
+ <div><strong id="name">Treeboard</strong><strong id="editTitel">Edit-Modus</strong><small id="status" role="status">Laden …</small></div>
  <button type="button" id="zurueck" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12M9 5l-5 5 5 5"/></svg></button>
  <button type="button" id="vor" title="Wiederholen (Strg+Y)" aria-label="Wiederholen" disabled><svg viewBox="0 0 24 24"><path d="M20 10H10a6 6 0 0 0 0 12M15 5l5 5-5 5"/></svg></button>
 </header>
@@ -30,6 +33,7 @@
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L9 19zM14 6l4 4"/></svg>
   </button>
  </div>
+ <label id="editwahl"><input type="checkbox" id="edit" value="edit" disabled> Edit-Modus</label>
  <div id="ansichtsoptionen"></div>
  <button type="button" id="druckansicht" title="Sichtbares Diagramm drucken">Drucken</button>
  <button type="button" id="freigabe" aria-label="LAN-Freigabe" title="LAN-Freigabe" aria-haspopup="dialog" aria-controls="lan">
@@ -39,6 +43,32 @@
  <button type="button" id="adresse" title="API-Adresse kopieren">API kopieren</button>
  <a href="/api/docs" target="_blank" rel="noopener">Doku</a>
 </div>
+<div id="knotenmenue" class="leiste" popover role="group" aria-label="Knotenaktionen">
+ <button type="button" data-aktion="bearbeiten"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-bearbeiten"/></svg>Bearbeiten <kbd>E</kbd></button>
+ <button type="button" data-aktion="kind"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-kind"/></svg>Kind hinzufügen <kbd>C</kbd></button>
+ <button type="button" data-aktion="loesung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></svg>Lösung hinzufügen</button>
+ <button type="button" data-aktion="loeschen"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-loeschen"/></svg>Ast löschen <kbd>Entf</kbd></button>
+</div>
+<dialog id="knotenDialog" aria-labelledby="knotenTitel">
+ <form id="knotenFormular">
+  <h2 id="knotenTitel"></h2>
+  <div id="knotenBezug"></div>
+  <label for="knotenText">Text</label>
+  <textarea id="knotenText" rows="4" required autofocus aria-describedby="knotenTasten"></textarea>
+  <div id="knotenTasten">Enter: Speichern · Umschalt+Enter: neue Zeile</div>
+  <div id="knotenKennung">
+   <label>Knotentyp<select id="knotenKlasse"></select></label>
+   <label>Nummernkreis<select id="knotenKreis"></select></label>
+   <label>Nummer<input id="knotenNummer" type="number" min="0" step="1" aria-describedby="knotenVorschlag"></label>
+  </div>
+  <div id="knotenVorschlag"></div>
+  <div id="knotenFehler" role="alert"></div>
+  <div class="abschluss">
+   <button type="button" id="knotenAbbrechen">Abbrechen (Esc)</button>
+   <button type="submit" id="knotenSpeichern" aria-keyshortcuts="Control+Enter Meta+Enter">Speichern (Strg+Enter)</button>
+  </div>
+ </form>
+</dialog>
 <output class="leiste" id="verbindung" hidden>Verbindung unterbrochen</output>
 <dialog id="lan" aria-labelledby="lanTitel">
  <h2 id="lanTitel">LAN-Freigabe</h2>
@@ -135,7 +165,7 @@
 </section>
 <section id="leer" hidden>
  <h1>Dein Treeboard ist leer</h1>
- <p>Erstelle das Diagramm per API. Adresse und Dokumentation findest du oben rechts.</p>
+  <p>Im Hauptmenü oben rechts kannst du den Edit-Modus einschalten oder die API-Adresse kopieren.</p>
  <button type="button" id="anfang">Erste Aussage erstellen</button>
 </section>
 <aside class="leiste" hidden>

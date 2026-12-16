@@ -4,8 +4,8 @@ import {istZielbaum} from "./board/profile.mjs";
 import {neueId} from "./browser.mjs";
 
 const feld = id=>document.getElementById(id);
-const aktiv = new Set();
 const inhaltDomElement = feld("ebeneninhalt");
+let modus = "normal";
 let register = "annotation";
 let ziel;
 let befundId;
@@ -18,7 +18,7 @@ export function bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung) {
     zeichneNeu = aktualisiere;
     fokussiere = fokussiereZiel;
     bindeBewertung(weiterNachBewertung);
-    for (const eingabeDomElement of feld("ebenenleiste").querySelectorAll("input"))
+    for (const eingabeDomElement of document.querySelectorAll("#ebenenleiste input,#edit"))
         eingabeDomElement.onchange = ()=>schalteEbene(eingabeDomElement.value,eingabeDomElement.checked);
     feld("detailsZu").onclick = ()=>feld("ebenen").close();
     feld("ebenen").onclose = ()=>feld("hauptmenue").focus();
@@ -34,8 +34,8 @@ export function bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung) {
 }
 
 function schalteEbene(ebene,anzeigen) {
-    if (anzeigen) aktiv.add(ebene);
-    else aktiv.delete(ebene);
+    modus = "normal";
+    if (anzeigen) modus = ebene;
     zeichneNeu();
 }
 
@@ -61,16 +61,16 @@ function oeffne(ebene,id) {
 export function waehleRegister(ebene) {
     ziel = befundId = undefined;
     feld("ebenen").close();
+    modus = "normal";
     if (ebene!=="lagebild") return;
-    register = ebene;
-    aktiv.add(register);
+    modus = register = ebene;
 }
 
 export function lageauswahl(board) {
     if (!istZielbaum(board)) return {verfuegbar:false};
     const stand = board.assessments?.[0];
     const gruende = new Map();
-    if (stand && aktiv.has("lagebild")) {
+    if (stand && modus==="lagebild") {
         for (const e of stand.entries) {
             if (e.note?.trim()) gruende.set(e.targetId,e.note.trim());
         }
@@ -81,12 +81,12 @@ export function lageauswahl(board) {
 export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) {
     feld("ebenenleiste").hidden = !mitLagebild;
     if (!mitLagebild) {
-        aktiv.delete("lagebild");
+        if (modus==="lagebild") modus = "normal";
         feld("bewertung").close();
         if (register==="lagebild") feld("ebenen").close();
     }
     const titelDomElement = feld("lagetitel");
-    titelDomElement.hidden = !stand || !aktiv.has("lagebild");
+    titelDomElement.hidden = !stand || modus!=="lagebild";
     titelDomElement.textContent = "";
     if (!titelDomElement.hidden) {
         bild.lagetitel = stichtag(stand);
@@ -96,7 +96,7 @@ export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) 
     for (const eingabeDomElement of feld("ebenenleiste").querySelectorAll("input")) {
         const ebene = eingabeDomElement.value;
         eingabeDomElement.disabled = !verfuegbar[ebene]?.length;
-        eingabeDomElement.checked = !eingabeDomElement.disabled && aktiv.has(ebene);
+        eingabeDomElement.checked = !eingabeDomElement.disabled && modus===ebene;
         eingabeDomElement.parentElement.title = "";
         if (eingabeDomElement.disabled) eingabeDomElement.parentElement.title = "Für diese Ebene liegen noch keine Daten vor.";
     }
@@ -107,8 +107,11 @@ export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) 
         tasteDomElement.disabled = !verfuegbar[ebene]?.length && !(ebene==="lagebild" && anlegen);
     }
     bewertungskontext = undefined;
-    if (!feld("ebenen").open && !aktiv.size) return;
-    bild.bewerten = aktiv.has("lagebild") && !!stand && !vorschau;
+    feld("edit").checked = modus==="edit";
+    feld("edit").disabled = vorschau;
+    bild.editieren = modus==="edit" && !vorschau;
+    if (!feld("ebenen").open && (modus==="normal" || modus==="edit")) return;
+    bild.bewerten = modus==="lagebild" && !!stand && !vorschau;
     const werte = auswertung(board,stand);
     if (bild.bewerten) bewertungskontext = {board,werte,stand};
     if (feld("ebenen").open) {
@@ -423,12 +426,12 @@ function markierungen(board,bild,werte,stand) {
     for (const {id} of [...bild.nodes,...bild.edges]) {
         const liste = [];
         const wert = werte.get(id);
-        if (aktiv.has("lagebild") && stand && wert.ids) liste.push(lagemarke(wert));
-        if (aktiv.has("validierung") && board.findings?.length) {
+        if (modus==="lagebild" && stand && wert.ids) liste.push(lagemarke(wert));
+        if (modus==="validierung" && board.findings?.length) {
             const befunde = wert.alle.filter(f=>f.targetId===id || bild.eingeklappt.has(id));
             if (befunde.length || bild.eingeklappt.has(id)) liste.push(pruefmarke(wert,befunde,bild.eingeklappt.has(id)));
         }
-        if (aktiv.has("annotation")) {
+        if (modus==="annotation") {
             const notizen = board.notes?.filter(n=>n.targetId===id);
             if (notizen?.length) liste.push({ebene:"annotation",kurz:"N"+notizen.length,farbe:"#5141bf",titel:notizen.map(n=>n.text).join("\n").slice(0,240)});
         }

@@ -21,20 +21,47 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
     zeichneBereiche(board);
     for (const kante of kanten) zeichnePfeil(kante,board.nodes,auswahl,betroffen);
     for (const kreuzung of crossings.filter(k=>k.bridge)) bruecke(kreuzung,kanten);
+    const editieren = board.editieren && zielDomElement.id==="zeichnung";
     for (const box of board.nodes) {
         const knotenDomElement = zeichneForm(box,auswahl,betroffen);
-        if (board.faltbar?.get(box.id)?.length) zeichneFaltung(knotenDomElement,box,board.eingeklappt.has(box.id));
-        if (board.bewerten && zielDomElement.id==="zeichnung") {
-            knotenDomElement.removeAttribute("aria-expanded");
-            knotenDomElement.setAttribute("role","button");
-            knotenDomElement.setAttribute("tabindex","0");
-            knotenDomElement.setAttribute("aria-label",`${box.label || box.text}: Note und Begründung bearbeiten`);
-        }
+        if (board.faltbar?.get(box.id)?.length) zeichneFaltung(knotenDomElement,box,board.eingeklappt.has(box.id),editieren);
+        if (editieren || (board.bewerten && zielDomElement.id==="zeichnung"))
+            aktiviereBox(knotenDomElement,box,editieren);
     }
     for (const strich of board.strokes) zeichneStrich(strich,auswahl);
     for (const marke of marks) zeichneMarke(marke);
     if (board.markierungen?.size) zeichneEbenen(board);
+    if (editieren) for (const box of board.nodes) zeichneKnotenaktionen(box);
     return konflikte.length;
+}
+
+function aktiviereBox(knotenDomElement,box,editieren) {
+    knotenDomElement.removeAttribute("aria-expanded");
+    knotenDomElement.setAttribute("role","button");
+    knotenDomElement.setAttribute("tabindex","0");
+    let aktion = "Note und Begründung bearbeiten";
+    if (editieren) {
+        aktion = "Auswählen";
+        let tasten = "E Delete";
+        if (!istErgaenzung(box)) tasten += " C";
+        knotenDomElement.setAttribute("aria-keyshortcuts",tasten);
+    }
+    knotenDomElement.setAttribute("aria-label",`${box.label || box.text}: ${aktion}`);
+}
+
+function zeichneKnotenaktionen(box) {
+    const {id,x,y,width,height} = box;
+    zeichneAktion(id,"bearbeiten","Bearbeiten (E)",x+11,y-8);
+    zeichneAktion(id,"loeschen","Ast löschen (Entf)",x+width-11,y-8);
+    if (!istErgaenzung(box)) zeichneAktion(id,"kind","Kind hinzufügen (C)",x+width/2,y+height+6);
+}
+
+function zeichneAktion(id,aktion,titel,x,y) {
+    const tasteDomElement = svg("g",{"data-aktion":aktion,"data-ziel":id,role:"button",tabindex:0,
+        "aria-label":titel,transform:`translate(${x} ${y})`},zeichnungDomElement);
+    svg("title",{},tasteDomElement).textContent = titel;
+    svg("circle",{r:11},tasteDomElement);
+    svg("use",{href:`#zeichen-${aktion}`},tasteDomElement);
 }
 
 function zeichneBereiche(board) {
@@ -175,7 +202,7 @@ function zeichneMarke(marke) {
     } else beschrifte(gruppeDomElement,marke.lines,cx,cy,"notiz");
 }
 
-function zeichneFaltung(knotenDomElement,box,geschlossen) {
+function zeichneFaltung(knotenDomElement,box,geschlossen,editieren) {
     let aktion = "Nachfolger einklappen";
     if (geschlossen) aktion = "Nachfolger ausklappen";
     knotenDomElement.setAttribute("role","button");
@@ -186,6 +213,7 @@ function zeichneFaltung(knotenDomElement,box,geschlossen) {
     const x = box.x+box.width/2;
     const y = box.y+box.height+16;
     const zeichenDomElement = svg("g",{class:"faltzeichen"},knotenDomElement);
+    if (editieren) zeichenDomElement.setAttribute("transform",`translate(${x-27} ${y-10}) scale(.55) translate(${-x} ${-y})`);
     svg("rect",{x:x-21,y:y-12,width:42,height:24,rx:9,fill:"#5545c9"},zeichenDomElement);
     svg("text",{x,y:y-4},zeichenDomElement).textContent = "...";
 }

@@ -5,6 +5,15 @@ import {struktur} from "../layout/baum.mjs";
 import {wirkungsnetz} from "../layout/netz.mjs";
 import {istErgaenzung} from "../layout/platz.mjs";
 
+export function eindeutigeEltern(board) {
+    if (!istNetz(board)) return struktur(board).eltern;
+    const eltern = new Map();
+    for (const [id,ziele] of wirkungsnetz(board).ziele) {
+        if (ziele.length===1) eltern.set(id,ziele[0]);
+    }
+    return eltern;
+}
+
 export function vorgabeKlasse(board,eltern) {
     if (istNetz(board)) return profil(board.treeType).classes[0].id;
     if (!istZielbaum(board)) return "";

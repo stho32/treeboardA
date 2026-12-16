@@ -1,0 +1,217 @@
+"use strict";
+import {kindAnfuegen,astLoeschen,eindeutigeEltern,vorgabeKlasse} from "./board/ast.mjs";
+import {klassenangebot,nummernvorgabe,naechsteNummer,editKennung} from "./board/klassen.mjs";
+import {istZielbaum} from "./board/profile.mjs";
+import {istErgaenzung} from "./platz.mjs";
+import {neueId} from "./browser.mjs";
+
+const feld = id=>document.getElementById(id);
+const menueDomElement = feld("knotenmenue");
+const dialogDomElement = feld("knotenDialog");
+let zugriff;
+
+export function bindeEditmodus(kontext) {
+    zugriff = kontext;
+    const zeichnungDomElement = feld("zeichnung");
+    zeichnungDomElement.addEventListener("click",ereignis=>{
+        const tasteDomElement = ereignis.target.closest("[data-aktion]");
+        if (tasteDomElement) knotenaktion(tasteDomElement.dataset.aktion,tasteDomElement.dataset.ziel);
+    });
+    zeichnungDomElement.addEventListener("keydown",tastatur);
+    zeichnungDomElement.addEventListener("contextmenu",zeigeMenue);
+    menueDomElement.onkeydown = navigiereMenue;
+    feld("knotenAbbrechen").onclick = ()=>dialogDomElement.close();
+    dialogDomElement.onkeydown = ereignis=>{
+        if (ereignis.key!=="Enter" || ereignis.shiftKey || ereignis.isComposing) return;
+        if (ereignis.target!==feld("knotenText") && !ereignis.ctrlKey && !ereignis.metaKey) return;
+        ereignis.preventDefault();
+        ereignis.stopPropagation();
+        if (!ereignis.repeat) feld("knotenFormular").requestSubmit();
+    };
+}
+
+function tastatur(ereignis) {
+    if (!zugriff.lesen() || ereignis.ctrlKey || ereignis.metaKey || ereignis.altKey || ereignis.isComposing) return;
+    const {id,ziel,aktion} = ereignis.target.dataset;
+    let befehl;
+    if (aktion && ["Enter"," "].includes(ereignis.key)) befehl = aktion;
+    if (ereignis.target.hasAttribute("data-knoten")) {
+        const kuerzel = {e:"bearbeiten",c:"kind",delete:"loeschen"};
+        befehl = kuerzel[ereignis.key.toLowerCase()];
+    }
+    if (!befehl) return;
+    ereignis.preventDefault();
+    if (!ereignis.repeat) knotenaktion(befehl,id || ziel);
+}
+
+function zeigeMenue(ereignis) {
+    const board = zugriff.lesen();
+    const knotenDomElement = ereignis.target.closest("[data-knoten]");
+    if (!board || !knotenDomElement) return;
+    ereignis.preventDefault();
+    const id = knotenDomElement.dataset.id;
+    const box = board.nodes.find(n=>n.id===id);
+    const darfAnfuegen = !istErgaenzung(box);
+    menueDomElement.querySelector("[data-aktion=kind]").hidden = !darfAnfuegen;
+    menueDomElement.querySelector("[data-aktion=loesung]").hidden = !darfAnfuegen || !istZielbaum(board);
+    menueDomElement.onclick = ereignis=>{
+        const tasteDomElement = ereignis.target.closest("button");
+        if (!tasteDomElement) return;
+        menueDomElement.hidePopover();
+        knotenaktion(tasteDomElement.dataset.aktion,id);
+    };
+    knotenDomElement.focus({preventScroll:true});
+    menueDomElement.showPopover();
+    const {width,height} = menueDomElement.getBoundingClientRect();
+    menueDomElement.style.left = Math.max(0,Math.min(ereignis.clientX,innerWidth-width-8))+"px";
+    menueDomElement.style.top = Math.max(0,Math.min(ereignis.clientY,innerHeight-height-8))+"px";
+    menueDomElement.querySelector("button").focus();
+}
+
+function navigiereMenue(ereignis) {
+    if (!["ArrowUp","ArrowDown"].includes(ereignis.key)) return;
+    ereignis.preventDefault();
+    const tasten = [...menueDomElement.querySelectorAll("button:not([hidden])")];
+    let schritt = 1;
+    if (ereignis.key==="ArrowUp") schritt = -1;
+    tasten[(tasten.indexOf(ereignis.target)+schritt+tasten.length)%tasten.length].focus();
+}
+
+export function knotenaktion(aktion,id) {
+    const board = zugriff.lesen();
+    if (!board) return;
+    const box = board.nodes.find(n=>n.id===id);
+    if (!box && aktion!=="anfang") return;
+    if (aktion==="loeschen") {
+        try {
+            const {operations,elternId} = astLoeschen(board,id);
+            uebernehme(operations,id,elternId);
+        } catch (fehler) {
+            feld("hinweis").textContent = fehler.message;
+        }
+        return;
+    }
+    if (aktion==="kind" && istErgaenzung(box)) return;
+    let eltern = box;
+    if (aktion==="bearbeiten") {
+        const elternId = eindeutigeEltern(board).get(id);
+        eltern = board.nodes.find(n=>n.id===elternId);
+    }
+    oeffneDialog(aktion,board,box,eltern);
+}
+
+function oeffneDialog(aktion,board,box,eltern) {
+    const titel = {anfang:"Erste Aussage erstellen",bearbeiten:"Knoten bearbeiten",kind:"Kind hinzufügen",
+        loesung:"Lösung hinzufügen"};
+    feld("knotenTitel").textContent = titel[aktion];
+    feld("knotenFehler").textContent = "";
+    feld("knotenBezug").textContent = "";
+    const textDomElement = feld("knotenText");
+    textDomElement.value = "";
+    if (aktion==="bearbeiten") {
+        feld("knotenBezug").textContent = box.label || "";
+        textDomElement.value = box.text;
+    } else if (box) feld("knotenBezug").textContent = [box.label,box.text].filter(Boolean).join(" · ");
+    const leseKennung = bindeKennung(board,aktion,box,eltern);
+    feld("knotenFormular").onsubmit = ereignis=>{
+        ereignis.preventDefault();
+        try {
+            if (board!==zugriff.lesen()) throw Error("Board geändert. Dialog neu öffnen.");
+            const text = textDomElement.value.trim();
+            if (!text) throw Error("Bitte einen Text eingeben.");
+            const {operations,fokus} = aenderung(aktion,board,box,eltern,text,leseKennung());
+            uebernehme(operations,box?.id,fokus);
+        } catch (fehler) {
+            feld("knotenFehler").textContent = fehler.message;
+        }
+    };
+    dialogDomElement.showModal();
+    textDomElement.select();
+}
+
+function bindeKennung(board,aktion,box,eltern) {
+    const angebot = klassenangebot(board);
+    const klasseDomElement = feld("knotenKlasse");
+    const kreisDomElement = feld("knotenKreis");
+    const nummerDomElement = feld("knotenNummer");
+    const start = anfangsklasse(board,aktion,box,eltern);
+    klasseDomElement.replaceChildren();
+    if (!start) klasseDomElement.add(new Option("Ohne Typ",""));
+    for (const {id,name} of angebot.classes) {
+        if (aktion!=="bearbeiten" && istErgaenzung({classId:id}) && id!==start) continue;
+        klasseDomElement.add(new Option(name,id));
+    }
+    klasseDomElement.value = start;
+    klasseDomElement.disabled = aktion==="loesung";
+    kreisDomElement.replaceChildren(...angebot.numberRanges.map(k=>new Option(k.prefix,k.id)));
+    let manuell;
+    klasseDomElement.onchange = waehleStandardkreis;
+    kreisDomElement.onchange = ()=>zeigeVorschlag(kreisDomElement.value);
+    nummerDomElement.oninput = ()=>{
+        manuell = nummerDomElement.value!=="";
+        feld("knotenFehler").textContent = "";
+    };
+    waehleStandardkreis();
+    return ()=>{
+        const kennung = {classId:klasseDomElement.value,numberRangeId:kreisDomElement.value};
+        if (manuell) kennung.number = nummerDomElement.valueAsNumber;
+        return kennung;
+    };
+
+    function waehleStandardkreis() {
+        let kreis;
+        if (aktion==="bearbeiten" && klasseDomElement.value===box.classId) kreis = box.numberRangeId;
+        zeigeVorschlag(kreis);
+    }
+
+    function zeigeVorschlag(numberRangeId) {
+        feld("knotenFehler").textContent = "";
+        const classId = klasseDomElement.value;
+        kreisDomElement.disabled = nummerDomElement.disabled = !classId;
+        if (!classId) {
+            manuell = false;
+            kreisDomElement.value = nummerDomElement.value = nummerDomElement.placeholder = "";
+            feld("knotenVorschlag").textContent = "";
+            return;
+        }
+        const {kreis,ab} = nummernvorgabe(angebot,classId,numberRangeId,eltern);
+        kreisDomElement.value = kreis.id;
+        manuell = aktion==="bearbeiten" && box.numberRangeId===kreis.id;
+        nummerDomElement.value = nummerDomElement.placeholder = "";
+        if (manuell) nummerDomElement.value = box.number;
+        try {
+            const nummer = naechsteNummer(board,kreis,ab);
+            nummerDomElement.placeholder = nummer;
+            if (!manuell) nummerDomElement.value = nummer;
+            feld("knotenVorschlag").textContent = `Automatisch bei leerem Feld: ${nummer}`;
+        } catch (fehler) {
+            feld("knotenVorschlag").textContent = fehler.message;
+        }
+    }
+}
+
+function anfangsklasse(board,aktion,box,eltern) {
+    if (aktion==="bearbeiten") return box.classId || "";
+    if (aktion==="loesung") return "solution";
+    return vorgabeKlasse(board,eltern);
+}
+
+function aenderung(aktion,board,box,eltern,text,eingabe) {
+    if (aktion==="bearbeiten") {
+        const kennung = editKennung(board,eingabe,eltern,box);
+        return {operations:[{op:"update",id:box.id,text,...kennung}],fokus:box.id};
+    }
+    const id = neueId();
+    if (aktion==="anfang") {
+        const kennung = editKennung(board,eingabe);
+        return {operations:[{op:"addNode",id,text,...kennung}],fokus:id};
+    }
+    const daten = {id,kantenId:neueId(),text,...eingabe};
+    return {operations:kindAnfuegen(board,box.id,daten),fokus:id};
+}
+
+function uebernehme(operations,vorher,nachher) {
+    zugriff.anwenden(operations,{vorher,nachher});
+    dialogDomElement.close();
+    zugriff.zentriere(nachher);
+}

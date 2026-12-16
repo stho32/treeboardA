@@ -19,6 +19,8 @@ let url;
 let pfad;
 const lesen = ()=>JSON.parse(readFileSync(pfad,"utf8"));
 const gespeichert = ()=>seite.locator("#status").filter({hasText:/^Gespeichert$/}).waitFor({state:"attached"});
+const fokussierterKnoten = seite.locator("#zeichnung [data-knoten]:focus");
+const fokus = ()=>fokussierterKnoten.getAttribute("data-id");
 async function druckansicht() {
     await seite.click("#hauptmenue");
     await seite.click("#druckansicht");
@@ -643,7 +645,6 @@ async function informationsebenen() {
     await zielnote.filter({hasText:"2,3"}).waitFor();
     assert.equal(lesen().assessments[0].entries[0].value,2.3);
     await seite.locator("#bewertung").waitFor({state:"hidden"});
-    const fokus = ()=>seite.evaluate(()=>document.activeElement.dataset.id);
     assert.equal(await fokus(),"a");
     await seite.keyboard.press("ArrowUp");
     assert.equal(await fokus(),"GOAL");
@@ -684,6 +685,211 @@ async function informationsebenen() {
     assert.deepEqual(neu.assessments[0].entries,[]);
     assert.deepEqual(await seite.locator("#zeichnung [data-ebene=lagebild] text").allTextContents(),["–","–"]);
     assert.equal(await seite.locator("#zeichnung .grundtext").count(),0);
+}
+
+async function editmodus() {
+    await starte("Edit-Modus");
+    const anfang = await post("changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"goalTree",id:"t"},
+        {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",
+            entries:[{targetId:"t:condition1",value:2,note:"Geprüft"}]}
+    ]});
+    await seite.goto(url+"/");
+    const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="${id}"]`);
+    const aktion = (id,name)=>seite.locator(`#zeichnung [data-ziel="${id}"][data-aktion="${name}"]`);
+    const eingabe = seite.getByRole("dialog").getByRole("textbox");
+    const lagebild = "#ebenenleiste input";
+    const ziel = knoten("t:goal");
+    const links = knoten("t:factor1");
+    const zoom = ()=>seite.textContent("#zoom");
+    async function erwarteMitte(id) {
+        assert.equal(await fokus(),id);
+        const boxRect = await knoten(id).locator(":scope > :first-child").boundingBox();
+        const {width,height} = seite.viewportSize();
+        assert(Math.abs(boxRect.x+boxRect.width/2-width/2)<1);
+        assert(Math.abs(boxRect.y+boxRect.height/2-height/2)<1);
+        assert.equal(await zoom(),massstab);
+    }
+
+    await links.click();
+    assert.equal(await knoten("t:condition1").count(),0);
+    await menueaktion(lagebild);
+    assert(await seite.isVisible("#lagetitel"));
+    await menueaktion("#edit");
+    assert(!await seite.isChecked(lagebild));
+    assert(!await seite.isVisible("#lagetitel"));
+    assert.equal(await seite.locator("#zeichnung [data-ebene=lagebild]").count(),0);
+    await menueaktion("#groesser");
+    const massstab = await zoom();
+    await links.click();
+    assert.equal(await fokus(),"t:factor1");
+    assert.equal(await knoten("t:condition1").count(),0);
+    await seite.keyboard.press("ArrowUp");
+    assert.equal(await fokus(),"t:goal");
+    await seite.keyboard.press("e");
+    await eingabe.fill("Verwerfen");
+    await eingabe.press("Escape");
+    assert.deepEqual(lesen(),baumdaten(anfang));
+
+    await aktion("t:goal","bearbeiten").click();
+    const kurz = await ziel.boundingBox();
+    await eingabe.fill("Das Team kann die gemeinsam entwickelte Software jederzeit sicher ändern");
+    await eingabe.press("Control+Enter");
+    await gespeichert();
+    assert((await ziel.boundingBox()).height>kurz.height);
+    assert.equal(lesen().nodes[0].text,"Das Team kann die gemeinsam entwickelte Software jederzeit sicher ändern");
+    await erwarteMitte("t:goal");
+
+    await aktion("t:factor1","kind").click();
+    await eingabe.fill("Dokumentation");
+    await eingabe.press("Enter");
+    await gespeichert();
+    const kind = lesen().nodes.at(-1);
+    assert.equal(kind.label,"NC 102");
+    assert.equal(lesen().edges.at(-1).to,"t:factor1");
+    assert(await knoten("t:condition1").isVisible());
+    await erwarteMitte(kind.id);
+    await seite.keyboard.press("c");
+    await eingabe.fill("Beispiele");
+    await eingabe.press("Enter");
+    await gespeichert();
+    const enkel = lesen().nodes.at(-1);
+    assert.equal(lesen().edges.at(-1).to,kind.id);
+    await erwarteMitte(enkel.id);
+
+    await knoten(kind.id).click({button:"right"});
+    await seite.getByText("Lösung hinzufügen",{exact:true}).click();
+    await eingabe.fill("Glossar im Team erstellen");
+    await eingabe.press("Enter");
+    await gespeichert();
+    const vorher = lesen();
+    const loesung = vorher.nodes.at(-1);
+    assert.equal(loesung.classId,"solution");
+    assert.equal(vorher.edges.at(-1).role,"reference");
+    assert.equal(vorher.edges.at(-1).to,kind.id);
+    const trennlinie = Number(await seite.locator("#zeichnung .trennlinie").getAttribute("y1"));
+    assert(await knoten(loesung.id).evaluate(g=>g.getBBox().y)>trennlinie);
+    assert.equal(await aktion(loesung.id,"kind").count(),0);
+    await erwarteMitte(loesung.id);
+    await druckansicht();
+    assert(await seite.locator(`#seiten [data-knoten][data-id="${loesung.id}"]`).isVisible());
+    assert.equal(await seite.locator("#seiten [data-aktion]").count(),0);
+    await seite.click("#zurueckZumBoard");
+
+    await knoten(kind.id).click();
+    await seite.keyboard.press("Delete");
+    await gespeichert();
+    assert.deepEqual(lesen().nodes,vorher.nodes.slice(0,-3));
+    await erwarteMitte("t:factor1");
+    await seite.keyboard.press("Control+z");
+    await gespeichert();
+    assert.deepEqual(lesen(),{...vorher,revision:vorher.revision+2});
+    await erwarteMitte(kind.id);
+    await seite.click("#vor");
+    await gespeichert();
+    assert.deepEqual(lesen().nodes,vorher.nodes.slice(0,-3));
+    await erwarteMitte("t:factor1");
+    await seite.click("#zurueck");
+    await gespeichert();
+    await erwarteMitte(kind.id);
+
+    await menueaktion(lagebild);
+    assert(!await seite.isChecked("#edit"));
+    assert.equal(await seite.locator("#zeichnung [data-aktion]").count(),0);
+    await links.press("Delete");
+    await links.press("c");
+    assert(!await eingabe.count());
+    await menueaktion(lagebild);
+    await links.click();
+    assert.equal(await knoten(kind.id).count(),0);
+    await menueaktion("#edit");
+    assert(await links.locator(".faltzeichen").isVisible());
+    await aktion("t:factor1","loeschen").click();
+    await gespeichert();
+    await erwarteMitte("t:goal");
+    await seite.reload();
+    await gespeichert();
+    assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),3);
+    assert.deepEqual(lesen().nodes.map(n=>n.id),["t:goal","t:factor2","t:condition2"]);
+    assert.deepEqual(lesen().assessments[0].entries,[]);
+    console.log("Edit-Modus: Moduswechsel, Knotentasten, Tastatur, Lösungen, ganzer Ast und Rückgängig bestanden.");
+}
+
+async function zielErsetzen() {
+    await starte("Zielbaum ohne Profil");
+    const alt = await post("changes",{baseRevision:0,operations:[{op:"addNode",id:"GOAL",text:"Altes Ziel"}]});
+    assert.equal(alt.treeType,undefined);
+    await seite.goto(url+"/");
+    await menueaktion("#edit");
+    await seite.locator('#zeichnung [data-id="GOAL"]').click({button:"right"});
+    await seite.locator("#knotenmenue").getByText("Ast löschen").click();
+    await gespeichert();
+    assert.deepEqual(lesen().nodes,[]);
+
+    await seite.reload();
+    await menueaktion("#edit");
+    await seite.click("#anfang");
+    await seite.fill("#knotenText","Neues Ziel");
+    await seite.press("#knotenText","Enter");
+    await gespeichert();
+    const ziel = lesen().nodes[0];
+    assert.equal(ziel.classId,"goal");
+    assert.equal(await fokus(),ziel.id);
+    await seite.keyboard.press("c");
+    await seite.fill("#knotenText","Alle Kunden erhalten eine Antwort");
+    await seite.press("#knotenText","Enter");
+    await gespeichert();
+    const neu = lesen();
+    assert.equal(neu.nodes[1].classId,"factor");
+    assert.equal(neu.edges[0].to,ziel.id);
+}
+
+async function editmodusMitLiveAenderungen() {
+    await starte("Edit-Modus im Netz");
+    const basis = await post("changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"prerequisiteTree",id:"t"}
+    ]});
+    await seite.goto(url+"/");
+    await menueaktion("#edit");
+    const ziel = seite.locator('#zeichnung [data-id="t:target"]');
+    await ziel.click({button:"right"});
+    const menue = seite.locator("#knotenmenue");
+    assert(await menue.isVisible());
+    assert(!await menue.getByText("Lösung hinzufügen").isVisible());
+    await menue.getByText("Kind hinzufügen").click();
+    await seite.selectOption("#knotenKlasse","obstacle");
+    await seite.fill("#knotenText","Freigabe fehlt");
+    await seite.click("#knotenSpeichern");
+    await gespeichert();
+    const neu = lesen();
+    assert.equal(neu.revision,basis.revision+1);
+    assert.equal(neu.nodes.at(-1).classId,"obstacle");
+    assert.equal(neu.edges.at(-1).type,"line");
+    assert.equal(neu.edges.at(-1).to,"t:target");
+
+    await ziel.press("e");
+    await seite.fill("#knotenText","Lokale Eingabe");
+    const fremd = await post("changes",{baseRevision:neu.revision,operations:[
+        {op:"update",id:"t:target",text:"Anderes Ziel"}
+    ]});
+    await ziel.getByText("Anderes Ziel").waitFor();
+    await seite.click("#knotenSpeichern");
+    assert.match(await seite.textContent("#knotenFehler"),/Board geändert/);
+    assert.equal(await seite.inputValue("#knotenText"),"Lokale Eingabe");
+    await seite.keyboard.press("Escape");
+    assert(await seite.isDisabled("#zurueck"));
+    assert.deepEqual(lesen(),baumdaten(fremd));
+
+    const vorschau = await post("changes",{mode:"preview",baseRevision:fremd.revision,operations:[
+        {op:"update",id:"t:target",text:"Vorschlag"}
+    ]});
+    await ziel.getByText("Vorschlag").waitFor();
+    assert.equal(await seite.locator("#zeichnung [data-aktion]").count(),0);
+    await ziel.press("Delete");
+    await post("changes",{mode:"discard",previewId:vorschau.previewId});
+    await ziel.getByText("Anderes Ziel").waitFor();
+    assert(await seite.isVisible('#zeichnung [data-aktion=kind][data-ziel="t:target"]'));
+    assert.deepEqual(lesen(),baumdaten(fremd));
 }
 
 async function ergaenzungsbereich() {
@@ -855,6 +1061,9 @@ async function baumprofile() {
 }
 
 try {
+    await editmodus();
+    await zielErsetzen();
+    await editmodusMitLiveAenderungen();
     await layoutvorgaben();
     await zeichnungNachNeustart();
     await baumprofile();

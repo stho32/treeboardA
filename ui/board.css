@@ -28,7 +28,7 @@ nav button{width:42px;height:42px}
 #leer{top:45%;text-align:center;pointer-events:none;width:min(90%,420px)}
 h1{font-size:23px;margin:0;letter-spacing:-.7px}
 p{color:#626d84;margin:8px 0 20px}
-#anfang{background:#5545c9;color:white;margin:auto;padding:0 17px;pointer-events:auto}
+#anfang{background:#5545c9;color:white;margin:16px auto 0;padding:0 17px;pointer-events:auto}
 #anfang:hover{background:#4938b6}
 aside{right:18px;top:94px;width:232px;max-height:calc(100% - 180px);overflow:auto}
 aside.leiste{display:grid;gap:14px;padding:16px}
@@ -45,7 +45,7 @@ footer{bottom:18px;left:18px}
 #fehler button{background:#fff3f4}
 #hauptmenue,#api{top:18px;right:18px}
 #hauptmenue{width:44px;height:44px;justify-content:center}
-body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste),body.betrachter header,#api[popover]:not(:popover-open){display:none}
+body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste,#editwahl),body.betrachter:not(.editieren) header,.leiste[popover]:not(:popover-open){display:none}
 #api:popover-open{inset:70px 18px auto auto;margin:0;width:min(278px,94vw);max-height:calc(100dvh - 84px);overflow:auto;flex-direction:column;align-items:stretch;color:inherit;padding:10px;gap:2px;box-shadow:0 10px 38px #24304a26}
 #dateiname{padding:6px 10px 12px;overflow-wrap:anywhere}
 #ansichtsoptionen{border-block:1px solid #e4e7ef;padding:6px 0;margin-bottom:4px}
@@ -57,9 +57,10 @@ body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste
 #api a{color:#5545c9}
 #freigabe{gap:8px}
 #freigabe svg{width:19px;height:19px}
+#knotenmenue kbd{margin-left:auto;font:12px system-ui;color:#596580}
 body:not(.betrachter) :is(#freigabe) :is(span,kbd){display:none}
 #verbindung{left:18px;top:18px;color:#a7293d}
-body:not(.betrachter) #verbindung{top:auto;bottom:80px}
+body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80px}
 #lan :is(input,select){width:75%;min-width:0}
 #lan button{display:inline-flex;padding:6px 12px}
 #lan :is(#freigeben,#linkKopieren){background:#5141c7;color:white}
@@ -102,16 +103,45 @@ body.betrachter #hinweis{bottom:76px}
 }
 #querwahl{gap:7px;padding:0 10px}
 #querwahl input{width:auto;accent-color:#5545c9}
-body.lesen nav,body.lesen #aktionen,body.lesen header button{display:none}
-body.betrachter :is(#bildschirm,#anfang,aside),body:not(.betrachter) :is(#lagetitel,#druckansicht){display:none}
+body.lesen nav,body.lesen #aktionen,body.lesen:not(.editieren) header button{display:none}
+body.betrachter :is(#bildschirm,aside),body.betrachter:not(.editieren) #anfang,body:not(.betrachter) :is(#lagetitel,#druckansicht){display:none}
 #lagetitel{pointer-events:none;top:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:10px 18px;text-align:center;font-size:18px;line-height:1.2;letter-spacing:-.3px}
 body:has(#druck:not([hidden])) :is(#lagetitel,#ebenen,#api,#hauptmenue,#ebenenleiste){display:none}
 #ebenenleiste{display:flex;align-items:center;padding:0 10px 4px}
 #ebenenleiste button{padding:0;color:#5141c7}
-#ebenenleiste label{flex:1;justify-content:flex-start;gap:7px;cursor:pointer;padding:8px 0;font-size:14px}
-#ebenenleiste input{width:auto;accent-color:#5545c9}
-#ebenenleiste label:has(:checked){color:#5141c7}
-#ebenenleiste label:has(:disabled){color:#788399;cursor:default}
+#ebenenleiste label,#editwahl{display:flex;flex:1;justify-content:flex-start;gap:7px;cursor:pointer;padding:8px 0;font-size:14px}
+#editwahl{padding-inline:10px}
+#ebenenleiste input,#editwahl input{width:auto;accent-color:#5545c9}
+#ebenenleiste label:has(:checked),#editwahl:has(:checked){color:#5141c7}
+#ebenenleiste label:has(:disabled),#editwahl:has(:disabled){color:#788399;cursor:default}
+body:not(.editieren) #editTitel,body.editieren #name,body:not(.betrachter) #leer p,body.editieren #leer p{display:none}
+body.editieren header div{max-width:none}
+#editTitel{color:#5141c7}
+#zeichnung [data-aktion]{cursor:pointer;color:#5141c7;outline:none}
+#zeichnung [data-aktion=loeschen],#knotenmenue [data-aktion=loeschen],#knotenFehler{color:#b03141}
+#zeichnung [data-aktion] circle{fill:white;stroke:currentColor;stroke-width:1.5}
+#zeichnung [data-aktion] use{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#zeichnung [data-aktion]:is(:focus,:hover) circle{fill:currentColor;stroke-width:3}
+#zeichnung [data-aktion]:is(:focus,:hover) use{stroke:white}
+#knotenmenue{inset:auto;margin:0;flex-direction:column;align-items:stretch;gap:2px;color:inherit;width:min(258px,96vw);box-shadow:0 10px 38px #24304a26}
+#knotenmenue button{display:flex;gap:9px;padding:0 10px}
+#knotenmenue [data-aktion=loeschen]:hover{background:#fff3f4}
+#knotenDialog h2{margin-bottom:4px}
+#knotenBezug{color:#5141c7;overflow-wrap:anywhere;max-height:4.4em;overflow:auto;margin-bottom:16px}
+#knotenDialog textarea{width:100%;outline-color:#5545c9}
+#knotenTasten,#knotenVorschlag{color:#596580;font-size:12px}
+#knotenKennung{display:grid;grid-template-columns:minmax(0,1fr) 120px 96px;gap:10px;margin:16px 0 6px}
+#knotenKennung label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0}
+#knotenKennung :is(select,input){width:100%;height:38px;outline-color:#5545c9}
+#knotenKennung :disabled{background:#f5f6fa}
+#knotenFehler:not(:empty){margin-top:10px;overflow-wrap:anywhere}
+#knotenDialog .abschluss{flex-wrap:wrap}
+#knotenSpeichern{background:#5141c7;color:white;padding:6px 15px}
+@media(max-width:480px){
+ #knotenKennung{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #knotenKennung label:first-child{grid-column:1/-1}
+ #knotenDialog{padding:16px}
+}
 #zeichnung text.grundtext,.papier text.grundtext{font-size:13px;font-weight:400;fill:#344155}
 #zeichnung .ziel text.grundtext,.papier .ziel text.grundtext{font-weight:400}
 .vorgaenger{--richtung:#006cae}
@@ -127,6 +157,7 @@ body:has(#druck:not([hidden])) :is(#lagetitel,#ebenen,#api,#hauptmenue,#ebenenle
  #lagetitel{top:58px;padding:6px 12px;font-size:16px}
 }
 body.lesen #zeichnung [data-id]{cursor:grab}
+body.betrachter #flaeche{touch-action:pinch-zoom}
 body.lesen #zeichnung [data-knoten][role=button]{cursor:pointer}
 #zeichnung .faltzeichen text,.papier .faltzeichen text{font-size:21px;font-weight:700;fill:white;letter-spacing:1px;text-rendering:geometricPrecision}
 #zeichnung [data-knoten].ziel text,.papier [data-knoten].ziel text{font-weight:700}

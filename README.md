@@ -19,7 +19,7 @@ Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt d
 2. **Link kopieren** und auf dem zweiten Rechner öffnen. Alle Geräte im gewählten IPv4-Subnetz haben dieselben Rechte wie der lokale Rechner. Änderungen und Vorschauen erscheinen auf beiden Rechnern live.
 3. **Freigabe beenden** trennt die LAN-Verbindungen. Das geht von beiden Rechnern aus. Die lokale Sitzung läuft weiter.
 
-Die Datei liegt weiterhin auf dem Rechner, auf dem Treeboard läuft.
+Im Hauptmenü schaltet **Edit-Modus** die direkte Bearbeitung des Baums ein. Im Goal Tree öffnet der **Stift neben Lagebild** den Dialog für Stichtag und Skala. Die Datei liegt weiterhin auf dem Rechner, auf dem Treeboard läuft.
 
 Die Freigabe gilt für den laufenden Prozess. Für einen Neustart mit derselben Adresse die private IPv4-Adresse des Rechners und den Port angeben, zum Beispiel:
 
@@ -77,8 +77,27 @@ Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Tex
 
 - **Betrachten:** Ziehen verschiebt den Ausschnitt, das Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.
 - **Lagebild (nur Goal Tree):** Mit dem Stift im Menü einen Stichtag und eine Skala festlegen. Bei aktivierter Checkbox öffnen Klick oder Enter die Bewertung. Pfeiltasten bewegen den Fokus, Strg+Pfeiltaste speichert und öffnet die nächste Box in dieser Richtung. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
-- **Bearbeiten:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
+- **Edit-Modus:** Im Hauptmenü aktivieren. Edit und Lagebild schließen einander aus. Sind beide Häkchen aus, ist der normale Modus aktiv.
+- **Zeichenwerkzeuge:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
 - **Automatisieren:** Im Menü die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.
+
+### Knoten im Edit-Modus bearbeiten
+
+Knoten anklicken oder mit den Pfeiltasten auswählen. Rechtsklick öffnet das Knotenmenü.
+
+| Bedienung | Taste | Aktion |
+|---|---|---|
+| Stift oben links | `E` | Text, Knotentyp, Nummernkreis und Nummer bearbeiten |
+| Plus unten | `C` | Kind mit Verbindung zum gewählten Knoten anlegen |
+| Kreuz oben rechts | `Entf` | Den ganzen Ast einschließlich eingeklappter Nachfolger löschen |
+
+`Strg+Enter` speichert aus jedem Feld, im Textfeld genügt `Enter`. `Umschalt+Enter` fügt eine neue Zeile ein, `Esc` bricht ab. Nach jeder Änderung ordnet sich der Baum neu an. Der bearbeitete oder neue Knoten rückt bei gleichem Zoom in die Mitte, nach dem Löschen der Elternknoten. `Strg+Z` macht den gesamten Schritt rückgängig, `Strg+Y` wiederholt ihn.
+
+**Nummerierung:** Nur wenn Elternknoten und Kind denselben Knotentyp haben, übernimmt das Kind den Nummernkreis des Elternknotens und erhält die erste freie Nummer oberhalb der Elternnummer. Sind `NC #314` und `NC #315` belegt, schlägt Treeboard unter `NC #313` also `NC #316` vor. Bei anderem Typ gilt der eigene Nummernkreis des Kindes.
+
+Du kannst den Vorschlag überschreiben oder das Nummernfeld für die automatische Vergabe leeren. Jede Nummer darf im gewählten Kreis nur einmal vorkommen, auch in eingeklappten Ästen. Neue NC-Nummern beginnen bei 100. Ältere kleinere Kennungen bleiben beim Bearbeiten erhalten.
+
+Im Goal Tree erzeugt das Plus am Ziel einen Erfolgsfaktor, darunter eine Bedingung. **Rechtsklick → Lösung hinzufügen** setzt eine Lösung unter die gestrichelte Linie und verbindet sie über einen gepunkteten Bezug. Lösungen zählen bei der Bewertung nicht als Kinder. Beim Löschen eines Astes entfällt eine Lösung erst mit ihrem letzten Bezug. Querverbindungen ziehen keine fremden Äste in die Löschung ein.
 
 ## Tests
 
