@@ -430,11 +430,12 @@ async function speichereDialogbewertung(board,id,bewertung) {
     }
 }
 
-export function speichereBewertung(board,id,bewertung) {
+export async function speichereBewertung(board,id,bewertung) {
     const stand = board.assessments[0];
     const bisher = stand.entries.find(e=>e.targetId===id);
+    if (bewertung.value==null && bisher?.value==null && bewertung.note===undefined) return board;
     const eintrag = {...bisher,targetId:id,...bewertung,checked:stand.date};
-    if (struktur(board).kinder.get(id).length) eintrag.graded = eintrag.value!=null;
+    if (bisher?.graded || struktur(board).kinder.get(id).length) eintrag.graded = eintrag.value!=null;
     const entries = stand.entries.filter(e=>e.targetId!==id);
     entries.push(eintrag);
     return sendeAenderung(board.revision,{op:"update",id:stand.id,entries});

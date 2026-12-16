@@ -462,7 +462,7 @@ function aktualisiere() {
         if (ruecklaeufe===1) hinweis = "Eine Querverbindung mit Rücklauf";
         if (ruecklaeufe>1) hinweis = `${ruecklaeufe} Querverbindungen mit Rücklauf`;
     }
-    if (sichtbar.bewerten) hinweis = "Pfeiltasten: navigieren · 1–6: Note setzen · Enter oder Klick: Details";
+    if (sichtbar.bewerten) hinweis = "Pfeiltasten: navigieren · 1–6: Note setzen · 0: Note zurücksetzen · Enter oder Klick: Details";
     if (sichtbar.editieren) hinweis = "E: Bearbeiten · C: Kind · N: Nachbar · Entf: Ast löschen · Rechtsklick: Menü";
     feld("hinweis").textContent = hinweis;
 }
@@ -940,9 +940,9 @@ function zeigeNachbarn(id) {
 function navigiereBaum(ereignis) {
     if (ereignis.altKey || ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey || ereignis.isComposing) return;
     if (ereignis.target.closest("input:not([type=checkbox]),textarea,select,[contenteditable]")) return;
-    if (sichtbar.bewerten && /^[1-6]$/.test(ereignis.key) && ereignis.target.matches("#zeichnung [data-knoten]:focus")) {
+    if (sichtbar.bewerten && /^[0-6]$/.test(ereignis.key) && ereignis.target.matches("#zeichnung [data-knoten]:focus")) {
         ereignis.preventDefault();
-        if (!ereignis.repeat) benoteDirekt(ereignis.target.dataset.id,Number(ereignis.key));
+        if (!ereignis.repeat) benoteDirekt(ereignis.target.dataset.id,ereignis.key);
         return;
     }
     if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(ereignis.key)) return;
@@ -1004,7 +1004,9 @@ function fokussiereKnoten(id) {
     zeigeAnsicht();
 }
 
-function benoteDirekt(id,value) {
+function benoteDirekt(id,taste) {
+    let value;
+    if (taste!=="0") value = Number(taste);
     offeneNoten.push({id,value});
     if (!notenspeicherung) notenspeicherung = speichereDirektnoten().finally(()=>{notenspeicherung = undefined;});
 }
@@ -1022,7 +1024,7 @@ async function speichereDirektnoten() {
             uebernimmBewertung(grundlage);
         }
     } catch (fehler) {
-        const ausstehend = offeneNoten.map(n=>`${n.id}: ${n.value}`).join(" · ");
+        const ausstehend = offeneNoten.map(n=>`${n.id}: ${n.value || "zurücksetzen"}`).join(" · ");
         fehlerDomElement.textContent = `Nicht gespeichert (${ausstehend}): ${fehler.message}`;
         fehlerDomElement.hidden = false;
         offeneNoten.length = 0;

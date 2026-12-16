@@ -88,6 +88,7 @@ Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Tex
 |---|---|
 | Pfeiltasten | Zum nächsten sichtbaren Knoten in Pfeilrichtung wechseln |
 | `1` bis `6` (auch Ziffernblock) | Note direkt setzen, vorhandene Begründung behalten |
+| `0` (auch Ziffernblock) | Eigene Note zurücksetzen: Elternknoten wieder automatisch bewerten, Blätter auf „Unbewertet“ setzen. Die Begründung bleibt erhalten. |
 | `Enter`, Leertaste oder Klick | Note und Begründung bearbeiten, auch mit Zehntelnoten wie `2,3` |
 | `Strg+Enter` im Dialog | Speichern und zum Knoten zurückkehren |
 | `Strg+Pfeiltaste` im Dialog | Speichern und den Dialog am nächsten Knoten öffnen |

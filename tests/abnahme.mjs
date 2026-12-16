@@ -706,9 +706,10 @@ async function direktnoten() {
     const vorher = lesen();
     await seite.keyboard.press("2");
     await seite.keyboard.press("Home");
+    await seite.keyboard.press("0");
     await seite.keyboard.press("ArrowDown");
     assert.equal(await fokus(),"a");
-    for (const taste of ["0","7","8","9","Alt+3"]) await seite.keyboard.press(taste);
+    for (const taste of ["7","8","9","Alt+0","Alt+3"]) await seite.keyboard.press(taste);
     await fokussierterKnoten.dispatchEvent("keydown",{key:"4",repeat:true});
     assert.deepEqual(lesen(),vorher);
 
@@ -764,7 +765,8 @@ async function direktnoten() {
     assert.equal(await note("a").textContent(),"3,0");
     assert.deepEqual(lesen(),nachher);
     await pruefeNotenkonflikt(nachher);
-    console.log("Lagebild: Direktnoten, Fokus bei schneller Folge, Neustart und Revisionskonflikt bestanden.");
+    await pruefeNotenRuecksetzen(note);
+    console.log("Lagebild: Direktnoten, Zurücksetzen, Fokus bei schneller Folge, Neustart und Revisionskonflikt bestanden.");
 }
 
 async function pruefeNotenkonflikt(vorher) {
@@ -785,6 +787,34 @@ async function pruefeNotenkonflikt(vorher) {
     assert(!await meldung.isVisible());
     assert.equal(lesen().nodes.find(n=>n.id==="a").text,"Extern geändert");
     assert.equal(lesen().assessments[0].entries.find(e=>e.targetId==="a").value,4);
+}
+
+async function pruefeNotenRuecksetzen(note) {
+    const vorher = lesen();
+    const blatt = vorher.assessments[0].entries.find(e=>e.targetId==="a");
+    await seite.keyboard.press("ArrowUp");
+    assert.equal(await note("GOAL").textContent(),"2,0");
+    await seite.keyboard.press("0");
+    await note("GOAL").filter({hasText:"4,0"}).waitFor({timeout:3000});
+    assert.equal(await fokus(),"GOAL");
+    const eltern = lesen().assessments[0].entries.find(e=>e.targetId==="GOAL");
+    assert.equal(eltern.value,undefined);
+    assert.equal(eltern.graded,false);
+
+    await seite.keyboard.press("ArrowDown");
+    await fokussierterKnoten.dispatchEvent("keydown",{key:"0",code:"Numpad0",location:3});
+    await note("a").filter({hasText:"–"}).waitFor({timeout:3000});
+    assert.equal(await fokus(),"a");
+    assert.equal(await note("GOAL").textContent(),"–");
+    assert(!await seite.isVisible("#bewertung"));
+    const nachher = lesen();
+    assert.equal(nachher.revision,vorher.revision+2);
+    delete blatt.value;
+    assert.deepEqual(nachher.assessments[0].entries.find(e=>e.targetId==="a"),blatt);
+    await seite.reload();
+    await note("GOAL").filter({hasText:"–"}).waitFor();
+    assert.equal(await note("a").textContent(),"–");
+    assert.equal(await seite.locator("#zeichnung .grundtext").textContent(),blatt.note);
 }
 
 async function knotensuche() {
