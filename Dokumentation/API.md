@@ -150,7 +150,7 @@ Bei CRT, FRT, PRT und TT hat die Profilanordnung Vorrang vor Zielbaumoptionen wi
 }
 ```
 
-`addNode` und `update` akzeptieren `classId` (`goal`, `factor`, `condition`), `numberRangeId` (`goal`, `csf`, `nc`) und `number` (Zahl oder `"auto"`). Beim Anlegen mit Klasse ist Automatik voreingestellt. `GET /api/board?label=NC%2001` sucht die formatierte Kennung. Beispieloperationen:
+`addNode` und `update` akzeptieren `classId` (`goal`, `factor`, `condition`), `numberRangeId` (`goal`, `csf`, `nc`) und `number` (Zahl oder `"auto"`). Beim Anlegen mit Klasse ist Automatik voreingestellt. Im Goal Tree beginnt der Standardkreis `nc` bei 100. Explizite Nummern etwa aus Importen bleiben erhalten. Eine Nummer ist pro Nummernkreis im ganzen Board eindeutig. `GET /api/board?label=NC%20100` sucht die formatierte Kennung. Beispieloperationen:
 
 ```json
 [

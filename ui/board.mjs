@@ -3,7 +3,7 @@ import {zeichne} from "./zeichnung.mjs";
 import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
 import {struktur} from "./baum.mjs";
 import {autoLayout,baumdaten} from "./board/dokument.mjs";
-import {istNetz,istZielbaum} from "./board/profile.mjs";
+import {istNetz,istZielbaum,istZielknoten} from "./board/profile.mjs";
 import {wirkungsnetz,netzausschnitt} from "./layout/netz.mjs";
 import {istErgaenzung} from "./platz.mjs";
 import {textgrenze} from "./text.mjs";
@@ -319,7 +319,7 @@ function aktiviereKnoten(id) {
 
 function startansicht() {
     const {nodes,columns} = sichtbar;
-    const ziel = nodes.find(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL");
+    const ziel = nodes.find(istZielknoten);
     if (!ziel || columns) return einpassen();
     const breite = innerWidth-64;
     const links = Math.min(...nodes.map(box=>box.x));

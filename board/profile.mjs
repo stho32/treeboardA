@@ -57,5 +57,9 @@ export function istNetz(board) {
 
 export function istZielbaum(board) {
     if (board.treeType) return board.treeType==="goalTree";
-    return board.nodes.some(n=>n.classId==="goal" || n.role==="goal" || n.id==="GOAL");
+    return board.nodes.some(istZielknoten);
+}
+
+export function istZielknoten(box) {
+    return box.classId==="goal" || box.role==="goal" || box.id==="GOAL";
 }

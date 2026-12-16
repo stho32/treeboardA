@@ -1,6 +1,7 @@
 "use strict";
 import {mitWegen,kurve} from "./wege.mjs";
 import {pruefe} from "./review.mjs";
+import {istZielknoten} from "./board/profile.mjs";
 
 import {umbruch,zeilenhoehe,kopfzeile,aussenkopf,einzug} from "./text.mjs";
 import {masse} from "./schrift.mjs";
@@ -192,7 +193,7 @@ function zeichneFaltung(knotenDomElement,box,geschlossen) {
 function zeichneForm(box,auswahl,betroffen) {
     const {x,y,width,height,id} = box;
     const gruppeDomElement = svg("g",{"data-id":id,"data-knoten":""},zeichnungDomElement);
-    if (box.classId==="goal" || box.role==="goal" || id==="GOAL") gruppeDomElement.classList.add("ziel");
+    if (istZielknoten(box)) gruppeDomElement.classList.add("ziel");
     const cx = x+width/2;
     const cy = y+height/2;
     const stil = {stroke:box.stroke,fill:box.fill,"stroke-width":2};
