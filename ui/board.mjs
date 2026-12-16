@@ -15,9 +15,9 @@ import {bindeDruck} from "./druck.mjs";
 import {bindeFreigabe} from "./freigabe.mjs";
 import {bindeBeenden} from "./beenden.mjs";
 import {bindeMinimap} from "./minimap.mjs";
-import {bindeEditmodus,knotenaktion} from "./edit.mjs";
+import {bindeKnotenaktionen,knotenaktion} from "./edit.mjs";
 import {neueId,kopiereAdresse} from "./browser.mjs";
-import {bindePanel,bindeSuche,aktualisiereSuche,ebenenansicht,zeigeEbenen,waehleRegister,waehleBewertung,speichereBewertung} from "./panel.mjs";
+import {bindePanel,bindeSuche,aktualisiereSuche,ebenenansicht,zeigeEbenen,waehleRegister,waehleModusPerTaste,waehleBewertung,speichereBewertung} from "./panel.mjs";
 
 const feld = id=>document.getElementById(id);
 const flaecheDomElement = feld("flaeche");
@@ -59,17 +59,18 @@ async function starte() {
     if (!antwort.ok) throw Error("Board konnte nicht geladen werden.");
     board = await antwort.json();
     document.title = feld("name").textContent = decodeURIComponent(antwort.headers.get("X-Board-Name"));
-    feld("dateiname").textContent = document.title;
+    feld("dateiname").title = feld("dateiname").textContent = document.title;
     bindeFreigabe();
     bindeWerkzeuge();
     bindeEigenschaften();
     bindeAnsicht();
+    bindeMenuefokus();
     feld("erneut").onclick = speichere;
     feld("kopie").onclick = sichereKopie;
     bindeZusammenarbeit(antwort.headers.get("X-Board-Local")==="true");
     bindeDruck(druckstand);
     bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung);
-    bindeEditmodus({lesen:bearbeitbaresBoard,anwenden,zentriere:zentriereEdit});
+    bindeKnotenaktionen({lesen:bearbeitbaresBoard,anwenden,zentriere:zentriereEdit,faltzustand,klappeAst});
     bindeSuche(()=>(vorschau?.board || board).nodes,zeigeSuchtreffer);
     bindeDialoge({lesen:()=>({board,teil:ausgewaehlt(),auswahl:markierung}),anwenden,zeige,
         gesichert:()=>stand===gesichert && !schreiben});
@@ -150,8 +151,25 @@ function ordneMenue() {
     if (menueDomElement.matches(":popover-open")) menueDomElement.hidePopover();
     menueDomElement.toggleAttribute("popover",betrachter);
     const zoomDomElement = document.querySelector("footer");
-    if (betrachter) feld("ansichtsoptionen").append(feld("menue"),zoomDomElement);
-    else feld("hinweis").before(feld("menue"),zoomDomElement);
+    if (betrachter) {
+        feld("navigation").append(zoomDomElement);
+        feld("navigation").after(feld("menue"));
+    } else feld("hinweis").before(feld("menue"),zoomDomElement);
+}
+
+function bindeMenuefokus() {
+    const menueDomElement = feld("api");
+    let knotenId;
+    feld("hauptmenue").onfocus = ereignis=>{
+        if (menueDomElement.matches(":popover-open")) return;
+        knotenId = ereignis.relatedTarget?.closest("[data-knoten]")?.dataset.id;
+    };
+    menueDomElement.onbeforetoggle = ereignis=>{
+        if (ereignis.newState!=="closed" || !knotenId) return;
+        // Ein Moduswechsel ersetzt die SVG-Elemente, während das Menü noch offen ist.
+        if (document.activeElement.closest("#hauptmenue,#arbeitsmodus")) gezeichnetesTeil(knotenId)?.focus({preventScroll:true});
+        knotenId = undefined;
+    };
 }
 
 function zeigeSuchtreffer(id) {
@@ -182,6 +200,7 @@ function zentriereEdit(id) {
 }
 
 function zentriereTastaturfokus(ereignis) {
+    if (feld("api").matches(":popover-open")) return;
     if (ereignis.target.matches(":focus-visible")) zentriereKnoten(ereignis.target.dataset.id);
 }
 
@@ -350,11 +369,20 @@ function ordneAusschnitt(original,edges,verborgen,gruende) {
 }
 
 function aktiviereKnoten(id) {
+    if (sichtbar.modus==="normal") return klappeAst(id);
     if (sichtbar.editieren) return gezeichnetesTeil(id).focus({preventScroll:true});
     if (sichtbar.bewerten) {
         loeseBewertungsauswahl();
         return oeffneBewertung(id);
     }
+}
+
+function faltzustand(id) {
+    return {faltbar:!!sichtbar.faltbar?.get(id)?.length,eingeklappt:eingeklappt.has(id)};
+}
+
+function klappeAst(id) {
+    if (!faltzustand(id).faltbar) return;
     const anker = sichtbar.nodes.find(n=>n.id===id);
     const faltung = eingeklappt.get(id);
     if (faltung) eingeklappt.delete(id);
@@ -442,6 +470,7 @@ function ansichtsLayout(original,gruende) {
 
 function aktualisiere() {
     const original = vorschau?.board || board;
+    const fokus = document.querySelector("#zeichnung [data-knoten]:is(:focus,.menueziel)")?.dataset.id;
     if (feld("knotenmenue").matches(":popover-open")) feld("knotenmenue").hidePopover();
     if (!vorschau && eingeklappt.size) {
         const eltern = new Set(original.edges.map(k=>k.to));
@@ -462,7 +491,6 @@ function aktualisiere() {
     feld("alleZu").disabled = schrittweise && !sichtbar.edges.some(k=>k.role!=="secondary");
     feld("weiter").hidden = !schrittweise;
     feld("alleAuf").hidden = !eingeklappt.size;
-    const fokus = document.querySelector("#zeichnung [data-knoten]:focus")?.dataset.id;
     const anzahl = zeichne(sichtbar,auswahl);
     minimap.zeichne();
     if (bisherigerModus!==sichtbar.bewerten) bewertungsauswahl.clear();
@@ -612,9 +640,13 @@ function gruppiere(bilden) {
 function taste(ereignis) {
     if (document.body.inert || !feld("beendet").hidden) return;
     if (document.querySelector("dialog[open]") || !feld("druck").hidden) return;
+    if (ereignis.altKey) {
+        if (betrachter && !zug && !entscheidet) waehleModusPerTaste(ereignis);
+        return;
+    }
     const name = ereignis.key.toLowerCase();
     const mitSteuerung = ereignis.ctrlKey || ereignis.metaKey;
-    if (mitSteuerung && name==="f" && !ereignis.shiftKey && !ereignis.altKey && !zug) {
+    if (mitSteuerung && name==="f" && !ereignis.shiftKey && !zug) {
         ereignis.preventDefault();
         return feld("suchen").click();
     }
@@ -1033,7 +1065,7 @@ function zeigeNachbarn(id) {
 }
 
 function navigiereBaum(ereignis) {
-    if (ereignis.altKey || ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey || ereignis.isComposing) return;
+    if (ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey || ereignis.isComposing) return;
     if (ereignis.target.closest("input:not([type=checkbox]),textarea,select,[contenteditable]")) return;
     if (ereignis.key==="Escape") return loeseBewertungsauswahl();
     const hatZiel = bewertungsauswahl.size || ereignis.target.matches("#zeichnung [data-knoten]:focus");

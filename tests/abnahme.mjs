@@ -43,6 +43,166 @@ async function menueaktion(selektor) {
     await seite.keyboard.press("Escape");
 }
 
+async function oeffneZielbaumMitLagebild(name) {
+    await starte(name);
+    const bild = await post("changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"goalTree",id:"t"},
+        {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",entries:[]}
+    ]});
+    await seite.goto(url+"/");
+    await seite.locator("#zeichnung [data-knoten]").first().waitFor();
+    return baumdaten(bild);
+}
+
+async function knotenmenue() {
+    const vorher = await oeffneZielbaumMitLagebild("Knotenmenü");
+    const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="t:${id}"]`);
+    const links = knoten("factor1");
+    const rechts = knoten("factor2");
+    const blatt = knoten("condition1");
+    const menue = seite.locator("#knotenmenue");
+    const rechtsklick = {button:"right"};
+    const umrandet = knoten=>knoten.evaluate(knotenDomElement=>getComputedStyle(knotenDomElement).outlineStyle==="solid");
+    await menueaktion("#edit");
+
+    // Beim Loslassen kann der Zeiger schon über einem Eintrag oder wieder außerhalb stehen.
+    const {x,y,width,height} = await links.boundingBox();
+    const start = {x:x+width/2,y:y+height/2};
+    for (const ende of [start,{x:start.x+44,y:start.y+40},{x:8,y:400}]) {
+        await seite.mouse.move(start.x,start.y);
+        await seite.mouse.down(rechtsklick);
+        await seite.mouse.move(ende.x,ende.y,{steps:5});
+        await seite.mouse.up(rechtsklick);
+        assert(await menue.isVisible(),"Loslassen schließt das Knotenmenü nicht");
+        assert(await umrandet(links));
+        assert(!await seite.isVisible("#knotenDialog"));
+        await seite.mouse.click(10,400);
+        assert(!await menue.isVisible());
+    }
+
+    await rechts.click(rechtsklick);
+    assert(await umrandet(rechts));
+    await links.click(rechtsklick);
+    assert(!await umrandet(rechts));
+    assert(await umrandet(links));
+    await seite.keyboard.press("Escape");
+    assert(!await menue.isVisible());
+    assert.equal(await fokus(),"t:factor1");
+    await blatt.click(rechtsklick);
+    assert(!await menue.getByRole("group",{name:"Ansicht"}).isVisible());
+    assert(await menue.getByText("Kind hinzufügen").isVisible());
+    await seite.keyboard.press("Escape");
+
+    for (const modus of ["edit","pruefmodus","lagebild","normal"]) {
+        if (modus!=="edit") await menueaktion(`input[value=${modus}]`);
+        await links.click(rechtsklick);
+        assert(await menue.getByText("Ast einklappen").isVisible(),modus);
+        assert(await menue.getByRole("group",{name:"Ansicht"}).isVisible());
+        assert.equal(await menue.getByText("Ast löschen").isVisible(),modus==="edit");
+        if (modus==="edit") await menue.getByText("Ast einklappen").click();
+        else {
+            await seite.keyboard.press("ArrowUp");
+            assert.equal(await menue.locator("button:focus").innerText(),"Ast einklappen");
+            await seite.keyboard.press("Enter");
+        }
+        assert(!await menue.isVisible());
+        assert.equal(await blatt.count(),0);
+        assert.equal(await fokus(),"t:factor1");
+        assert(!await seite.isVisible("dialog[open]"));
+        await links.click(rechtsklick);
+        await menue.getByText("Ast ausklappen").click();
+        assert(await blatt.isVisible());
+        assert.equal(await fokus(),"t:factor1");
+        await links.click();
+        assert.equal(await blatt.isVisible(),modus!=="normal");
+        const bewerten = modus==="lagebild" || modus==="pruefmodus";
+        assert.equal(await seite.isVisible("#bewertung"),bewerten);
+        if (bewerten) await seite.keyboard.press("Escape");
+    }
+    assert.deepEqual(lesen(),vorher);
+    console.log("Knotenmenü: Loslassen, Zielwechsel, Tastatur und Klappen in allen vier Modi bestanden.");
+}
+
+async function arbeitsmodus() {
+    const board = await oeffneZielbaumMitLagebild("Arbeitsmodus und Tastenkürzel");
+    const modus = ()=>seite.locator("#arbeitsmodus input:checked").inputValue();
+    const links = seite.locator('#zeichnung [data-id="t:factor1"]');
+    await menueaktion("#groesser");
+    await links.click();
+    await links.click({button:"middle"});
+    const ausschnitt = ()=>seite.locator("#zeichnung").getAttribute("transform");
+    const vorher = await ausschnitt();
+    const kuerzel = {normal:"a",edit:"b",pruefmodus:"p",lagebild:"l"};
+    for (const von of Object.keys(kuerzel)) {
+        for (const nach of Object.keys(kuerzel)) {
+            if (von===nach) continue;
+            await seite.keyboard.press("Alt+"+kuerzel[von]);
+            assert.equal(await modus(),von);
+            await seite.keyboard.press("Alt+"+kuerzel[nach]);
+            assert.equal(await modus(),nach,`${von} → ${nach}`);
+            assert.equal(await fokus(),"t:factor1");
+            assert.equal(await ausschnitt(),vorher);
+            assert(await links.locator(".faltzeichen").isVisible());
+            assert.equal(await seite.isVisible("#editTitel"),nach==="edit");
+            assert.equal(await seite.isVisible("#prueftitel"),nach==="pruefmodus");
+            assert.equal(await seite.isVisible("#lagetitel"),nach==="lagebild");
+        }
+    }
+
+    await menueaktion("#edit");
+    assert.equal(await modus(),"edit");
+    assert.equal(await fokus(),"t:factor1","Nach dem Moduswechsel im Hauptmenü bleibt der Knoten aktiv");
+    assert.equal(await ausschnitt(),vorher);
+    await seite.keyboard.press("e");
+    await seite.fill("#knotenText","Noch nicht gespeichert");
+    await seite.keyboard.press("Alt+a");
+    assert.equal(await modus(),"edit");
+    assert.equal(await seite.inputValue("#knotenText"),"Noch nicht gespeichert");
+    await seite.keyboard.press("Escape");
+    await seite.keyboard.press("Control+Alt+p");
+    await seite.keyboard.press("Alt+Shift+l");
+    await links.dispatchEvent("keydown",{key:"a",altKey:true,repeat:true});
+    assert.equal(await modus(),"edit");
+    await druckansicht();
+    await seite.keyboard.press("Alt+a");
+    assert.equal(await modus(),"edit");
+    await seite.click("#zurueckZumBoard");
+
+    await pruefeMenuesImKleinenFenster(links);
+    assert.deepEqual(lesen(),board);
+    console.log("Arbeitsmodus: zwölf Wechsel, Eingabeschutz und Menüs im kleinen Fenster bestanden.");
+}
+
+async function pruefeMenuesImKleinenFenster(links) {
+    const menue = seite.locator("#api");
+    const kontext = seite.locator("#knotenmenue");
+    const fenster = seite.viewportSize();
+    const imFenster = async()=>{
+        const {x,y,width,height} = await kontext.boundingBox();
+        return x>=0 && y>=0 && x+width<=seite.viewportSize().width && y+height<=seite.viewportSize().height;
+    };
+    await links.click({button:"right"});
+    await seite.setViewportSize({width:360,height:320});
+    assert(await imFenster(),"Auch ein bereits geöffnetes Menü bleibt im Fenster");
+    await seite.keyboard.press("Escape");
+    await seite.click("#hauptmenue");
+    await menue.getByRole("radio",{name:"Ansicht"}).check();
+    assert(!await seite.isVisible("#editTitel"));
+    await menue.getByRole("group",{name:"Baumstruktur"}).getByText("Alle ausklappen").click();
+    assert(!await links.locator(".faltzeichen").isVisible());
+    assert(await menue.isVisible());
+    await menue.getByRole("radio",{name:"Edit-Modus"}).check();
+    await seite.keyboard.press("Escape");
+    await seite.keyboard.press("Home");
+    await erwarteBoxInMitte(fokussierterKnoten);
+    await fokussierterKnoten.click({button:"right"});
+    assert(await imFenster());
+    await seite.keyboard.press("End");
+    assert(await kontext.getByText("Ast löschen").evaluate(tasteDomElement=>tasteDomElement.matches(":focus")));
+    await seite.keyboard.press("Escape");
+    await seite.setViewportSize(fenster);
+}
+
 async function oeffneLagebildDialog() {
     await seite.click("#hauptmenue");
     await seite.getByRole("button",{name:"Lagebild bearbeiten",exact:true}).click();
@@ -628,16 +788,16 @@ async function informationsebenen() {
     const flaechenfarbe = (bereich,id)=>seite.locator(`${bereich} [data-knoten][data-id="${id}"] > :first-child`).first().getAttribute("fill");
     const ursprung = await flaechenfarbe("#zeichnung","a");
     await seite.click("#hauptmenue");
-    await seite.getByRole("checkbox",{name:"Lagebild"}).check();
+    await seite.getByRole("radio",{name:"Lagebild"}).check();
     const titel = seite.getByRole("heading",{name:"Lagebild zum 01.11.2026",exact:true});
     assert(await titel.isVisible());
     const kritisch = await flaechenfarbe("#zeichnung","a");
     assert.notEqual(kritisch,ursprung);
     assert.equal(await flaechenfarbe("#zeichnung","GOAL"),kritisch);
-    await seite.getByRole("checkbox",{name:"Lagebild"}).uncheck();
+    await seite.getByRole("radio",{name:"Ansicht"}).check();
     assert(!await titel.isVisible());
     assert.equal(await flaechenfarbe("#zeichnung","a"),ursprung);
-    await seite.getByRole("checkbox",{name:"Lagebild"}).check();
+    await seite.getByRole("radio",{name:"Lagebild"}).check();
     await seite.keyboard.press("Escape");
     assert(!await seite.isVisible("#ebenen"));
     assert.equal(await seite.locator("#zeichnung [data-ebene]").count(),2);
@@ -730,7 +890,7 @@ async function informationsebenen() {
         assert.equal((await seite.locator('#seiten [data-id=a] .grundtext').allTextContents()).join(" "),"Abnahme erfolgreich");
     }
     await seite.click("#zurueckZumBoard");
-    await menueaktion("#ebenenleiste input");
+    await menueaktion("#normal");
     assert(Number(await boxhoehe())<Number(hoeheMitGrund));
     assert.equal(await knoten.locator(".grundtext").count(),0);
     assert.deepEqual(lesen(),vorGruenden);
@@ -740,6 +900,10 @@ async function informationsebenen() {
     await starte("Erstes Lagebild");
     await post("changes",{baseRevision:0,operations:operations.slice(0,3)});
     await seite.goto(url+"/");
+    await gespeichert();
+    await seite.keyboard.press("Alt+l");
+    assert(await seite.isChecked("#normal"));
+    assert(!await seite.isVisible("#ebenen"));
     await oeffneLagebildDialog();
     assert.equal(await seite.locator("#neuesObjekt").count(),0);
     assert.equal(await seite.locator("#ebeneninhalt select").count(),0);
@@ -1093,6 +1257,8 @@ async function knotensuche() {
     assert.equal(await fokus(),"team:condition2");
 
     await seite.goto(url+"/#editor");
+    await seite.keyboard.press("Alt+p");
+    assert.equal(await seite.getAttribute("[data-werkzeug=wahl]","aria-pressed"),"true");
     await suchen.click();
     await eingabe.fill("nc100");
     await dialog.getByRole("option",{name:/Notwendige Bedingung/}).click();
@@ -1226,7 +1392,7 @@ async function editmodus() {
     await links.press("Delete");
     await links.press("c");
     assert(!await eingabe.count());
-    await menueaktion(lagebild);
+    await menueaktion("#normal");
     await links.click();
     assert.equal(await knoten(kind.id).count(),0);
     await menueaktion("#edit");
@@ -1418,6 +1584,10 @@ async function editmodusMitLiveAenderungen() {
     ]});
     await ziel.getByText("Vorschlag").waitFor();
     assert.equal(await seite.locator("#zeichnung [data-aktion]").count(),0);
+    await seite.keyboard.press("Alt+p");
+    assert(await seite.isChecked("#edit"));
+    await ziel.click();
+    assert.equal(await ziel.locator(".faltzeichen").count(),0,"Auch in der Edit-Vorschau klappt ein Linksklick den Ast nicht ein");
     await ziel.press("Delete");
     await post("changes",{mode:"discard",previewId:vorschau.previewId});
     await ziel.getByText("Anderes Ziel").waitFor();
@@ -1477,7 +1647,7 @@ async function ergaenzungsbereich() {
     await gespeichert();
     const tief = lesen().nodes.at(-1);
     assert.equal(lesen().edges.at(-1).to,teil.id);
-    await menueaktion("#edit");
+    await menueaktion("#normal");
     await seite.click('#zeichnung [data-knoten][data-id=s]');
     const unterbau = seite.locator(`#zeichnung [data-id="${tief.id}"]`);
     assert(!await unterbau.count());
@@ -1741,6 +1911,8 @@ async function baumprofile() {
 }
 
 try {
+    await knotenmenue();
+    await arbeitsmodus();
     await beenden();
     await minimap();
     await mehrfachauswahl();

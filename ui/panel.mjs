@@ -6,7 +6,8 @@ import {neueId} from "./browser.mjs";
 
 const feld = id=>document.getElementById(id);
 const inhaltDomElement = feld("ebeneninhalt");
-let modus = "normal";
+const moduswahl = [...feld("arbeitsmodus").querySelectorAll("input")];
+let gewaehlterModus = "normal";
 let register = "annotation";
 let ziel;
 let befundId;
@@ -19,8 +20,11 @@ export function bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung) {
     zeichneNeu = aktualisiere;
     fokussiere = fokussiereZiel;
     bindeBewertung(weiterNachBewertung);
-    for (const eingabeDomElement of document.querySelectorAll("#ebenenleiste input,.moduswahl input"))
-        eingabeDomElement.onchange = ()=>schalteEbene(eingabeDomElement.value,eingabeDomElement.checked);
+    for (const wahlDomElement of moduswahl) {
+        const kuerzelDomElement = text("kbd",wahlDomElement.getAttribute("aria-keyshortcuts"),wahlDomElement.labels[0]);
+        kuerzelDomElement.setAttribute("aria-hidden","true");
+        wahlDomElement.onchange = ()=>wechsleModus(wahlDomElement.value);
+    }
     feld("detailsZu").onclick = ()=>feld("ebenen").close();
     feld("ebenen").onclose = ()=>feld("hauptmenue").focus();
     for (const tasteDomElement of document.querySelectorAll("[data-register]"))
@@ -34,10 +38,30 @@ export function bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung) {
     });
 }
 
-function schalteEbene(ebene,anzeigen) {
-    modus = "normal";
-    if (anzeigen) modus = ebene;
+export function waehleModusPerTaste(ereignis) {
+    if (ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey || ereignis.isComposing || ereignis.getModifierState("AltGraph")) return;
+    if (ereignis.target.closest("input:not([type=radio],[type=checkbox]),textarea,select,[contenteditable]")) return;
+    const kuerzel = "Alt+"+ereignis.key.toUpperCase();
+    const wahlDomElement = moduswahl.find(eingabeDomElement=>eingabeDomElement.getAttribute("aria-keyshortcuts")===kuerzel);
+    if (!wahlDomElement || wahlDomElement.disabled) return;
+    ereignis.preventDefault();
+    if (!ereignis.repeat) wechsleModus(wahlDomElement.value);
+}
+
+function wechsleModus(neuerModus) {
+    if (gewaehlterModus===neuerModus) return;
+    gewaehlterModus = neuerModus;
     zeichneNeu();
+}
+
+function zeigeModuswahl(modus,vorschau,stand) {
+    for (const wahlDomElement of moduswahl) {
+        wahlDomElement.disabled = vorschau || (wahlDomElement.value==="lagebild" && !stand);
+        wahlDomElement.checked = wahlDomElement.value===modus;
+    }
+    const lagebildDomElement = feld("lagebild").labels[0];
+    lagebildDomElement.title = "Mit dem Stift zuerst ein Lagebild anlegen.";
+    if (stand) lagebildDomElement.title = "Strg/Cmd oder Umschalt + Klick: Mehrfachauswahl · 1–6: Note setzen · 0: Note zurücksetzen · Klick oder Enter: Details";
 }
 
 function aktiviereMarke(ereignis) {
@@ -62,60 +86,50 @@ function oeffne(ebene,id) {
 export function waehleRegister(ebene) {
     ziel = befundId = undefined;
     feld("ebenen").close();
-    modus = "normal";
+    gewaehlterModus = "normal";
     if (ebene!=="lagebild" && ebene!=="pruefmodus") return;
-    modus = register = ebene;
+    gewaehlterModus = register = ebene;
 }
 
 export function ebenenansicht(board) {
     const verfuegbar = istZielbaum(board);
     let stand;
     if (verfuegbar) stand = board.assessments?.[0];
+    // Bei /#lagebild kann der erste Stichtag erst per Live-Änderung eintreffen.
+    let modus = gewaehlterModus;
+    if (modus==="lagebild" && !stand) modus = "normal";
     const gruende = new Map();
     let eintraege = [];
-    if (stand && modus==="lagebild") eintraege = stand.entries;
+    if (modus==="lagebild") eintraege = stand.entries;
     if (modus==="pruefmodus") eintraege = board.checks || [];
     for (const e of eintraege) if (e.note?.trim()) gruende.set(e.targetId,e.note.trim());
-    return {stand,gruende,verfuegbar};
+    return {stand,gruende,verfuegbar,modus};
 }
 
-export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) {
+export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild,modus}) {
     feld("ebenenleiste").hidden = !mitLagebild;
     if (!mitLagebild) {
-        if (modus==="lagebild") modus = "normal";
+        if (gewaehlterModus==="lagebild") gewaehlterModus = "normal";
         if (modus!=="pruefmodus") feld("bewertung").close();
         if (register==="lagebild") feld("ebenen").close();
     }
     const titelDomElement = feld("lagetitel");
-    titelDomElement.hidden = !stand || modus!=="lagebild";
+    titelDomElement.hidden = modus!=="lagebild";
     titelDomElement.textContent = "";
     if (!titelDomElement.hidden) {
         bild.lagetitel = stichtag(stand);
         titelDomElement.textContent = bild.lagetitel;
     }
-    const verfuegbar = {annotation:board.notes,validierung:board.findings,lagebild:mitLagebild && board.assessments};
-    for (const eingabeDomElement of feld("ebenenleiste").querySelectorAll("input")) {
-        const ebene = eingabeDomElement.value;
-        eingabeDomElement.disabled = !verfuegbar[ebene]?.length;
-        eingabeDomElement.checked = !eingabeDomElement.disabled && modus===ebene;
-        eingabeDomElement.parentElement.title = "";
-        if (eingabeDomElement.disabled) eingabeDomElement.parentElement.title = "Für diese Ebene liegen noch keine Daten vor.";
-    }
+    zeigeModuswahl(modus,vorschau,stand);
     const anlegen = mitLagebild && !vorschau && board.nodes.length>0;
     if (!stand && !anlegen) feld("ebenen").close();
-    for (const tasteDomElement of document.querySelectorAll("[data-register]")) {
-        const ebene = tasteDomElement.dataset.register;
-        tasteDomElement.disabled = !verfuegbar[ebene]?.length && !(ebene==="lagebild" && anlegen);
-    }
+    feld("ebenenleiste").querySelector("button").disabled = !stand && !anlegen;
     bewertungskontext = undefined;
-    feld("edit").checked = modus==="edit";
-    feld("edit").disabled = vorschau;
-    feld("pruefmodus").checked = modus==="pruefmodus";
-    feld("pruefmodus").disabled = vorschau;
     feld("prueftitel").hidden = modus!=="pruefmodus";
+    bild.modus = modus;
     bild.editieren = modus==="edit" && !vorschau;
     if (!feld("ebenen").open && (modus==="normal" || modus==="edit")) return;
-    if (modus==="lagebild" && stand && !vorschau) bild.bewerten = modus;
+    if (modus==="lagebild" && !vorschau) bild.bewerten = modus;
     let werte;
     if (modus!=="pruefmodus" || register==="validierung") werte = auswertung(board,stand);
     if (bild.bewerten) bewertungskontext = {board,werte,stand};
@@ -127,7 +141,7 @@ export function zeigeEbenen(board,bild,vorschau,{stand,verfuegbar:mitLagebild}) 
         else lagebild(board,stand,vorschau);
     }
     if (modus==="pruefmodus") return zeigePruefstand(board,bild,vorschau);
-    return markierungen(board,bild,werte,stand);
+    return markierungen(board,bild,werte);
 }
 
 function zeigePruefstand(board,bild,vorschau) {
@@ -137,7 +151,7 @@ function zeigePruefstand(board,bild,vorschau) {
     const gelb = alle.filter(e=>e.status==="discuss").length;
     feld("prueftitel").textContent = `Prüfmodus · ${geprueft} von ${alle.length} geprüft · ${gelb} zur Klärung`;
     if (!vorschau) {
-        bild.bewerten = modus;
+        bild.bewerten = bild.modus;
         bewertungskontext = {board,werte};
     }
     return new Map(bild.nodes.map(({id})=>[id,[ampelmarke(werte.get(id))]]));
@@ -516,17 +530,17 @@ function zusammenfassung(wert) {
     return `${index} · ${wert.kritisch} kritisch\n${wert.bewertet} von ${wert.anzahl} bewertet`;
 }
 
-function markierungen(board,bild,werte,stand) {
+function markierungen(board,bild,werte) {
     const marken = new Map();
     for (const {id} of [...bild.nodes,...bild.edges]) {
         const liste = [];
         const wert = werte.get(id);
-        if (modus==="lagebild" && stand && wert.ids) liste.push(lagemarke(wert));
-        if (modus==="validierung" && board.findings?.length) {
+        if (bild.modus==="lagebild" && wert.ids) liste.push(lagemarke(wert));
+        if (bild.modus==="validierung" && board.findings?.length) {
             const befunde = wert.alle.filter(f=>f.targetId===id || bild.eingeklappt.has(id));
             if (befunde.length || bild.eingeklappt.has(id)) liste.push(pruefmarke(wert,befunde,bild.eingeklappt.has(id)));
         }
-        if (modus==="annotation") {
+        if (bild.modus==="annotation") {
             const notizen = board.notes?.filter(n=>n.targetId===id);
             if (notizen?.length) liste.push({ebene:"annotation",kurz:"N"+notizen.length,farbe:"#5141bf",titel:notizen.map(n=>n.text).join("\n").slice(0,240)});
         }

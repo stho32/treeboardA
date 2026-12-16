@@ -34,30 +34,51 @@
 </button>
 <div class="leiste" id="api" popover>
  <strong id="dateiname"></strong>
- <div id="ebenenleiste">
-  <label><input type="checkbox" value="lagebild" title="Strg/Cmd oder Umschalt + Klick: Mehrfachauswahl · 1–6: Note setzen · 0: Note zurücksetzen · Klick oder Enter: Details" disabled>Lagebild</label>
-  <button type="button" data-register="lagebild" aria-haspopup="dialog" aria-controls="ebenen" aria-label="Lagebild bearbeiten" title="Lagebild bearbeiten" disabled>
-   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L9 19zM14 6l4 4"/></svg>
+ <div class="menuegruppe" id="arbeitsmodus" role="radiogroup" aria-labelledby="gruppeModus">
+  <h3 id="gruppeModus">Arbeitsmodus</h3>
+  <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="normal" value="normal" aria-keyshortcuts="Alt+A" checked>Ansicht</label>
+  <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="edit" value="edit" aria-keyshortcuts="Alt+B" disabled>Edit-Modus</label>
+  <label class="moduswahl" title="1: Geprüft · 2: Mit der KI klären · 3: Nicht geprüft · Klick oder Enter: Prüfhinweis"><input type="radio" name="arbeitsmodus" id="pruefmodus" value="pruefmodus" aria-keyshortcuts="Alt+P" disabled>Prüfmodus</label>
+  <div id="ebenenleiste">
+   <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="lagebild" value="lagebild" aria-keyshortcuts="Alt+L" disabled>Lagebild</label>
+   <button type="button" data-register="lagebild" aria-haspopup="dialog" aria-controls="ebenen" aria-label="Lagebild bearbeiten" title="Lagebild bearbeiten" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L9 19zM14 6l4 4"/></svg>
+   </button>
+  </div>
+ </div>
+ <div class="menuegruppe" id="navigation" role="group" aria-labelledby="gruppeNavigation">
+  <h3 id="gruppeNavigation">Navigation</h3>
+  <button type="button" id="suchen" aria-label="Knoten suchen" title="Knoten suchen (Strg+F)" aria-keyshortcuts="Control+F Meta+F" aria-haspopup="dialog" aria-controls="knotensuche">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
+   <span>Knoten suchen</span><kbd>Strg+F</kbd>
   </button>
  </div>
- <label class="moduswahl"><input type="checkbox" id="pruefmodus" value="pruefmodus" disabled title="1: Geprüft · 2: Mit der KI klären · 3: Nicht geprüft · Klick oder Enter: Prüfhinweis"> Prüfmodus</label>
- <label class="moduswahl" id="editwahl"><input type="checkbox" id="edit" value="edit" disabled> Edit-Modus</label>
- <button type="button" id="suchen" aria-label="Knoten suchen" title="Knoten suchen (Strg+F)" aria-keyshortcuts="Control+F Meta+F" aria-haspopup="dialog" aria-controls="knotensuche">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
-  <span>Knoten suchen</span><kbd>Strg+F</kbd>
- </button>
- <div id="ansichtsoptionen"></div>
- <button type="button" id="druckansicht" title="Sichtbares Diagramm drucken">Drucken</button>
- <button type="button" id="freigabe" aria-label="LAN-Freigabe" title="LAN-Freigabe" aria-haspopup="dialog" aria-controls="lan">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>
-  <span>LAN-Freigabe</span>
- </button>
- <button type="button" id="adresse" title="API-Adresse kopieren">API kopieren</button>
- <a href="/api/docs" target="_blank" rel="noopener">Doku</a>
- <button type="button" id="beenden" title="Treeboard auf diesem Rechner beenden" hidden>
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0"/></svg>
-  <span>Beenden</span>
- </button>
+ <div class="menuegruppe" role="group" aria-labelledby="gruppeAusgabe">
+  <h3 id="gruppeAusgabe">Ausgabe &amp; Freigabe</h3>
+  <button type="button" id="druckansicht" title="Sichtbares Diagramm drucken">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Drucken
+  </button>
+  <button type="button" id="freigabe" aria-label="LAN-Freigabe" title="LAN-Freigabe" aria-haspopup="dialog" aria-controls="lan">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>
+   <span>LAN-Freigabe</span>
+  </button>
+ </div>
+ <div class="menuegruppe" role="group" aria-labelledby="gruppeSchnittstelle">
+  <h3 id="gruppeSchnittstelle">Schnittstelle</h3>
+  <button type="button" id="adresse" title="API-Adresse kopieren">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg><span>API-Adresse kopieren</span>
+  </button>
+  <a href="/api/docs" target="_blank" rel="noopener" title="API-Dokumentation">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h6"/></svg><span>API-Dokumentation</span>
+  </a>
+ </div>
+ <div class="menuegruppe" role="group" aria-labelledby="gruppeSitzung">
+  <h3 id="gruppeSitzung">Sitzung</h3>
+  <button type="button" id="beenden" title="Treeboard auf diesem Rechner beenden" hidden>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0"/></svg>
+   <span>Beenden</span>
+  </button>
+ </div>
 </div>
 <div class="leiste" id="endeFehler" role="alert" hidden>
  <span></span><button type="button" id="endeFehlerZu" aria-label="Meldung schließen">×</button>
@@ -67,12 +88,25 @@
  <h1>Treeboard beendet</h1>
  <p>Du kannst diesen Tab jetzt schließen.</p>
 </section>
-<div id="knotenmenue" class="leiste" popover role="group" aria-label="Knotenaktionen">
- <button type="button" data-aktion="bearbeiten"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-bearbeiten"/></svg>Bearbeiten <kbd>E</kbd></button>
- <button type="button" data-aktion="kind"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-kind"/></svg>Kind hinzufügen <kbd>C</kbd></button>
- <button type="button" data-aktion="nachbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M5 12V8h14v4M2 15h6v6H2zM16 18h6M19 15v6"/></svg>Nachbarn hinzufügen <kbd>N</kbd></button>
- <button type="button" data-aktion="loesung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></svg>Lösung hinzufügen</button>
- <button type="button" data-aktion="loeschen"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-loeschen"/></svg>Ast löschen <kbd>Entf</kbd></button>
+<div id="knotenmenue" class="leiste" popover="manual" tabindex="-1" role="group" aria-label="Knotenaktionen">
+ <div class="menuegruppe editgruppe" role="group" aria-labelledby="gruppeKnoten">
+  <h3 id="gruppeKnoten">Knoten</h3>
+  <button type="button" data-aktion="bearbeiten"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-bearbeiten"/></svg>Bearbeiten <kbd>E</kbd></button>
+ </div>
+ <div class="menuegruppe editgruppe" role="group" aria-labelledby="gruppeHinzufuegen">
+  <h3 id="gruppeHinzufuegen">Hinzufügen</h3>
+  <button type="button" data-aktion="kind"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-kind"/></svg>Kind hinzufügen <kbd>C</kbd></button>
+  <button type="button" data-aktion="nachbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M5 12V8h14v4M2 15h6v6H2zM16 18h6M19 15v6"/></svg>Nachbarn hinzufügen <kbd>N</kbd></button>
+  <button type="button" data-aktion="loesung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></svg>Lösung hinzufügen</button>
+ </div>
+ <div class="menuegruppe" id="astansicht" role="group" aria-labelledby="gruppeAnsicht">
+  <h3 id="gruppeAnsicht">Ansicht</h3>
+  <button type="button" data-aktion="klappen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span></span></button>
+ </div>
+ <div class="menuegruppe editgruppe" role="group" aria-labelledby="gruppeEntfernen">
+  <h3 id="gruppeEntfernen">Entfernen</h3>
+  <button type="button" data-aktion="loeschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Ast löschen <kbd>Entf</kbd></button>
+ </div>
 </div>
 <dialog id="knotenDialog" aria-labelledby="knotenTitel">
  <form id="knotenFormular">
@@ -158,11 +192,17 @@
   <option value="noten">Fußnoten</option>
   <option value="drucken">Drucken</option>
  </select>
- <button type="button" id="alleZu" hidden>Alles einklappen</button>
- <button type="button" id="weiter" hidden>Nächste Ebene</button>
- <button type="button" id="alleAuf" hidden>Alle ausklappen</button>
-  <label id="querwahl" hidden title="Querverbindungen anzeigen und aufwärts ausrichten"><input type="checkbox" id="quer" checked> Querverbindungen</label>
+ <div class="menuegruppe" role="group" aria-labelledby="gruppeDarstellung">
+  <h3 id="gruppeDarstellung">Darstellung</h3>
   <label id="kartenwahl" title="Übersicht · Klicken zum Zentrieren, Ausschnitt ziehen zum Verschieben"><input type="checkbox" id="minimapWahl"> Minimap</label>
+  <label id="querwahl" hidden title="Querverbindungen anzeigen und aufwärts ausrichten"><input type="checkbox" id="quer" checked> Querverbindungen</label>
+ </div>
+ <div class="menuegruppe" role="group" aria-labelledby="gruppeBaum">
+  <h3 id="gruppeBaum">Baumstruktur</h3>
+  <button type="button" id="alleZu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 4 6 6 6-6M6 20l6-6 6 6"/></svg>Alles einklappen</button>
+  <button type="button" id="weiter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14m-7 4v11m-6-6 6 6 6-6"/></svg>Nächste Ebene</button>
+  <button type="button" id="alleAuf" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6-6 6 6M6 15l6 6 6-6"/></svg>Alle ausklappen</button>
+ </div>
  <button type="button" id="bildschirm">Nur lesen</button>
 </div>
 <dialog id="dialog">

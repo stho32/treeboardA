@@ -10,7 +10,7 @@ const menueDomElement = feld("knotenmenue");
 const dialogDomElement = feld("knotenDialog");
 let zugriff;
 
-export function bindeEditmodus(kontext) {
+export function bindeKnotenaktionen(kontext) {
     zugriff = kontext;
     const zeichnungDomElement = feld("zeichnung");
     zeichnungDomElement.addEventListener("click",ereignis=>{
@@ -19,7 +19,10 @@ export function bindeEditmodus(kontext) {
     });
     zeichnungDomElement.addEventListener("keydown",tastatur);
     zeichnungDomElement.addEventListener("contextmenu",zeigeMenue);
-    menueDomElement.onkeydown = navigiereMenue;
+    // Ein Rechtsklick kann das Menü schon vor dem Loslassen öffnen.
+    document.addEventListener("pointerdown",schliesseBeiVerlassen,true);
+    document.addEventListener("focusin",schliesseBeiVerlassen);
+    menueDomElement.oncontextmenu = ereignis=>ereignis.preventDefault();
     feld("knotenAbbrechen").onclick = ()=>dialogDomElement.close();
     dialogDomElement.onkeydown = ereignis=>{
         if (ereignis.key!=="Enter" || ereignis.shiftKey || ereignis.isComposing) return;
@@ -48,40 +51,75 @@ function zeigeMenue(ereignis) {
     const knotenDomElement = ereignis.target.closest("[data-knoten]");
     if (!knotenDomElement) return;
     if (menueDomElement.matches(":popover-open")) menueDomElement.hidePopover();
+    if (feld("api").matches(":popover-open")) feld("api").hidePopover();
     knotenDomElement.focus({preventScroll:true});
-    const board = zugriff.lesen();
-    if (!board) return;
-    ereignis.preventDefault();
     const id = knotenDomElement.dataset.id;
-    const box = board.nodes.find(n=>n.id===id);
-    menueDomElement.querySelector("[data-aktion=nachbar]").hidden = !eindeutigeEltern(board).has(id);
-    menueDomElement.querySelector("[data-aktion=loesung]").hidden = !istErgaenzung(box) && !istZielbaum(board);
-    menueDomElement.onclick = ereignis=>{
-        const tasteDomElement = ereignis.target.closest("button");
-        if (!tasteDomElement) return;
-        menueDomElement.hidePopover();
-        knotenaktion(tasteDomElement.dataset.aktion,id);
-    };
+    zeigeMenuegruppen(id,zugriff.lesen(),zugriff.faltzustand(id));
+    const tasten = [...menueDomElement.querySelectorAll("button:enabled")].filter(tasteDomElement=>!tasteDomElement.closest("[hidden]"));
+    if (!tasten.length) return;
+    ereignis.preventDefault();
     menueDomElement.onbeforetoggle = ereignis=>{
         knotenDomElement.classList.toggle("menueziel",ereignis.newState==="open");
     };
+    menueDomElement.onkeydown = ereignis=>{
+        if (ereignis.key!=="Escape") return navigiereMenue(ereignis,tasten);
+        ereignis.preventDefault();
+        ereignis.stopPropagation();
+        zurueckZumKnoten();
+    };
+    menueDomElement.onclick = ereignis=>{
+        if (ereignis.button!==0) return;
+        const tasteDomElement = ereignis.target.closest("button");
+        if (!tasteDomElement) return;
+        zurueckZumKnoten();
+        knotenaktion(tasteDomElement.dataset.aktion,id);
+    };
+    positioniereMenue(ereignis);
     menueDomElement.showPopover();
-    const {width,height} = menueDomElement.getBoundingClientRect();
-    menueDomElement.style.left = Math.max(0,Math.min(ereignis.clientX,innerWidth-width-8))+"px";
-    menueDomElement.style.top = Math.max(0,Math.min(ereignis.clientY,innerHeight-height-8))+"px";
-    menueDomElement.querySelector("button").focus();
+    menueDomElement.scrollTop = 0;
+    tasten[0].focus({preventScroll:true});
+
+    function zurueckZumKnoten() {
+        menueDomElement.hidePopover();
+        knotenDomElement.focus({preventScroll:true});
+    }
 }
 
-function navigiereMenue(ereignis) {
-    if (!["ArrowUp","ArrowDown"].includes(ereignis.key)) return;
+function schliesseBeiVerlassen(ereignis) {
+    if (menueDomElement.matches(":popover-open") && !menueDomElement.contains(ereignis.target)) menueDomElement.hidePopover();
+}
+
+function zeigeMenuegruppen(id,board,{faltbar,eingeklappt}) {
+    feld("astansicht").hidden = !faltbar;
+    const klappenDomElement = menueDomElement.querySelector("[data-aktion=klappen]");
+    klappenDomElement.setAttribute("aria-expanded",String(!eingeklappt));
+    let aktion = "Ast einklappen";
+    if (eingeklappt) aktion = "Ast ausklappen";
+    klappenDomElement.querySelector("span").textContent = aktion;
+    for (const gruppeDomElement of menueDomElement.querySelectorAll(".editgruppe")) gruppeDomElement.hidden = !board;
+    if (!board) return;
+    const box = board.nodes.find(n=>n.id===id);
+    menueDomElement.querySelector("[data-aktion=nachbar]").hidden = !eindeutigeEltern(board).has(id);
+    menueDomElement.querySelector("[data-aktion=loesung]").hidden = !istErgaenzung(box) && !istZielbaum(board);
+}
+
+function positioniereMenue({clientX,clientY}) {
+    menueDomElement.style.setProperty("--klick-x",clientX+"px");
+    menueDomElement.style.setProperty("--klick-y",clientY+"px");
+}
+
+function navigiereMenue(ereignis,tasten) {
+    if (!["ArrowUp","ArrowDown","Home","End"].includes(ereignis.key)) return;
     ereignis.preventDefault();
-    const tasten = [...menueDomElement.querySelectorAll("button:not([hidden])")];
+    if (ereignis.key==="Home") return tasten[0].focus();
+    if (ereignis.key==="End") return tasten.at(-1).focus();
     let schritt = 1;
     if (ereignis.key==="ArrowUp") schritt = -1;
     tasten[(tasten.indexOf(ereignis.target)+schritt+tasten.length)%tasten.length].focus();
 }
 
 export function knotenaktion(aktion,id) {
+    if (aktion==="klappen") return zugriff.klappeAst(id);
     const board = zugriff.lesen();
     if (!board) return;
     const box = board.nodes.find(n=>n.id===id);

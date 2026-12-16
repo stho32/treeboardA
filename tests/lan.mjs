@@ -22,7 +22,7 @@ for (const seite of [lokal,lan]) {
     seite.on("pageerror",fehler=>{throw fehler;});
 }
 const dialog = lokal.getByRole("dialog",{name:"LAN-Freigabe"});
-const lagebild = lan.getByRole("checkbox",{name:"Lagebild"});
+const lagebild = lan.getByRole("radio",{name:"Lagebild"});
 const knoten = lan.locator("#zeichnung [data-knoten]");
 let prozess;
 let url;
@@ -80,6 +80,7 @@ async function pruefeZugriff(link) {
     assert.equal((await fetch(url+"/api/board",{headers:{Origin:link}})).status,403);
     await lan.click("#hauptmenue");
     assert(!await lan.isVisible("#beenden"));
+    assert(!await lan.getByRole("group",{name:"Sitzung"}).isVisible());
     await lan.keyboard.press("Escape");
     const ende = await fetch(link+"/api/shutdown",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
     assert.equal(ende.status,403);
@@ -90,6 +91,8 @@ async function pruefeZugriff(link) {
 async function pruefeLagebild(link) {
     const vorher = lesen();
     assert(!vorher.assessments?.length);
+    await lokal.locator("#lagebild:disabled").waitFor({state:"attached"});
+    assert(await lokal.isChecked("#normal"));
     await lan.goto(link);
     await knoten.first().waitFor();
     await lan.click("#hauptmenue");
@@ -99,6 +102,8 @@ async function pruefeLagebild(link) {
     await lan.getByRole("button",{name:"Lagebild anlegen"}).click();
     await lan.locator("#stichtag").waitFor();
     assert.equal(lesen().assessments[0].date,"2026-12-16");
+    await lokal.getByRole("heading",{name:"Lagebild zum 16.12.2026"}).waitFor();
+    assert(await lokal.isChecked("#lagebild"));
     await lan.click("#detailsZu");
     await lan.click("#hauptmenue");
     await lagebild.check();

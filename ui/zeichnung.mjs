@@ -27,7 +27,11 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
     for (const box of board.nodes) {
         const knotenDomElement = zeichneForm(box,auswahl,betroffen);
         if (board.faltbar && zielDomElement.id==="zeichnung") knotenDomElement.setAttribute("tabindex","-1");
-        if (board.faltbar?.get(box.id)?.length) zeichneFaltung(knotenDomElement,box,board.eingeklappt.has(box.id),editieren);
+        if (board.faltbar?.get(box.id)?.length) {
+            const geschlossen = board.eingeklappt.has(box.id);
+            if (board.modus==="normal" && zielDomElement.id==="zeichnung") aktiviereFaltung(knotenDomElement,box,geschlossen);
+            if (geschlossen) zeichneFaltzeichen(knotenDomElement,box,editieren);
+        }
         if (editieren || (board.bewerten && zielDomElement.id==="zeichnung"))
             aktiviereBox(knotenDomElement,box,editieren,eltern,board.bewerten);
     }
@@ -39,7 +43,6 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
 }
 
 function aktiviereBox(knotenDomElement,box,editieren,eltern,modus) {
-    knotenDomElement.removeAttribute("aria-expanded");
     knotenDomElement.setAttribute("role","button");
     knotenDomElement.setAttribute("tabindex","0");
     let aktion = "Note und Begründung bearbeiten";
@@ -209,14 +212,16 @@ function zeichneMarke(marke) {
     } else beschrifte(gruppeDomElement,marke.lines,cx,cy,"notiz");
 }
 
-function zeichneFaltung(knotenDomElement,box,geschlossen,editieren) {
+function aktiviereFaltung(knotenDomElement,box,geschlossen) {
     let aktion = "Nachfolger einklappen";
     if (geschlossen) aktion = "Nachfolger ausklappen";
     knotenDomElement.setAttribute("role","button");
     knotenDomElement.setAttribute("tabindex","0");
     knotenDomElement.setAttribute("aria-expanded",String(!geschlossen));
     knotenDomElement.setAttribute("aria-label",`${box.label || box.text}: ${aktion}`);
-    if (!geschlossen) return;
+}
+
+function zeichneFaltzeichen(knotenDomElement,box,editieren) {
     const x = box.x+box.width/2;
     const y = box.y+box.height+16;
     const zeichenDomElement = svg("g",{class:"faltzeichen"},knotenDomElement);

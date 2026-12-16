@@ -12,7 +12,8 @@ export function neueId() {
 }
 
 export async function kopiereAdresse(tasteDomElement,adresse) {
-    const beschriftung = tasteDomElement.textContent;
+    const textDomElement = tasteDomElement.querySelector("span") || tasteDomElement;
+    const beschriftung = textDomElement.textContent;
     try {
         if (navigator.clipboard) await navigator.clipboard.writeText(adresse);
         else kopiereAuswahl(tasteDomElement,adresse);
@@ -20,10 +21,10 @@ export async function kopiereAdresse(tasteDomElement,adresse) {
         window.prompt(beschriftung,adresse);
         return;
     }
-    tasteDomElement.textContent = "Kopiert";
+    textDomElement.textContent = "Kopiert";
     tasteDomElement.disabled = true;
     setTimeout(()=>{
-        tasteDomElement.textContent = beschriftung;
+        textDomElement.textContent = beschriftung;
         tasteDomElement.disabled = false;
     },1500);
 }

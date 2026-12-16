@@ -49,25 +49,41 @@ footer{bottom:18px;left:18px}
 #fehler button{background:#fff3f4}
 #hauptmenue,#api{top:18px;right:18px}
 #hauptmenue{width:44px;height:44px;justify-content:center}
-body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste,.moduswahl,#prueftitel),body.betrachter:not(.editieren) header,.leiste[popover]:not(:popover-open){display:none}
-#api:popover-open{inset:70px 18px auto auto;margin:0;width:min(278px,94vw);max-height:calc(100dvh - 84px);overflow:auto;flex-direction:column;align-items:stretch;color:inherit;padding:10px;gap:2px;box-shadow:0 10px 38px #24304a26}
-#dateiname{padding:6px 10px 12px;overflow-wrap:anywhere}
-#ansichtsoptionen{border-block:1px solid #e4e7ef;padding:6px 0;margin-bottom:4px}
-#ansichtsoptionen .leiste{position:static;border:0;box-shadow:none;padding:0;gap:2px;justify-content:space-between}
-#ansichtsoptionen #menue{flex-direction:column;align-items:stretch}
-#api:popover-open>:is(button,a),#ansichtsoptionen #menue>:is(button,label):not(#bildschirm){display:flex;justify-content:flex-start;align-items:center;padding:0 10px;min-height:36px;font-size:14px;text-decoration:none;border-radius:8px;cursor:pointer}
-#api:popover-open a:hover,#querwahl:hover,#kartenwahl:hover{background:#f0f2f8}
-#ansichtsoptionen #zoom{min-width:64px}
-#api a{color:#5545c9}
-#suchen,#freigabe,#beenden{gap:8px}
-#suchen svg,#freigabe svg,#beenden svg{width:19px;height:19px}
+body:not(.betrachter) :is(#hauptmenue,#dateiname,#arbeitsmodus,#prueftitel),body.betrachter:not(.editieren) header,.leiste[popover]:not(:popover-open){display:none}
+#api:popover-open{inset:70px 18px auto auto;width:min(290px,100vw - 28px);max-height:calc(100dvh - 84px)}
+#dateiname{flex:none;padding:6px 10px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#api .leiste{position:static;border:0;box-shadow:none;padding:0;gap:0;flex:none}
+#api #menue{flex-direction:column;align-items:stretch}
+#api footer{margin:2px 6px;padding:2px;justify-content:space-between;background:#f4f5f9;border-radius:9px}
+#api footer button{height:var(--zeilenhoehe)}
+#api footer button:hover{background:white}
+#api #zoom{min-width:64px;font-variant-numeric:tabular-nums}
+#api #passen{color:#5141c7;font-weight:500;flex:1}
+#api a{color:inherit}
+#api:not([popover]) a{display:flex;align-items:center;justify-content:center;min-width:36px}
+#api a:hover,#querwahl:hover,#kartenwahl:hover,.moduswahl:has(:enabled):hover{background:#f0f2f8}
+.menuegruppe label:has(:focus-visible){outline:2px solid #6252d8;outline-offset:-2px}
 #beenden,#endeFehler{color:#a7293d}
-#api:popover-open #beenden{border-radius:0 0 8px 8px;border-top:1px solid #e4e7ef;margin-top:4px;padding-top:5px;height:42px}
+#beenden:hover:enabled{background:#fff3f4}
 #endeFehler{bottom:18px;left:50%;transform:translateX(-50%);padding-left:16px;max-width:95vw;z-index:3}
 body.beendet>:not(#beendet){display:none!important}
 #beendet{margin:35vh auto 0;text-align:center}
-#suchen kbd,#knotenmenue kbd{margin-left:auto;font:12px system-ui;color:#596580}
-body:not(.betrachter) :is(#suchen,#freigabe,#beenden) :is(span,kbd){display:none}
+.leiste[popover]{--menueabstand:8px;--zeilenhoehe:35px;margin:0;padding:var(--menueabstand);gap:0;flex-direction:column;align-items:stretch;color:inherit;overflow:auto;overscroll-behavior:contain;box-shadow:0 12px 36px #24304a22,0 2px 6px #24304a0d}
+.menuegruppe{display:contents}
+.menuegruppe h3{display:none}
+[popover] .menuegruppe{display:flex;flex-direction:column;flex:none}
+[popover] .menuegruppe:not(:has(> :is(button,a,label):not([hidden]))){display:none}
+[popover] .menuegruppe h3{display:flex;align-items:center;gap:10px;margin:7px 10px 4px;color:#606c83;font:650 11px/16px system-ui;letter-spacing:.065em;text-transform:uppercase}
+[popover] .menuegruppe h3::after{content:"";flex:1;height:1px;background:#dfe3ed}
+[popover] .menuegruppe>:is(button,a,label),[popover] .moduswahl{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:var(--zeilenhoehe);height:auto;padding:5px 10px;font-size:14px;text-decoration:none;text-align:left;border-radius:8px;cursor:pointer}
+.menuegruppe :is(button,a) svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+[popover] .menuegruppe :is(button,a):focus-visible{outline:2px solid #6252d8;outline-offset:-2px;background:#f2f1ff}
+[popover] kbd{margin-left:auto;color:#596580;background:#f6f7fa;border:1px solid #e3e6ee;border-radius:5px;padding:1px 5px;white-space:nowrap;font:500 11px/15px system-ui}
+body:not(.betrachter) :is(#suchen,#freigabe,#beenden,#api a) :is(span,kbd),body:not(.betrachter) #adresse svg{display:none}
+@media(max-height:820px){
+ #api[popover]{--zeilenhoehe:31px}
+ #api .menuegruppe h3{margin-block:5px 2px}
+}
 #verbindung{left:18px;top:18px;color:#a7293d}
 body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80px}
 #lan :is(input,select){width:75%;min-width:0}
@@ -104,15 +120,14 @@ body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80p
 #zeichnung [data-ebene]:not([role=button]){cursor:default}
 #zeichnung [data-ebene] text,.papier [data-ebene] text{fill:white;font:bold 12px Board,sans-serif;pointer-events:none}
 #zeichnung [data-ebene][role=button]:is(:focus,:hover) rect{stroke:#19213e;stroke-width:2}
-#weiter{background:#5545c9;color:white;padding:0 12px}
-#weiter:hover{background:#4938b6}
+#weiter{color:#5141c7;font-weight:600}
 body.betrachter #hinweis{bottom:18px;max-width:52vw}
 body.betrachter:has(#auswahlzahl:not([hidden])) #hinweis{bottom:68px}
 @media(max-width:850px){
  body.betrachter #hinweis{display:none}
 }
-#querwahl,#kartenwahl{gap:7px;padding:0 10px;cursor:pointer}
-#querwahl input,#kartenwahl input{width:auto;accent-color:#5545c9}
+body:not(.betrachter) :is(#querwahl,#kartenwahl){display:flex;gap:7px;padding:0 10px;cursor:pointer}
+.menuegruppe input{width:16px;height:16px;flex:none;margin:0 1px;accent-color:#5545c9}
 #uebersicht{bottom:18px;right:18px;padding:3px;background:#ffffffed;overflow:hidden}
 #minimap{width:clamp(128px,18vw,256px);height:clamp(86px,15vh,168px);touch-action:none;user-select:none;cursor:crosshair}
 #minibild{pointer-events:none}
@@ -128,13 +143,13 @@ body.lesen nav,body.lesen #aktionen,body.lesen:not(.editieren) header button{dis
 body.betrachter :is(#bildschirm,aside),body.betrachter:not(.editieren) #anfang,body:not(.betrachter) :is(#lagetitel,#druckansicht){display:none}
 #lagetitel,#prueftitel{pointer-events:none;top:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:10px 18px;text-align:center;font-size:18px;line-height:1.2;letter-spacing:-.3px}
 body:has(#druck:not([hidden])) :is(#lagetitel,#prueftitel,#auswahlzahl,#uebersicht,#ebenen,#api,#hauptmenue,#ebenenleiste){display:none}
-#ebenenleiste{display:flex;align-items:center;padding:0 10px 4px}
-#ebenenleiste button{padding:0;color:#5141c7}
-#ebenenleiste label,#api .moduswahl{display:flex;flex:1;justify-content:flex-start;gap:7px;cursor:pointer;padding:8px 0;font-size:14px}
-#api .moduswahl{padding-inline:10px}
-#ebenenleiste input,.moduswahl input{width:auto;accent-color:#5545c9}
-#ebenenleiste label:has(:checked),.moduswahl:has(:checked){color:#5141c7}
-#ebenenleiste label:has(:disabled),.moduswahl:has(:disabled){color:#788399;cursor:default}
+#ebenenleiste{position:relative}
+#ebenenleiste button{position:absolute;inset:0 64px 0 auto;height:100%;padding:0;color:#5141c7}
+#ebenenleiste button:hover:enabled{background:#e2dfff}
+.menuegruppe label{color:inherit}
+#api .moduswahl:has(:checked){color:#5141c7;background:#efedff;font-weight:600}
+#api .moduswahl:has(:checked) kbd{color:#5141c7;background:#faf9ff;border-color:#dad5fa}
+#api .moduswahl:has(:disabled){color:#788399;cursor:default}
 body:not(.editieren) #editTitel,body.editieren #name,body:not(.betrachter) #leer p,body.editieren #leer p{display:none}
 body.editieren header div{max-width:none}
 #editTitel{color:#5141c7}
@@ -144,8 +159,14 @@ body.editieren header div{max-width:none}
 #zeichnung [data-aktion] use{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #zeichnung [data-aktion]:is(:focus,:hover) circle{fill:currentColor;stroke-width:3}
 #zeichnung [data-aktion]:is(:focus,:hover) use{stroke:white}
-#knotenmenue{inset:auto;margin:0;flex-direction:column;align-items:stretch;gap:2px;color:inherit;width:min(258px,96vw);box-shadow:0 10px 38px #24304a26}
-#knotenmenue button{display:flex;gap:9px;padding:0 10px}
+#knotenmenue{
+ inset:0 auto auto 0;
+ width:min(268px,100vw - 2 * var(--menueabstand));
+ max-height:calc(100dvh - 2 * var(--menueabstand));
+ translate:clamp(var(--menueabstand),var(--klick-x),100vw - 100% - var(--menueabstand))
+           clamp(var(--menueabstand),var(--klick-y),100dvh - 100% - var(--menueabstand))
+}
+#knotenmenue [data-aktion=klappen][aria-expanded=true] svg{transform:rotate(90deg)}
 #knotenmenue [data-aktion=loeschen]:hover{background:#fff3f4}
 #knotenDialog h2{margin-bottom:4px}
 #knotenBezug{color:#5141c7;overflow-wrap:anywhere;max-height:4.4em;overflow:auto;margin-bottom:16px}

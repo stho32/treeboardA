@@ -13,11 +13,11 @@ npm start -- MeinBoard.json
 
 Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt die Adresse aus. Mit `node bin/treeboard.mjs MeinBoard.json --no-browser` startet er ohne Browserfenster. `TREEBOARD_PORT` legt optional den Port fest.
 
-**Hauptmenü → Beenden** ist über die lokale Adresse verfügbar. Alle verbundenen Treeboard-Browser speichern ausstehende Änderungen. Bei einem Fehler, einem offenen Bearbeitungsdialog oder einer fehlenden Rückmeldung bleibt die Sitzung offen. Nach erfolgreichem Speichern beendet Treeboard die LAN-Freigabe und den Server. Lässt der Browser das Schließen des Tabs nicht zu, erscheint „Treeboard beendet“. `Strg+C` im Terminal stoppt den Prozess direkt.
+**Hauptmenü → Sitzung → Beenden** ist über die lokale Adresse verfügbar. Alle verbundenen Treeboard-Browser speichern ausstehende Änderungen. Bei einem Fehler, einem offenen Bearbeitungsdialog oder einer fehlenden Rückmeldung bleibt die Sitzung offen. Nach erfolgreichem Speichern beendet Treeboard die LAN-Freigabe und den Server. Lässt der Browser das Schließen des Tabs nicht zu, erscheint „Treeboard beendet“. `Strg+C` im Terminal stoppt den Prozess direkt.
 
 ## Im LAN freigeben
 
-1. Auf dem Rechner, auf dem Treeboard läuft, im **Hauptmenü → LAN-Freigabe** das Netzwerk auswählen und **Freigeben** anklicken. Im Editor öffnet das Teilen-Symbol denselben Dialog.
+1. Auf dem Rechner, auf dem Treeboard läuft, unter **Hauptmenü → Ausgabe & Freigabe → LAN-Freigabe** das Netzwerk auswählen und **Freigeben** anklicken. Im Editor öffnet das Teilen-Symbol denselben Dialog.
 2. **Link kopieren** und auf dem zweiten Rechner öffnen. Alle Geräte im gewählten IPv4-Subnetz können das Board bearbeiten. Änderungen und Vorschauen erscheinen auf beiden Rechnern live.
 3. **Freigabe beenden** trennt die LAN-Verbindungen. Das geht von beiden Rechnern aus. Die lokale Sitzung läuft weiter.
 
@@ -84,14 +84,24 @@ Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Tex
 
 ## Bedienung
 
-- **Betrachten:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.
+Unter **Hauptmenü → Arbeitsmodus** wählst du einen der vier Modi. Mit den Tastenkürzeln wechselst du direkt am Knoten. Fokus, Zoom, Ausschnitt und eingeklappte Äste bleiben dabei erhalten.
+
+| Modus | Kürzel | Linksklick auf einen Knoten |
+|---|---|---|
+| Ansicht | `Alt+A` | Ast ein- oder ausklappen, wenn der Knoten Kinder hat |
+| Edit-Modus | `Alt+B` | Knoten zum Bearbeiten auswählen |
+| Prüfmodus | `Alt+P` | Prüfstatus und Hinweis öffnen |
+| Lagebild | `Alt+L` | Note und Begründung öffnen |
+
+**Rechtsklick** auf einen Elternknoten öffnet in jedem Modus das Knotenmenü. Lass die Maustaste los und wähle unter **Ansicht** den Eintrag **Ast einklappen** oder **Ast ausklappen**. Im Edit-Modus gibt es auch für Blätter ein Menü mit Bearbeitungsaktionen. Mit `↑` und `↓` wählst du einen Eintrag, mit `Enter` führst du ihn aus. `Esc` bringt den Fokus zum Knoten zurück. Ein Klick außerhalb schließt das Menü.
+
+- **Navigation:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Im Hauptmenü findest du unter **Navigation** die Suche und den Zoom, unter **Darstellung** die Minimap und Querverbindungen und unter **Baumstruktur** das schrittweise Aufdecken.
 - **Minimap:** Ist die Zeichnung bei 100 % größer als das Fenster, erscheint unten rechts eine Übersicht. Klicke darin auf das gewünschte Ziel oder ziehe den violetten Ausschnitt. Der Zoom bleibt erhalten. Die Karte folgt Faltungen, Änderungen und Ebenenfarben. Im Menü kannst du sie für diese Ansicht ein- oder ausschalten.
 - **Knoten suchen:** Strg+F (Mac: Cmd+F) öffnet die Suche. Sie ist auch im Hauptmenü und im Editor über die Lupe erreichbar. ID, Kennung oder Text eingeben, etwa `NC #205`, `nc205` oder `psychologische Sicherheit`. Treffer anklicken oder mit den Pfeiltasten auswählen und mit Enter bestätigen. Treeboard öffnet bei Bedarf den Ast und zentriert den Knoten. Esc bricht die Suche ab.
-- **Lagebild (nur Goal Tree):** Mit dem Stift im Menü den Stichtag festlegen und „Lagebild“ einschalten. Mit den Pfeiltasten einen Knoten auswählen und `1` bis `6` drücken. Treeboard speichert die Schulnote sofort und behält den Fokus am Knoten. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
+- **Lagebild (nur Goal Tree):** Mit dem Stift neben „Lagebild“ den Stichtag anlegen. Danach ist der Modus verfügbar. Mit den Pfeiltasten einen Knoten auswählen und `1` bis `6` drücken. Treeboard speichert die Schulnote sofort und behält den Fokus am Knoten. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
 - **Prüfmodus:** In allen Baumtypen im Hauptmenü oder über `/#pruefmodus` öffnen. `1` markiert einen Knoten als geprüft, `2` zur Klärung mit der KI und `3` als ungeprüft.
-- **Edit-Modus:** Im Hauptmenü aktivieren. Edit-Modus, Prüfmodus und Lagebild schließen einander aus. Ohne Häkchen bei diesen drei Modi ist die Normalansicht aktiv.
 - **Zeichenwerkzeuge:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
-- **Automatisieren:** Im Menü die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.
+- **Automatisieren:** Unter **Schnittstelle** die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.
 
 ### Im Baum navigieren
 
@@ -104,7 +114,7 @@ In allen vier Modi gilt dieselbe Steuerung. Mit `Pos1` beginnst du an der Wurzel
 | `↓` | Zum ersten Kind. Ein geschlossener Ast öffnet sich dabei. Auf einem Blatt bleibt der Fokus stehen. |
 | `Ende` | Zur rechten Wurzel im Ergänzungsbereich, sonst zum letzten sichtbaren Knoten der Datei. |
 | Mittelklick | Nur den Fokus setzen. Ziehen mit der Mitteltaste verschiebt den Ausschnitt. |
-| Rechtsklick | Fokus setzen und Kontextmenü öffnen. Im Edit-Modus führt `Esc` aus dem Knotenmenü zum Knoten zurück. |
+| Rechtsklick | Fokus setzen und das Knotenmenü öffnen, wenn Aktionen verfügbar sind. |
 
 Geschwister folgen ihrer sichtbaren Reihenfolge von links nach rechts, auch wenn sie in der Höhe versetzt sind. Bei „Ziel links“ zählt im Hauptbaum die Reihenfolge von oben nach unten. Querverbindungen ändern die Zugehörigkeit zum Ast nicht. Die Wurzeln der Ergänzungsbäume bilden eine eigene Reihe.
 
@@ -135,7 +145,7 @@ Eine eigene Note am Elternknoten ersetzt dort die automatisch berechnete Note. D
 
 Klick oder `Enter` öffnet den Prüfhinweis. `Strg+Enter` speichert ihn. Die Zifferntasten ändern nur den Status. Jeder Knoten hat einen eigenen Prüfstand, auch Eltern und Ergänzungen. Die Fortschrittsanzeige zählt den gesamten Baum einschließlich eingeklappter Äste. Prüfhinweise erscheinen nur im Prüfmodus und in dessen Druckansicht.
 
-Für eine Besprechung markierst du die Knoten gelb und gibst der KI über **API kopieren** die Adresse. Beispielauftrag: „Lies `GET /api/checks?status=discuss` und hinterfrage mit mir die markierten Aussagen anhand der Prüfhinweise. Stelle jeweils eine Frage.“ Die [Prüfabfrage](Dokumentation/API.md#manueller-prüfmodus) liefert auch die direkten Beziehungen. Du entscheidest, wann ein Punkt geklärt ist.
+Für eine Besprechung markierst du die Knoten gelb und gibst der KI über **API-Adresse kopieren** die Adresse. Beispielauftrag: „Lies `GET /api/checks?status=discuss` und hinterfrage mit mir die markierten Aussagen anhand der Prüfhinweise. Stelle jeweils eine Frage.“ Die [Prüfabfrage](Dokumentation/API.md#manueller-prüfmodus) liefert auch die direkten Beziehungen. Du entscheidest, wann ein Punkt geklärt ist.
 
 ### Knoten im Edit-Modus bearbeiten
 
