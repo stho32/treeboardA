@@ -27,7 +27,7 @@ async function start(t) {
 }
 
 const operations = [
-    {op:"addNode",id:"ziel",text:"Projekt startklar",shape:"roundRect",x:300,y:150},
+    {op:"addNode",id:"ziel",text:"Projekt startklar",shape:"roundRect"},
     {op:"addNode",id:"team",text:"Team steht"},
     {op:"addNode",id:"plan",text:"Plan steht"},
     {op:"addEdge",id:"a",from:"team",to:"ziel"},
@@ -37,20 +37,22 @@ const operations = [
 test("S05/S06: ein Stapel, eine Revision, keine Teiländerungen bei Fehler oder Konkurrenz",async t=>{
     const {sende,lesen} = await start(t);
     const board = await sende({baseRevision:0,layout:"bottom-up",operations});
-    assert.deepEqual(board,lesen());
+    const stand = lesen();
+    assert.equal(stand.revision,1);
+    assert.deepEqual(board.edges,stand.edges);
+    assert.deepEqual(board.nodes.map(({x,y,width,height,...box})=>box),stand.nodes);
     const [ziel,team,plan] = board.nodes;
-    assert.equal(ziel.x,300);
     assert(team.y>ziel.y && plan.y===team.y);
-    assert.equal(plan.x-team.x-team.width,5);
+    assert.equal(plan.x-team.x-team.width,36,"Die beiden Hauptzweige nutzen den Zweigabstand.");
     const fehler = await sende({baseRevision:1,operations:[
         {op:"remove",id:"a"},{op:"addEdge",id:"neu",from:"team",to:"fehlt"}]},400);
     assert.match(fehler.error,/2.*fehlt/);
     await sende({baseRevision:1,operations:[operations[0]]},400);
     await sende({baseRevision:0,operations},409);
-    assert.deepEqual(lesen(),board);
+    assert.deepEqual(lesen(),stand);
 });
 
-test("S07/S09: Vorschau, Verwerfen, Übernahme, Gruppe bewegen und veraltete Vorschau",async t=>{
+test("S07/S09: Vorschau, Verwerfen, Übernahme, Gruppenname und veraltete Vorschau",async t=>{
     const {sende,lesen} = await start(t);
     const entwurf = {mode:"preview",baseRevision:0,operations:[...operations,{op:"group",id:"ast",nodeIds:["team","plan"]}]};
     const a = await sende(entwurf);
@@ -60,13 +62,15 @@ test("S07/S09: Vorschau, Verwerfen, Übernahme, Gruppe bewegen und veraltete Vor
     const alt = await sende({previewId:b.previewId,mode:"apply",baseRevision:0});
     const vorschlag = await sende({baseRevision:1,mode:"preview",operations:[{op:"remove",id:"ast"}]},400);
     assert.match(vorschlag.error,/ast/);
-    const schritt = {baseRevision:1,operations:[{op:"moveGroup",id:"ast",dx:80,dy:0}]};
+    await sende({baseRevision:1,operations:[{op:"moveGroup",id:"ast",dx:80,dy:0}]},400);
+    const schritt = {baseRevision:1,operations:[{op:"update",id:"ast",label:"Zusammenarbeit"}]};
     const c = await sende({...schritt,mode:"preview"});
     const neu = await sende(schritt);
-    assert.deepEqual(neu.nodes.map((box,i)=>box.x-alt.nodes[i].x),[0,80,80]);
+    assert.equal(neu.groups[0].label,"Zusammenarbeit");
+    assert.deepEqual(neu.nodes,c.board.nodes);
     await sende({previewId:c.previewId,mode:"apply",baseRevision:1},409);
     const frei = await sende({baseRevision:2,operations:[{op:"ungroup",id:"ast"}]});
-    assert.deepEqual(frei.nodes,neu.nodes);
+    assert.deepEqual(frei.nodes,alt.nodes);
     assert.deepEqual(lesen().groups,[]);
 });
 
@@ -88,18 +92,23 @@ test("S08: Lücken, Gruppen und freie Plätze ohne Schreiben",async t=>{
     assert.equal(lesen().revision,0);
 });
 
-test("S09: feste Konfliktposition nennt beide IDs, Board-Prüfung nutzt den sichtbaren Umweg",async t=>{
+test("S09: Übernommene Startpositionen blockieren keinen Platz und die Prüfung liefert keine manuellen Verschiebungen",async t=>{
     const {sende,lesen} = await start(t);
     const fest = (id,x)=>({op:"addNode",text:id,id,x,y:50,fixed:true});
     const board = await sende({baseRevision:0,operations:[
         fest("links",100),fest("mitte",300),fest("rechts",600),
         {op:"addEdge",id:"linie",from:"links",to:"rechts"}
     ]});
-    const bericht = await sende(board,200,"review");
-    assert.deepEqual(bericht.issues,[]);
-    const fehler = await sende({baseRevision:1,operations:[fest("neu",300)]},400);
-    assert.deepEqual(fehler.issues[0].ids,["mitte","neu"]);
-    assert.deepEqual(lesen(),board);
-    const neu = await sende({baseRevision:1,operations:[{op:"addNode",id:"frei",text:"Wachstum"},{op:"relayout"}]});
-    assert.deepEqual(neu.nodes.slice(0,3),board.nodes);
+    const stand = lesen();
+    const bericht = await sende(stand,200,"review");
+    assert.equal(bericht.errors,0);
+    assert.deepEqual(bericht.suggestions,[]);
+    assert.deepEqual(await sende(board,200,"review"),bericht);
+    for (const werte of [{x:300,y:80},{fixed:true}])
+        await sende({baseRevision:1,operations:[{op:"update",id:"mitte",...werte}]},400);
+    assert.deepEqual(lesen(),stand);
+    const neu = await sende({baseRevision:1,operations:[fest("neu",300)]});
+    assert.equal(neu.nodes.length,4);
+    assert(neu.nodes.every(k=>!("fixed" in k)));
+    assert.equal((await sende(neu,200,"review")).errors,0);
 });

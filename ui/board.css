@@ -5,8 +5,8 @@ body{margin:0;color:#242939;background:#f8f9fc;font:14px/1.45 system-ui,sans-ser
 @font-face{font-family:Board;src:url(/schrift.ttf) format("truetype")}
 #zeichnung text{font-family:Board,sans-serif;font-kerning:none;font-variant-ligatures:none;white-space:pre;fill:#162039;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 #zeichnung .beschriftung{paint-order:stroke;stroke:#f8f9fc;stroke-width:6;stroke-linejoin:round}
-#zeichnung [data-id]{cursor:move}
-#zeichnung [data-kante]{cursor:pointer}
+#zeichnung [data-id]{cursor:pointer}
+#zeichnung [data-id]:has(>polyline){cursor:move}
 #flaeche.hand,#flaeche.hand *{cursor:grab}
 #flaeche.zeichnen,#flaeche.zeichnen *{cursor:crosshair}
 #zeichnung .griff{cursor:ew-resize}
@@ -116,7 +116,7 @@ body:has(#druck:not([hidden])) :is(#lagetitel,#ebenen,#api,#hauptmenue,#ebenenle
 }
 body.lesen #zeichnung [data-id]{cursor:grab}
 body.lesen #zeichnung [data-knoten][role=button]{cursor:pointer}
-#zeichnung .faltzeichen text,.papier .faltzeichen text{font-size:21px;font-weight:700;fill:white;letter-spacing:1px}
+#zeichnung .faltzeichen text,.papier .faltzeichen text{font-size:21px;font-weight:700;fill:white;letter-spacing:1px;text-rendering:geometricPrecision}
 #zeichnung [data-knoten].ziel text,.papier [data-knoten].ziel text{font-weight:700}
 @media(max-width:1260px){body.betrachter #hinweis{bottom:76px}}
 #zeichnung [data-neben] path{opacity:.72}

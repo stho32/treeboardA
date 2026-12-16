@@ -24,7 +24,7 @@ test("S40: Aufwärtslayout vermeidet Rückläufe auch mitten in langen Querverbi
     assert(!bericht.crossings.some(k=>k.ids.every(id=>!quer.some(q=>q.id===id))));
 });
 
-test("S40: die Vorschau respektiert Fixierungen, Zyklen und das Original",()=>{
+test("S40: die Vorschau ignoriert alte Fixierungen, respektiert Zyklen und schont das Original",()=>{
     const quelle = {id:"quelle",shape:"rect",x:0,y:0,width:100,height:60};
     const ziel = {...quelle,id:"ziel",x:300,y:200};
     const quer = {id:"quer",role:"secondary",from:"quelle",to:"ziel"};
@@ -39,8 +39,8 @@ test("S40: die Vorschau respektiert Fixierungen, Zyklen und das Original",()=>{
     assert.equal(pruefe(mitWegen(eng)).errors,0);
     assert(!mitWegen(eng).edges.some(ruecklauf));
     quelle.fixed = true;
-    assert.deepEqual(aufwaertslayout(board).nodes,board.nodes);
-    quelle.fixed = false;
+    assert.equal(aufwaertslayout(board).nodes[0].y,frei.nodes[0].y);
+    delete quelle.fixed;
     board.edges.push({id:"haupt",from:"ziel",to:"quelle"});
     assert.deepEqual(aufwaertslayout(board).nodes,board.nodes);
 });

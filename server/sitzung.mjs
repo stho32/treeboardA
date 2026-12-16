@@ -1,6 +1,6 @@
 "use strict";
 import {randomUUID} from "node:crypto";
-import {entwirf} from "../board/operationen.mjs";
+import {entwurfsdaten} from "../board/operationen.mjs";
 import {validiere} from "./datei.mjs";
 
 export function sitzung(datei) {
@@ -38,12 +38,12 @@ export function sitzung(datei) {
             if (mode!=="apply" || auftrag.operations) throw Error("Vorschau nur übernehmen oder verwerfen.");
             return speichern(vorschau.board);
         }
-        const entwurf = entwirf(datei.lesen(),auftrag);
+        const entwurf = entwurfsdaten(datei.lesen(),auftrag);
         if (mode==="apply") return speichern(entwurf);
         if (mode!=="preview") throw Error("Unbekannter Modus.");
-        validiere(entwurf);
+        const board = validiere(entwurf);
         if (vorschau) konflikt("Es liegt bereits eine Vorschau vor.");
-        vorschau = {previewId:randomUUID(),baseRevision,board:entwurf};
+        vorschau = {previewId:randomUUID(),baseRevision,board};
         melde();
         return vorschau;
     }

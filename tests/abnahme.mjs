@@ -7,6 +7,7 @@ import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {softwarequalitaet} from "./softwarequalitaet.mjs";
+import {baumdaten} from "../board/dokument.mjs";
 
 const ort = mkdtempSync(join(tmpdir(),"treeboard-abnahme-"));
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || "chrome"});
@@ -55,6 +56,80 @@ async function post(weg,daten) {
     const inhalt = await antwort.json();
     assert.equal(antwort.status,200,inhalt.error);
     return inhalt;
+}
+
+async function zeichnungNachNeustart() {
+    const name = "Automatische Zeichnung";
+    await starte(name);
+    await post("changes",{baseRevision:0,operations:[
+        ...softwarequalitaet(),{op:"setSpacing",align:false},{op:"relayout",compactWidth:1314},
+        {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",
+            entries:[{targetId:"NC #205",graded:true,value:2,note:"Im Gespräch bestätigt"}]}
+    ]});
+    const vorher = lesen();
+    assert(vorher.nodes.every(n=>!("x" in n || "y" in n || "width" in n || "height" in n)));
+    const bilder = async()=>{
+        await seite.goto(url+"/");
+        await seite.locator("#zeichnung [data-knoten]").nth(57).waitFor();
+        const zeichnung = ()=>seite.locator("#zeichnung").innerHTML();
+        const anzeige = await zeichnung();
+        await menueaktion("#ebenenleiste input");
+        await seite.locator("#zeichnung .grundtext").first().waitFor();
+        const lage = await zeichnung();
+        assert.notEqual(lage,anzeige);
+        await druckansicht();
+        await seite.selectOption("#modus","keep");
+        await seite.uncheck("#mehrseitig");
+        const seiten = seite.locator("#seiten .papier");
+        assert.equal(await seiten.count(),1);
+        const einzeln = await seiten.first().innerHTML();
+        assert.match(einzeln,/grundtext/);
+        await seite.check("#mehrseitig");
+        assert(await seiten.count()>1);
+        const mehrere = await seiten.evaluateAll(blaetter=>blaetter.map(blatt=>blatt.innerHTML));
+        await seite.click("#zurueckZumBoard");
+        return {anzeige,lage,einzeln,mehrere};
+    };
+    const erste = await bilder();
+    await starte(name);
+    assert.deepEqual(await bilder(),erste);
+    assert.deepEqual(lesen(),vorher);
+    console.log("Anzeige, Lagebild, ein- und mehrseitiger Druck nach Neustart identisch.");
+}
+
+async function layoutvorgaben() {
+    await starte("Ausrichtung");
+    await post("changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"goalTree",id:"baum"},
+        {op:"relayout",compactWidth:850,columns:false}
+    ]});
+    const ziel = seite.locator('#zeichnung [data-id="baum:goal"]');
+    const faktor = seite.locator('#zeichnung [data-id="baum:factor1"]');
+    const lage = knoten=>knoten.evaluate(gruppeDomElement=>{
+        const {x,y,width,height} = gruppeDomElement.firstElementChild.getBBox();
+        return {x,y,width,height};
+    });
+    const oben = await lage(ziel);
+    assert(oben.y+oben.height<(await lage(faktor)).y);
+    await menue("layout");
+    await seite.check("[name=columns]");
+    await seite.click("#anwenden");
+    assert.equal(await seite.textContent("#meldung"),"");
+    await gespeichert();
+    assert.equal(lesen().columns,true);
+    assert.equal(lesen().compactWidth,850);
+    await seite.reload();
+    await gespeichert();
+    const links = await lage(ziel);
+    assert(links.x+links.width<(await lage(faktor)).x);
+    await menue("layout");
+    assert(await seite.isChecked("[name=columns]"));
+    await seite.uncheck("[name=columns]");
+    await seite.click("#anwenden");
+    await gespeichert();
+    assert.equal(lesen().columns,false);
+    assert.equal(lesen().compactWidth,850);
+    assert.deepEqual(await lage(ziel),oben);
 }
 
 async function bedienung() {
@@ -136,15 +211,20 @@ async function gemeinsamerAblauf() {
     const anfang = await post("changes",{baseRevision:0,operations});
     const elternDomElement = seite.locator("[data-id='baum:factor1']");
     await elternDomElement.waitFor();
-    const ortRect = await elternDomElement.boundingBox();
+    const form = elternDomElement.locator("rect").first();
+    const ortRect = await form.boundingBox();
     await seite.mouse.move(ortRect.x+30,ortRect.y+35);
     await seite.mouse.down();
     await seite.mouse.move(ortRect.x-50,ortRect.y+35,{steps:5});
     await seite.mouse.up();
+    assert.deepEqual(lesen(),baumdaten(anfang));
+    assert.deepEqual(await form.boundingBox(),ortRect);
     await seite.fill("#text","Die gelieferte Software ist änderbar.");
     await gespeichert();
     const stand = lesen();
-    for (const i of [1,3]) assert.equal(stand.nodes[i].x,anfang.nodes[i].x-80);
+    assert.equal(stand.revision,anfang.revision+1);
+    assert.equal(stand.nodes[1].text,"Die gelieferte Software ist änderbar.");
+    assert.equal(stand.nodes[1].x,undefined);
     const vorschlag = await post("changes",{baseRevision:stand.revision,mode:"preview",operations:[
         {op:"addNode",id:"lesbar",classId:"condition",text:"Der Code ist für jedes Teammitglied lesbar"},
         {op:"addEdge",id:"pfeil",from:"lesbar",to:"baum:factor1"}
@@ -153,20 +233,21 @@ async function gemeinsamerAblauf() {
     await seite.click("#annehmen");
     await seite.locator("#vorschau").waitFor({state:"hidden"});
     const neu = lesen();
-    assert.deepEqual(neu,{...vorschlag.board,revision:stand.revision+1});
+    const uebernommen = {...vorschlag.board,revision:stand.revision+1};
+    assert.deepEqual(neu,baumdaten(uebernommen));
     assert.deepEqual(neu.nodes.slice(0,5),stand.nodes);
     await starte("Zusammenarbeit");
-    assert.deepEqual(await (await fetch(url+"/api/board")).json(),neu);
+    assert.deepEqual(await (await fetch(url+"/api/board")).json(),uebernommen);
     assert.deepEqual(lesen(),neu);
     assert.equal(await seite.locator("[data-id=lesbar]").count(),1);
     assert.equal(await seite.locator("[data-id=pfeil]").count(),1);
     assert((await elternDomElement.textContent()).includes("änderbar."));
-    console.log("CLI, API, manuell verschobener Ast, Textänderung, Ergänzung und Neustart bestanden.");
+    console.log("CLI, API, automatisch angeordneter Ast, Textänderung, Ergänzung und Neustart bestanden.");
 }
 
 function lastfall() {
     const operations = [];
-    for (let i=0;i<100;i++) operations.push({op:"addNode",id:"n"+i,text:"Bedingung "+i,x:(i%10)*180,y:Math.floor(i/10)*110});
+    for (let i=0;i<100;i++) operations.push({op:"addNode",id:"n"+i,text:"Bedingung "+i});
     for (let i=0;i<90;i++) operations.push({op:"addEdge",id:"e"+i,from:"n"+(i+10),to:"n"+i});
     for (let i=0;i<30;i++) operations.push({op:"addEdge",id:"q"+i,from:"n"+(i+11),to:"n"+i,role:"secondary"});
     return operations;
@@ -225,7 +306,7 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
         await seite.locator('#zeichnung [data-id="NC #106"].vorschlag').filter({hasText:"Live geändert"}).waitFor();
         await post("changes",{mode:"discard",previewId:vorschau.previewId});
         await seite.locator('#zeichnung [data-id="NC #106"]').filter({hasText:"Kritik"}).waitFor();
-        assert.deepEqual(lesen(),board);
+        assert.deepEqual(lesen(),baumdaten(board));
         const neu = await post("changes",{baseRevision:board.revision,operations});
         await seite.locator('#zeichnung [data-id="NC #106"]').filter({hasText:"Live geändert"}).waitFor();
         assert.equal(await seite.locator("#bildschirm").textContent(),"Bearbeiten");
@@ -249,7 +330,7 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
         for (const ref of verweise.filter(v=>v.to)) {
             assert(plan.pages[ref.to-1].references.some(v=>v.from && v.number===ref.number && v.edgeId===ref.edgeId));
         }
-        assert.deepEqual(lesen(),neu);
+        assert.deepEqual(lesen(),baumdaten(neu));
         const automatik = await post("changes",{baseRevision:neu.revision,operations:[
             {op:"setSpacing",align:false},{op:"relayout"}
         ]});
@@ -308,7 +389,11 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
             const links = g.querySelector(".kopf").getBBox().x-g.firstElementChild.getBBox().x;
             return links>0 && links<=10;
         }));
-        const ausschnitt = await seite.locator("#zeichnung").getAttribute("transform");
+        const fenster = ()=>seite.locator("#zeichnung").evaluate(g=>{
+            const {a,e,f} = g.getScreenCTM();
+            return {zoom:a,x:e,y:f};
+        });
+        const ausschnitt = await fenster();
         await knoten.click();
         assert.equal(await knoten.locator(".faltzeichen").textContent(),"...");
         assert(await knoten.evaluate(g=>{
@@ -329,7 +414,9 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
         assert.equal(await goal.count(),1);
         assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),58);
         assert.equal(await seite.locator("#zeichnung [data-kante]").count(),69);
-        assert.equal(await seite.locator("#zeichnung").getAttribute("transform"),ausschnitt);
+        const nachFaltung = await fenster();
+        assert.equal(nachFaltung.zoom,ausschnitt.zoom);
+        assert(Math.hypot(nachFaltung.x-ausschnitt.x,nachFaltung.y-ausschnitt.y)<1e-6);
         await seite.click("#hauptmenue");
         await seite.click("#alleZu",{timeout:2000});
         const ids = ()=>seite.locator("#zeichnung [data-knoten]").evaluateAll(knoten=>knoten.map(k=>k.dataset.id).sort());
@@ -371,7 +458,7 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
         assert.deepEqual(await ids(),erste);
         await menueaktion("#alleAuf");
         assert.equal((await ids()).length,58);
-        assert.deepEqual(lesen(),automatik);
+        assert.deepEqual(lesen(),baumdaten(automatik));
     }
     if (anzahl===100) {
         await seite.click("#passen");
@@ -381,12 +468,13 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
         await seite.mouse.move(ortRect.x+20,ortRect.y+15);
         await seite.mouse.up();
         await gespeichert();
-        assert.notEqual(lesen().nodes[0].x,board.nodes[0].x);
+        assert.deepEqual(lesen(),baumdaten(board));
         await menue("pruefen");
         await seite.locator("#inhalt").filter({hasText:"Fehler"}).waitFor();
         await seite.click("#schliessen");
     }
-    const vorher = lesen();
+    const vorher = await (await fetch(url+"/api/board")).json();
+    assert.deepEqual(lesen(),baumdaten(vorher));
     await starte(name);
     assert.deepEqual(await (await fetch(url+"/api/board")).json(),vorher);
 }
@@ -405,8 +493,8 @@ async function informationsebenen() {
     await seite.keyboard.press("Escape");
     assert(!await seite.isVisible("#api"));
     const operations = [
-        {op:"addNode",id:"GOAL",text:"Unser Ziel",x:300,y:80},
-        {op:"addNode",id:"a",text:"Bedingung",x:300,y:300},
+        {op:"addNode",id:"GOAL",text:"Unser Ziel"},
+        {op:"addNode",id:"a",text:"Bedingung"},
         {op:"addEdge",id:"p",from:"a",to:"GOAL"},
         {op:"addNote",id:"n",kind:"explanation",text:"Warum diese Aussage wichtig ist",targetId:"a"},
         {op:"addNote",id:"e",kind:"workshop",text:"Beziehung klären",targetId:"p"},
@@ -630,15 +718,15 @@ async function ergaenzungsbereich() {
     await pruefeBild(seite.locator("#seiten .papier").first());
     await seite.selectOption("#modus","layout");
     await pruefeBild(seite.locator("#seiten .papier").first());
-    assert.deepEqual(lesen(),bild);
+    assert.deepEqual(lesen(),baumdaten(bild));
 }
 
 async function raeumlicheNavigation() {
     await starte("Raum");
-    const positionen = [["mitte",400,300],["fern",850,300],["links",160,320],
-        ["oben",430,80],["rechts",600,270],["unten",390,460]];
-    const operations = positionen.map(([id,x,y])=>({op:"addNode",id,x,y,text:"Box"}));
-    operations.push({op:"setTreeType",treeType:"goalTree"},{op:"addEdge",id:"querliegend",from:"mitte",to:"fern"},
+    const operations = ["mitte","fern","links","oben","rechts","unten"].map(id=>({op:"addNode",id,text:"Box"}));
+    operations.push({op:"setTreeType",treeType:"goalTree"},
+        ...["links","mitte","rechts","fern"].map(from=>({op:"addEdge",id:from+"-oben",from,to:"oben"})),
+        {op:"addEdge",id:"unten-mitte",from:"unten",to:"mitte"},
         {op:"addAssessment",id:"lage",date:"2026-12-15",scale:"schulnoten",entries:[]});
     await post("changes",{baseRevision:0,operations});
     await seite.goto(url+"/#bildschirm");
@@ -685,26 +773,28 @@ async function faltlayout() {
     await links.locator(".faltzeichen").click();
     assert.equal(await abstand(),vorher);
     assert.equal(await pfeil.getAttribute("d"),verlauf);
-    assert.deepEqual(lesen(),original);
+    assert.deepEqual(lesen(),baumdaten(original));
 }
 
 async function queransicht() {
     await starte("Querverbindungen");
     await seite.goto(url+"/");
     const original = await post("changes",{baseRevision:0,operations:[
-        {op:"addNode",id:"a",x:40,y:40,text:"Quelle"},
-        {op:"addNode",id:"b",x:400,y:260,text:"Ziel"},
+        {op:"addNode",id:"a",text:"Quelle"},
+        {op:"addNode",id:"b",text:"Ziel"},
         {op:"addEdge",id:"ab",from:"a",to:"b",role:"secondary"}
     ]});
     const quelle = seite.locator('[data-knoten][data-id="a"]');
     const hoehe = ()=>quelle.evaluate(g=>g.getBBox().y);
     await quelle.waitFor();
-    assert(await hoehe()>260);
+    const mitQuer = await hoehe();
+    const ziel = seite.locator('[data-knoten][data-id="b"]');
+    assert(mitQuer>await ziel.evaluate(g=>g.getBBox().y+g.getBBox().height));
     await menueaktion("#quer");
-    assert.equal(await hoehe(),40);
+    assert.equal(await hoehe(),await ziel.evaluate(g=>g.getBBox().y));
     await menueaktion("#quer");
-    assert(await hoehe()>260);
-    assert.deepEqual(lesen(),original);
+    assert.equal(await hoehe(),mitQuer);
+    assert.deepEqual(lesen(),baumdaten(original));
 }
 
 async function baumprofile() {
@@ -765,6 +855,8 @@ async function baumprofile() {
 }
 
 try {
+    await layoutvorgaben();
+    await zeichnungNachNeustart();
     await baumprofile();
     await ergaenzungsbereich();
     await raeumlicheNavigation();

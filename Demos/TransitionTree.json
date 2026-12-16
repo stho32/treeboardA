@@ -15,11 +15,7 @@
       "label": "NEED 01",
       "header": "NEED 01",
       "headerColor": "#ffdf97",
-      "role": "need1",
-      "x": 80,
-      "y": 436,
-      "width": 230,
-      "height": 76
+      "role": "need1"
     },
     {
       "id": "demo:reality",
@@ -34,11 +30,7 @@
       "label": "REAL 01",
       "header": "REAL 01",
       "headerColor": "#c1d9ff",
-      "role": "reality",
-      "x": 346,
-      "y": 436,
-      "width": 221,
-      "height": 56
+      "role": "reality"
     },
     {
       "id": "demo:action1",
@@ -53,11 +45,7 @@
       "label": "ACT 01",
       "header": "ACT 01",
       "headerColor": "#cec6ff",
-      "role": "action1",
-      "x": 638,
-      "y": 436,
-      "width": 133,
-      "height": 56
+      "role": "action1"
     },
     {
       "id": "demo:need2",
@@ -72,11 +60,7 @@
       "label": "NEED 02",
       "header": "NEED 02",
       "headerColor": "#ffdf97",
-      "role": "need2",
-      "x": 90,
-      "y": 268,
-      "width": 210,
-      "height": 76
+      "role": "need2"
     },
     {
       "id": "demo:result1",
@@ -91,11 +75,7 @@
       "label": "EE 01",
       "header": "EE 01",
       "headerColor": "#a1e2c2",
-      "role": "result1",
-      "x": 357.5,
-      "y": 268,
-      "width": 198,
-      "height": 56
+      "role": "result1"
     },
     {
       "id": "demo:action2",
@@ -110,11 +90,7 @@
       "label": "ACT 02",
       "header": "ACT 02",
       "headerColor": "#cec6ff",
-      "role": "action2",
-      "x": 603,
-      "y": 268,
-      "width": 203,
-      "height": 76
+      "role": "action2"
     },
     {
       "id": "demo:result2",
@@ -129,11 +105,7 @@
       "label": "EE 02",
       "header": "EE 02",
       "headerColor": "#a1e2c2",
-      "role": "result2",
-      "x": 357,
-      "y": 100,
-      "width": 199,
-      "height": 76
+      "role": "result2"
     }
   ],
   "edges": [

@@ -57,8 +57,8 @@ async function beantworte(anfrage,antwort,datei,port) {
 
 function bericht(daten) {
     if (daten.version===undefined) return begutachte(daten);
-    validiere(daten);
-    return begutachte(daten,mitWegen);
+    const bild = validiere(daten);
+    return begutachte({...bild,search:daten.search},mitWegen);
 }
 
 function liefere(url,antwort,datei) {
@@ -100,7 +100,7 @@ function liefere(url,antwort,datei) {
         ["/review.mjs",["layout/review.mjs","text/javascript"]],
         ["/wege.mjs",["layout/wege.mjs","text/javascript"]]
     ]);
-    for (const name of ["board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
+    for (const name of ["board/dokument","board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
         "layout/baum","layout/platz","layout/review","layout/marken","layout/text","layout/wege","layout/druck"])
         dateien.set(`/${name}.mjs`,[`${name}.mjs`,"text/javascript"]);
     if (!dateien.has(url)) return sende(antwort,404,{error:"Nicht gefunden."});

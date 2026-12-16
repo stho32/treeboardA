@@ -15,11 +15,7 @@
       "label": "UDE 01",
       "header": "UDE 01",
       "headerColor": "#ffb5b5",
-      "role": "effect",
-      "x": 91.5,
-      "y": 100,
-      "width": 196,
-      "height": 76
+      "role": "effect"
     },
     {
       "id": "demo:other",
@@ -34,11 +30,7 @@
       "label": "UDE 02",
       "header": "UDE 02",
       "headerColor": "#ffb5b5",
-      "role": "other",
-      "x": 323.5,
-      "y": 100,
-      "width": 222,
-      "height": 76
+      "role": "other"
     },
     {
       "id": "demo:intermediate",
@@ -53,11 +45,7 @@
       "label": "IE 01",
       "header": "IE 01",
       "headerColor": "#e1dcff",
-      "role": "intermediate",
-      "x": 208.5,
-      "y": 268,
-      "width": 207,
-      "height": 76
+      "role": "intermediate"
     },
     {
       "id": "demo:root",
@@ -72,11 +60,7 @@
       "label": "RC 01",
       "header": "RC 01",
       "headerColor": "#ffcf97",
-      "role": "root",
-      "x": 80,
-      "y": 436,
-      "width": 214,
-      "height": 56
+      "role": "root"
     },
     {
       "id": "demo:cause",
@@ -91,11 +75,7 @@
       "label": "REAL 01",
       "header": "REAL 01",
       "headerColor": "#c1d9ff",
-      "role": "cause",
-      "x": 330,
-      "y": 436,
-      "width": 214,
-      "height": 76
+      "role": "cause"
     }
   ],
   "edges": [

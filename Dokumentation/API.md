@@ -30,6 +30,19 @@ Für `POST /api/changes` die aktuelle `baseRevision` und beispielsweise folgende
 
 Für `schulnoten`, `stufen5` und `stufen10` sind Zehntelschritte innerhalb der Skala erlaubt (JSON: `"value":2.3`). Ampel und `grade4` bleiben diskrete Textstufen.
 
+## Datei und Laufzeitboard
+
+In der JSON-Datei stehen die Inhalte und Gestaltungsvorgaben: insbesondere die Reihenfolge von `nodes` und `edges`, Rollen, Texte, Formen, Farben, `maxWidth`, Abstände und Layoutoptionen. Der Layouter berechnet die Zeichnung nach jedem Änderungsstapel und beim Öffnen neu. Bei gleicher Eingabe und gleichen Ansichtsoptionen ist sie reproduzierbar.
+
+| Feld | Behandlung |
+|---|---|
+| `nodes[].x`, `y`, `width`, `height`, `fixed`, `astabstand`, `lesespur` | Beim Öffnen und bei `PUT /api/board` ignoriert. Der nächste Speichervorgang lässt sie weg. |
+| `edges[].via`, `d`, `tangente`, `fixed` | Pfeilwege werden für die sichtbaren Knoten berechnet. |
+| `groups` | Mitglieder und Beschriftung bleiben erhalten. Der Rahmen ergibt sich aus den Knoten. |
+| `strokes[].points` | Gezeichneter Inhalt der Linien und Freihandstriche, bleibt erhalten. |
+
+`GET /api/board`, der Ereignisstrom und Antworten auf Änderungen liefern das Laufzeitboard einschließlich berechneter Knotenpositionen und Maße. `PUT /api/board` akzeptiert auch die reine Dateiform mit aktueller `revision`. Beim Laden einer älteren Datei bleiben Datei und Revision unangetastet.
+
 ## Änderungen
 
 `GET /api/board` liefert den gespeicherten Stand. Vor jeder Änderung `revision` lesen und als `baseRevision` verwenden. Beispiel für ein neues Board:
@@ -65,11 +78,11 @@ Pro Instanz ist eine Vorschau offen. Jede gespeicherte Änderung macht sie ungü
 
 IDs sind eindeutige Zeichenketten. Knoten vor referenzierenden Pfeilen und Gruppen anlegen.
 
-- `addNode`: `id`, optional `text`, `classId`, `shape` (`rect`, `roundRect`, `squareRect`, `hexagon`, `octagon`, `ellipse`, `diamond`, `text`), `fill`, `stroke` (je `#rrggbb`), `maxWidth` (60–2000), `fixed`. `x` und `y` zusammen setzen (linke obere Ecke) oder beide weglassen. Ohne Koordinaten sucht das Board freien Platz, mit 5 px Nachbarabstand und 38 px Ebenenabstand als Ausgangspunkt.
-- `addEdge`: `id`, `from`, `to`; optional `text`, `stroke`, `type:"arrow"`, `role` (`primary`, `secondary`, `feedback`), `via` (Liste von `{x,y}`). Ohne Wegpunkte berechnet das Board den Verlauf.
-- `update`: `id` und zu ändernde Felder. `remove`: `id` eines Knotens oder Pfeils. Das Löschen eines Knotens entfernt seine Pfeile und verkleinert oder löst seine Gruppe auf.
-- `group`: `id`, `nodeIds` (mindestens zwei verschiedene, noch freie Knoten desselben Bereichs), optional `label` für einen gestrichelten Rahmen. `update` mit `id` und `label` benennt ihn um. Ohne Beschriftung bleibt die Gruppe unsichtbar. `moveGroup`: `id`, `dx`, `dy`. `ungroup`: `id`. Im Editor mit Umschalt + Klick auswählen, „Gruppieren“ drücken und den Gruppennamen eingeben.
-- `relayout`: ordnet freie, nicht fixierte Knoten neu an. Feste Gruppen bleiben stehen. `columns:true` setzt das Ziel links, sonst oben. Bei frei beweglichen Zielbäumen stehen Geschwister standardmäßig nebeneinander, Eltern mittig zwischen den äußeren Kindern. Auch `role:"secondary"` kann die Quelle samt Teilbaum unter die Zielunterkante verschieben. Das hat Vorrang vor bündigen Ebenen. Bei Kreisen hat die Haupthierarchie Vorrang.
+- `addNode`: `id`, optional `text`, `classId`, `shape` (`rect`, `roundRect`, `squareRect`, `hexagon`, `octagon`, `ellipse`, `diamond`, `text`), `fill`, `stroke` (je `#rrggbb`), `maxWidth` (60–2000). Ein altes Zahlenpaar `x`, `y` und `fixed` werden beim Anlegen ignoriert.
+- `addEdge`: `id`, `from`, `to`; optional `text`, `stroke`, `type` (`arrow`, `line`, `conflict`) und `role` (`primary`, `secondary`, `feedback`). Wegpunkte gibt der Layouter vor.
+- `update`: `id` und zu ändernde Felder. `remove`: `id` eines Knotens oder Pfeils. Das Löschen eines Knotens entfernt seine Pfeile und verkleinert oder löst seine Gruppe auf. Manuelle Positionsänderungen (`x`, `y`, `fixed`, `via`, `moveGroup`) werden mit HTTP 400 abgelehnt.
+- `group`: `id`, `nodeIds` (mindestens zwei verschiedene, noch freie Knoten desselben Bereichs), optional `label` für einen gestrichelten Rahmen. `update` mit `id` und `label` benennt ihn um. Ohne Beschriftung bleibt die Gruppe unsichtbar. `ungroup`: `id`. Im Editor mit Umschalt + Klick auswählen, „Gruppieren“ drücken und den Gruppennamen eingeben.
+- `relayout`: setzt Layoutoptionen. `columns:true` setzt das Ziel links, sonst oben. Geschwister stehen standardmäßig nebeneinander, Eltern mittig zwischen den äußeren Kindern. Auch `role:"secondary"` kann die Quelle samt Teilbaum unter die Zielunterkante verschieben. Das hat Vorrang vor bündigen Ebenen. Bei Kreisen hat die Haupthierarchie Vorrang.
 
 ## Ergänzungsbereich und Gruppen
 
@@ -87,13 +100,13 @@ Beispiel für `Demos/GoalTree.json` mit einer weiteren Gruppe:
 ]
 ```
 
-Dieses Array als `operations` mit aktueller `baseRevision` an `/api/changes` senden. Der Ergänzungsbereich richtet Gruppen und einzelne Boxen automatisch an den Bezugsknoten aus. Im Hauptdiagramm reserviert ein beschrifteter Rahmen Platz um die Mitglieder und weicht bei Platzkonflikten als Einheit aus. Fixierte Mitglieder werden nicht verschoben; bei unlösbarem Konflikt scheitert die Änderung.
+Dieses Array als `operations` mit aktueller `baseRevision` an `/api/changes` senden. Der Ergänzungsbereich richtet Gruppen und einzelne Boxen automatisch an den Bezugsknoten aus. Im Hauptdiagramm reserviert ein beschrifteter Rahmen Platz um die Mitglieder und weicht bei Platzkonflikten als Einheit aus. Bei unlösbarem Konflikt scheitert die Änderung.
 
 ## Darstellungsprofile
 
-`GET /api/rules` liefert `treeType`, Anordnung (`arrangement`), Pfeilrichtung (`direction`), Layout, Klassen mit Standardformen und Kopffarben, Nummernkreise und Verbindungszeichen des gespeicherten Profils. Bestehende Dateien ohne Profil melden `treeType:null` und behalten ihre bisherige Darstellung.
+`GET /api/rules` liefert `treeType`, Anordnung (`arrangement`), Pfeilrichtung (`direction`), Layout, Klassen mit Standardformen und Kopffarben, Nummernkreise und Verbindungszeichen des gespeicherten Profils. Bestehende Dateien ohne Profil melden `treeType:null` und nutzen die automatische Baumanordnung.
 
-`{"op":"setTreeType","treeType":"transitionTree"}` wählt ein Profil ohne Knoten einzufügen. Klassen und Nummernkreise werden ergänzt. Vorhandene Knoten behalten ihre Klasse und Position. Beim Zuweisen einer neuen Klasse wird deren Standardform verwendet, ein explizites `shape` in derselben Operation hat Vorrang. Nach dem Aufbau mit `addNode` und `addEdge` den Stapel mit `{"op":"relayout"}` abschließen.
+`{"op":"setTreeType","treeType":"transitionTree"}` wählt ein Profil ohne Knoten einzufügen. Klassen und Nummernkreise werden ergänzt. Vorhandene Knoten behalten ihre Klasse und werden nach dem Profil angeordnet. Beim Zuweisen einer neuen Klasse wird deren Standardform verwendet, ein explizites `shape` in derselben Operation hat Vorrang.
 
 | `treeType` | `classId` | Darstellung |
 |---|---|---|
@@ -107,7 +120,7 @@ Bei CRT, FRT, PRT und TT hat die Profilanordnung Vorrang vor Zielbaumoptionen wi
 
 ## Vorlagen und Kennungen
 
-`GET /api/templates` liefert Schlüssel, Rollen und Verbindungen. `insertTemplate` unterstützt die fünf `treeType`-Schlüssel und setzt das passende Profil. Bei einem anderen aktiven Profil zuerst `setTreeType` verwenden. Optionale Felder: `id` als Präfix, `x`, `y` als Ursprung und `texts` als Aussagen nach Rolle. Beispiel für einen Stapel auf einem **leeren** Board:
+`GET /api/templates` liefert Schlüssel, Rollen und Verbindungen. `insertTemplate` unterstützt die fünf `treeType`-Schlüssel und setzt das passende Profil. Bei einem anderen aktiven Profil zuerst `setTreeType` verwenden. Optionale Felder: `id` als Präfix und `texts` als Aussagen nach Rolle. Beispiel für einen Stapel auf einem **leeren** Board:
 
 ```json
 {
@@ -134,21 +147,21 @@ Bei CRT, FRT, PRT und TT hat die Profilanordnung Vorrang vor Zielbaumoptionen wi
 
 ## Anordnung und Ergänzungen
 
-`{"op":"relayout","compactWidth":1314,"upwardSecondary":true}` bevorzugt für Querverbindungen Wege ohne Abwärtsabschnitte. Die Option gilt auch ohne `compactWidth`. Bei Bedarf rückt der Layouter die Quelle mit abhängigen Knoten tiefer. Bei Kreisen, manuellen Wegen oder fixierten Knoten können Rückläufe bleiben. Die Einstellung bleibt bei weiteren Neuanordnungen aktiv, bis `upwardSecondary:false` sie ausschaltet. Im Browser wird das Aufwärtslayout automatisch mit den Querverbindungen ein- und ausgeschaltet. Die Ansicht speichert dabei nichts.
+`{"op":"relayout","compactWidth":1314,"upwardSecondary":true}` bevorzugt für Querverbindungen Wege ohne Abwärtsabschnitte. Die Option gilt auch ohne `compactWidth`. Bei Bedarf rückt der Layouter die Quelle mit abhängigen Knoten tiefer. Bei Kreisen und gruppierten Knoten können Rückläufe bleiben. Die Einstellung bleibt bei weiteren Neuanordnungen aktiv, bis `upwardSecondary:false` sie ausschaltet. Im Browser wird das Aufwärtslayout automatisch mit den Querverbindungen ein- und ausgeschaltet. Die Ansicht speichert dabei nichts.
 
-`{"op":"relayout"}` prüft bei der normalen Anordnung frei beweglicher Bäume für Gruppen von 4–16 Blättern mit gemeinsamem Elternknoten auch zwei versetzte Reihen. Das gilt unabhängig von Klasse, Vorlage und ID. Interne Querverbindungen verlaufen möglichst von der unteren zur oberen Reihe. `setSpacing` mit `align:true` schaltet die freiwillige Staffelung aus.
+Bei der normalen Baumanordnung prüft der Layouter für Gruppen von 4–16 Blättern mit gemeinsamem Elternknoten auch zwei versetzte Reihen. Das gilt unabhängig von Klasse, Vorlage und ID. Interne Querverbindungen verlaufen möglichst von der unteren zur oberen Reihe. `setSpacing` mit `align:true` schaltet die freiwillige Staffelung aus.
 
 `maxWidth` ist die gewünschte Textbreite. Ein längeres unteilbares Wort verbreitert die Box. Der Umbruch ist nach vorhandenen Bindestrichen möglich; manuelle Zeilenumbrüche bleiben erhalten.
 
 Automatische Anschlüsse verteilen sich pro Seite für Ein- und Ausgänge nach derselben Regel: mittig und mit `min(105, max(0, Seitenlänge − 26) / Anzahl)` Board-Pixeln Abstand. Die Verteilung wird aus den sichtbaren Pfeilen berechnet und nicht als Wegpunkte gespeichert.
 
-`{"op":"relayout","compactWidth":1314}` staffelt bei einem breiten Zielbaum ganze Teilbäume in der Höhe. `compactWidth` ist die verfügbare Fensterbreite als Orientierung für den Umbruch, keine harte Grenze (320–4000 px, nicht mit `columns:true` kombinieren). Das Board merkt sich den Wert: Jedes weitere `relayout` ohne Angabe staffelt wieder mit dieser Breite, bis `compactWidth:false` die Staffelung ausschaltet. `columns:true` setzt sie nur für diesen Lauf aus. Die Staffelung ersetzt die globale Ausrichtung `align`. Die Demo nutzt `levelGap:46` und `x:{"sameGroup":10,"betweenGroups":24,"betweenBranches":64}`. Bearbeiten und Nur lesen verwenden dieselben gespeicherten Koordinaten. API-Änderungen und Vorschauen erscheinen über `/api/events` in beiden Modi, ohne den Modus zu wechseln.
+`{"op":"relayout","compactWidth":1314}` staffelt bei breiten Bäumen ganze Teilbäume in der Höhe. `compactWidth` ist eine Orientierung (320–4000 px), keine Breitenbegrenzung. Die individuellen Textbreiten bleiben erhalten. `compactWidth:false` schaltet die Staffelung aus. Mit `columns:true` pausiert sie, die gemerkte Breite bleibt erhalten. Deshalb bei `columns:true` keine neue Staffelbreite mitgeben. Die kompakte Staffelung hat Vorrang vor `align`, ohne die Vorgabe zu löschen.
 
-- `setSpacing`: `x` und `y` jeweils mit `sameGroup`, `betweenGroups`, `betweenBranches` (Standard 5, 16, 36). Direkte Felder gelten für beide Achsen. `levelGap` mindestens 16, Standard 38. `align:true` richtet Ebenen bündig aus. Für eine sofortige Neuanordnung `relayout` anhängen.
+- `setSpacing`: `x` und `y` jeweils mit `sameGroup`, `betweenGroups`, `betweenBranches` (Standard 5, 16, 36). Direkte Felder gelten für beide Achsen. `levelGap` mindestens 16, Standard 38. `align:true` richtet Ebenen bündig aus. Die Änderung wirkt sofort.
 - `addTensionGroup`: `id`, `nodeIds`, optional `edgeIds`, `strength` (`weak`, `medium`, `strong`). `addLogicGroup`: `id`, `operator` (`and`, `or`) und mindestens zwei verschiedene `edgeIds` zum selben Ziel.
 - Freitext: `addNode` mit `shape:"text"`. Linien und Stift: `addStroke` mit `id`, `stroke` (Hexfarbe) und `points` mit mindestens zwei `{x,y}`.
 - `addAnnotation`: `id`, `targetId` eines Knotens oder Pfeils, `type` (`text`, `symbol`, `traffic`), `text` oder `value` (`check`, `question`, `warning` bzw. `red`, `yellow`, `green`). Optional `anchor` (`top`, `right`, `bottom`, `left`), `position` auf dem Pfeil (0 bis 1), `dx`, `dy` und `footnoteId`. `addFootnote` mit `id` und `text`. Über `update` und `remove` ändern oder entfernen.
-- `POST /api/print-layout` erhält z. B. `{"format":"A4","orientation":"auto","margin":10,"mode":"layout","multiPage":true}`. Formate A0–A5, `portrait`, `landscape` oder `auto`, Rand in mm, `keep` oder `layout`. Die Antwort enthält die abgeleitete Zeichnung mit Wegpunkten, Seiten mit Ausschnitten, `references`, `notes`, `fontPt`, `splitGroups`, `oversized` und `issues`. Das Dokument bleibt unverändert.
+- `POST /api/print-layout` erhält z. B. `{"format":"A4","orientation":"auto","margin":10,"mode":"layout","multiPage":true}`. Formate A0–A5, `portrait`, `landscape` oder `auto`, Rand in mm. `keep` berechnet die Zeichnung mit den Vorgaben des Boards, `layout` vergleicht normale und kompakte Anordnung für das Papier. Die Antwort enthält die Zeichnung mit Wegpunkten, Seiten mit Ausschnitten, `references`, `notes`, `fontPt`, `splitGroups`, `oversized` und `issues`. Der Druck im Browser berücksichtigt zusätzlich den sichtbaren Ausschnitt des Baums, Faltungen und das eingeblendete Lagebild. Die Datei bleibt unverändert.
 
 ## Zielbaum aus Markdown
 
@@ -169,13 +182,15 @@ Automatische Anschlüsse verteilen sich pro Seite für Ein- und Ausgänge nach d
 | `*(→ eigener Zielbaum)*` | Zusatz „(→ eigener Zielbaum)“ am Knotentext |
 | `` `⇄ ZB00014#103` ``, `` `[Einflussbereich]` ``, Zeilen ohne Kennung | nicht übernommen |
 
-**Abgleich.** Zum Baum gehören die Knoten `GOAL`, `CSF #…` und `NC #…` sowie die Pfeile zwischen ihnen. Alles andere im Board bleibt unberührt: Ergänzungen mit ihren Bezügen, Gruppen, Notizen, Feststellungen, Lagebild. Ein neues Board erhält das Profil `goalTree` und Kennungen in der Schreibweise des Baums (`CSF #1`, `NC #100`). Neue Knoten und Pfeile tragen den Hausstil: Textbreite 406 für das Ziel, 290 für einen CSF, 146 für eine Bedingung; Boxen weiß mit Rand `#617291`; Hauptpfeile `#506078` durchgezogen, Querpfeile `#a55420` gestrichelt. Beim ersten Aufbau und bei `--anordnen` gelten `levelGap:46`, die Abstände `10/24/64` und die Staffelung `compactWidth:1314` bzw. die im Board gemerkte Breite. Ein späterer Abgleich ändert Stil und Abstände vorhandener Elemente nicht. Ein Pfeilziel, das im Übersichtsbaum fehlt, wird als Warnung ausgegeben und nicht gezeichnet.
+**Abgleich.** Zum Baum gehören die Knoten `GOAL`, `CSF #…` und `NC #…` sowie die Pfeile zwischen ihnen. Ergänzungen mit ihren Bezügen, Gruppen, Notizen, Feststellungen und Lagebild bleiben erhalten.
 
-**Exit-Codes:** 0 synchron oder geschrieben, 1 Abweichungen bei `--pruefen` (je Zeile eine: „Fehlt im Board“, „Überzählig im Board“, „Text weicht ab“, „Pfeil fehlt“, „Pfeil überzählig“, „Pfeilrolle weicht ab“), 2 Fehler. Verlängert ein neuer Text eine Box bis in ihren Nachbarn, schreibt der Abgleich nichts und verlangt `--anordnen`. Verweist eine Notiz, eine Feststellung oder ein Lagebild auf einen entfallenen Knoten, scheitert der Abgleich ebenfalls; der Verweis ist vorher im Board zu lösen.
+Ein neues Board erhält das Profil `goalTree`, Kennungen in der Schreibweise des Baums (`CSF #1`, `NC #100`), `levelGap:46`, die horizontalen Abstände `10/24/64` und `compactWidth:1314`. Neue Knoten und Pfeile tragen den Hausstil: Textbreite 406 für das Ziel, 290 für einen CSF, 146 für eine Bedingung; Boxen weiß mit Rand `#617291`; Hauptpfeile `#506078` durchgezogen, Querpfeile `#a55420` gestrichelt. Ein späterer Abgleich behält individuelle Gestaltung und Abstände bei. `--anordnen` aktiviert die kompakte Anordnung mit Ziel oben und der gemerkten Breite oder 1314 px. Ein unbekanntes Pfeilziel erzeugt eine Warnung und entfällt.
+
+**Exit-Codes:** 0 synchron oder geschrieben, 1 Abweichungen bei `--pruefen` (eine Zeile pro Abweichung), 2 Fehler. Verweist eine Notiz, eine Feststellung oder ein Lagebild auf einen entfallenen Knoten, scheitert der Abgleich; der Verweis ist vorher im Board zu lösen.
 
 ## Layout prüfen
 
-`POST /api/review` mit einem vollständigen Board (z. B. `board` einer Vorschau) vermisst den Text und berechnet die Pfeilwege wie im Browser. Alternativ reine Geometrie ohne `version` senden: `nodes` mit `id,x,y,width,height`, optional `edges` mit `id,from,to,via`, `groups` mit `id,nodeIds`. Ohne `via` sind reine Geometriekanten direkt. Beispiel:
+`POST /api/review` mit einem vollständigen Board (Datei oder Laufzeitboard) ordnet den Baum neu an und berechnet die Pfeilwege. `suggestions` bleibt leer, da das Board keine manuellen Positionskorrekturen annimmt. Alternativ reine Geometrie ohne `version` senden: `nodes` mit `id,x,y,width,height`, optional `edges` mit `id,from,to,via`, `groups` mit `id,nodeIds`. Nur diese Prüfung liefert bei Bedarf Positionsvorschläge. Ohne `via` sind reine Geometriekanten direkt. Beispiel:
 
 ```bash
 curl -sS "$API/board" | curl -sS "$API/review" --json @-

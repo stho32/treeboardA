@@ -167,12 +167,12 @@ test("S106: Ein unveränderter Baum erzeugt keine Operation",()=>{
     assert.deepEqual(unterschiede,[]);
 });
 
-test("S106: Der Abgleich ergänzt, benennt um, hängt um und entfernt, ohne das Übrige zu bewegen",()=>{
+test("S106: Der Abgleich ordnet nach Text- und Strukturänderungen neu an und behält die Gestaltung",()=>{
     let board = baue(listenform);
     board = entwirf(board,{operations:[
         {op:"addNode",id:"loesung",classId:"solution",text:"Pair-Review einführen"},
         {op:"addEdge",id:"loesung-102",from:"loesung",to:"NC #102"},
-        {op:"update",id:"NC #102",x:900,y:900}
+        {op:"update",id:"NC #102",maxWidth:119,fill:"#efefe0"}
     ]});
     const geaendert = listenform
         .replace("NC #102 Der Code ist lesbar","NC #102 Der Code ist für jedes Teammitglied lesbar")
@@ -193,15 +193,15 @@ test("S106: Der Abgleich ergänzt, benennt um, hängt um und entfernt, ohne das 
     const box = id=>neu.nodes.find(n=>n.id===id);
     assert.equal(box("NC #108"),undefined);
     assert.equal(box("NC #102").text,"Der Code ist für jedes Teammitglied lesbar");
-    assert.deepEqual([box("NC #102").x,box("NC #102").y],[900,900]);
+    assert.equal(box("NC #102").maxWidth,119);
+    assert.equal(box("NC #102").fill,"#efefe0");
+    assert(box("NC #102").height>board.nodes.find(n=>n.id==="NC #102").height);
     assert.equal(box("NC #118").label,"NC #118");
     assert(neu.edges.some(k=>k.id==="NC #117 → NC #300" && k.role==="primary"));
     assert(neu.edges.some(k=>k.id==="loesung-102" && k.role==="reference"));
-    const unberuehrt = ["GOAL","CSF #1","CSF #2","NC #100","NC #300"];
-    assert.deepEqual(unberuehrt.map(id=>[box(id).x,box(id).y]),unberuehrt.map(id=>{
-        const alt = board.nodes.find(n=>n.id===id);
-        return [alt.x,alt.y];
-    }));
+    assert(box("NC #117").y>box("NC #300").y+box("NC #300").height);
+    assert(box("loesung").y>box("NC #102").y+box("NC #102").height);
+    assert.deepEqual(gleicheAb(neu,liesZielbaum(geaendert)).operationen,[]);
 });
 
 test("S106: Ein Board mit anderem Darstellungsprofil wird abgelehnt",()=>{
@@ -231,12 +231,10 @@ test("S106: CLI schreibt das Board, prüft ohne zu schreiben und meldet den Abgl
     assert.match(pruefung.stdout,/Text weicht ab: NC #300/);
     assert.equal(lesen().revision,1,"Die Prüfung schreibt nicht.");
 
-    const ueberdeckung = rufe();
-    assert.equal(ueberdeckung.status,2,"Das unteilbare lange Wort verbreitert die Box bis in den Nachbarn.");
-    assert.match(ueberdeckung.stderr,/Überdeckung: NC #300.*--anordnen/);
-    assert.equal(lesen().revision,1,"Bei Überdeckung wird nichts geschrieben.");
-
-    assert.equal(rufe("--anordnen").status,0);
+    const abgleich = rufe();
+    assert.equal(abgleich.status,0,abgleich.stderr);
+    assert(lesen().nodes.every(n=>!("x" in n || "y" in n || "width" in n || "height" in n)));
+    assert.equal(rufe("--pruefen").status,0);
     assert.equal(lesen().nodes.find(n=>n.id==="NC #300").text,"Wissensverteilungsverantwortlichkeitsvereinbarungen");
     assert.equal(lesen().revision,2);
 

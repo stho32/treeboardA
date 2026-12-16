@@ -41,7 +41,7 @@ function drehe(box) {
     return {...box,x:box.y,y:box.x,width:box.height,height:box.width};
 }
 
-function pruefeEingabe(nodes,edges,spacing,geroutet) {
+export function pruefeStruktur(nodes,edges) {
     if (!Array.isArray(nodes) || !Array.isArray(edges)) throw Error("nodes und edges müssen Listen sein.");
     if (nodes.length>500 || edges.length>600) throw Error("Maximal 500 Knoten und 600 Kanten pro Prüfung.");
     const ids = new Set();
@@ -51,13 +51,20 @@ function pruefeEingabe(nodes,edges,spacing,geroutet) {
         ids.add(id);
     }
     const nachId = new Map(nodes.map(box => [box.id,box]));
+    for (const kante of edges) {
+        if (!nachId.has(kante.from) || !nachId.has(kante.to) || kante.from===kante.to)
+            throw Error(`${kante.id}: Zwei verschiedene vorhandene Endpunkte erforderlich.`);
+    }
+    return nachId;
+}
+
+function pruefeEingabe(nodes,edges,spacing,geroutet) {
+    const nachId = pruefeStruktur(nodes,edges);
     for (const box of nodes) {
         if (![box.x,box.y,box.width,box.height].every(mass) || box.width<=0 || box.height<=0)
             throw Error(`${box.id}: x, y und positive width, height erforderlich.`);
     }
     for (const kante of edges) {
-        if (!nachId.has(kante.from) || !nachId.has(kante.to) || kante.from===kante.to)
-            throw Error(`${kante.id}: Zwei verschiedene vorhandene Endpunkte erforderlich.`);
         if (kante.via === undefined) continue;
         if (!Array.isArray(kante.via) || kante.via.length>128 || !kante.via.every(p=>mass(p?.x) && mass(p?.y)))
             throw Error(`${kante.id}: via erwartet bis zu 128 Punkte mit x und y.`);
@@ -189,7 +196,7 @@ export function begutachte(board,aufbereiten=entwurf=>entwurf) {
         if (befund.bridge) continue;
         let geloest = false;
         const kandidaten = [];
-        if (rest>0) kandidaten.push(...ideen(board,befund));
+        if (!board.version && rest>0) kandidaten.push(...ideen(board,befund));
         for (const schritt of kandidaten) {
             if (rest<=0) break;
             rest--;
@@ -203,7 +210,7 @@ export function begutachte(board,aufbereiten=entwurf=>entwurf) {
             geloest = true;
             break;
         }
-        if (!geloest) unresolved.push({type:befund.type,ids:befund.ids,reason:hinweis(befund,rest)});
+        if (!geloest) unresolved.push({type:befund.type,ids:befund.ids,reason:hinweis(befund,rest,board.version)});
     }
     return {...bericht,...vermessePlatz({...board,marks:bericht.marks}),suggestions,unresolved};
 }
@@ -214,7 +221,8 @@ function schwere(befund) {
     return 1;
 }
 
-function hinweis(befund,rest) {
+function hinweis(befund,rest,version) {
+    if (version) return "Der Layouter berechnet Positionen und Pfeilwege aus Baum und Gestaltungsvorgaben.";
     if (befund.type==="crossing") return "Alternative Route prüfen, andernfalls Brückenbogen am Schnittpunkt setzen.";
     if (!rest) return "Prüflimit erreicht. Erste Korrektur anwenden und erneut prüfen.";
     return "Keine konfliktfreie Einzelkorrektur gefunden. Fixierungen und Platz im benachbarten Teilbaum prüfen.";

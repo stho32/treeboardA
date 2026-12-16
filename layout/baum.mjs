@@ -1,5 +1,4 @@
 "use strict";
-import {vermesse} from "./text.mjs";
 import {istNetz} from "../board/profile.mjs";
 import {ordneNetz} from "./netz.mjs";
 import {freiePlaetze,gruppenrahmen,halteRahmenFrei,istErgaenzung} from "./platz.mjs";
@@ -150,74 +149,23 @@ export function lesebaum(original,breite) {
     if (!reihen.nodes.length) return reihen;
     const rechts = Math.max(...reihen.nodes.map(box=>box.x+box.width));
     const links = Math.min(...reihen.nodes.map(box=>box.x));
-    if ((rechts-links)*.875<=breite || original.groups.length || original.nodes.some(box=>box.fixed)) return reihen;
+    if ((rechts-links)*.875<=breite || original.groups.length || original.strokes.length) return reihen;
     const baum = struktur(original);
     if (baum.wurzeln.length!==1) return reihen;
     const wurzel = baum.wurzeln[0];
-    const zweige = baum.kinder.get(wurzel);
-    if (!zweige.length) return reihen;
-    const ziel = reihen.nodes.find(box=>box.id===wurzel);
-    if (ziel.classId==="goal" || ziel.role==="goal" || ziel.id==="GOAL")
-        return familienbaum(reihen,baum,wurzel,breite);
-    const boxen = new Map(reihen.nodes.map(box=>[box.id,box]));
-    const werte = abstaende(original);
-    const trennung = Math.max(54,werte.x.betweenBranches);
-    const mitte = Math.max(16,werte.x.betweenGroups);
-    const spalte = Math.max(345,Math.floor((breite-48+trennung)/zweige.length)-trennung);
-    const teil = (spalte-mitte)/2;
-    const schritt = Math.max(46,werte.step);
-    const gesamt = zweige.length*(spalte+trennung)-trennung;
-    function setze(id,x,y,platz) {
-        const box = boxen.get(id);
-        box.maxWidth = Math.max(90,Math.floor(platz-24));
-        vermesse(box);
-        box.x = x-box.width/2;
-        box.y = y;
-        return box.y+box.height;
-    }
-    const oben = setze(wurzel,gesamt/2,0,Math.min(gesamt,430))+Math.max(86,schritt);
-    const unterkante = Math.max(...zweige.map((id,i)=>setze(id,i*(spalte+trennung)+spalte/2,oben,Math.min(spalte,328))));
-    for (const [index,id] of zweige.entries()) {
-        const links = index*(spalte+trennung);
-        const bahnen = [links+teil/2,links+spalte-teil/2].map(x=>({x,y:unterkante+Math.max(64,schritt),anzahl:0}));
-        for (const kind of baum.kinder.get(id)) {
-            let bahn = bahnen[0];
-            if (bahnen[1].y<bahn.y) bahn = bahnen[1];
-            let seite = -1;
-            if (bahn===bahnen[1]) seite = 1;
-            const rand = bahn.x+seite*teil/2;
-            bahn.y = stapel(kind,bahn.x,bahn.y,seite,rand,bahn.anzahl,0)+Math.max(32,werte.y.betweenGroups);
-            bahn.anzahl++;
-        }
-    }
-    function stapel(id,x,y,seite,rand,index,tiefe) {
-        const versatz = Math.min(tiefe*8,22);
-        let ende = setze(id,x-seite*versatz/2,y,teil-versatz);
-        if (index>0) boxen.get(id).lesespur = {seite,rand,index,tiefe};
-        for (const [i,kind] of baum.kinder.get(id).entries()) {
-            let luecke = schritt;
-            if (i) luecke = Math.max(20,werte.y.sameGroup);
-            ende = stapel(kind,x,ende+luecke,seite,rand,i,tiefe+1);
-        }
-        return ende;
-    }
-    return reihen;
+    if (!baum.kinder.get(wurzel).length) return reihen;
+    return familienbaum(reihen,baum,wurzel);
 }
 
-function familienbaum(board,baum,wurzel,breite) {
+function familienbaum(board,baum,wurzel) {
     const boxen = new Map(board.nodes.map(box=>[box.id,box]));
     for (const box of boxen.values()) delete box.astabstand;
     const werte = abstaende(board);
     const logik = new Set((board.logicGroups || []).flatMap(g=>board.edges.filter(k=>g.edgeIds.includes(k.id)).map(k=>k.to)));
-    board.align = false;
     const stege = new Map();
     const zweireihig = new Set();
     function familie(id,tiefe) {
         const box = boxen.get(id);
-        if (breite!==undefined) {
-            box.maxWidth = [406,290][tiefe] || Math.min(166,Math.max(136,Math.round(breite/9)));
-            vermesse(box);
-        }
         const ids = baum.kinder.get(id);
         const kinder = ids.map(kind=>familie(kind,tiefe+1));
         if (!kinder.length) return verbindeFamilie(box,boxen);
@@ -386,14 +334,15 @@ function packe(kinder,versatz,luecke) {
     return {flaechen,spanne,mitte:spanne/2,hoehe,kosten};
 }
 
-export function anordnen(original,{columns=false,width=0,kompakt=false}={}) {
-    if (original.nodes.some(istErgaenzung)) return mitErgaenzungen(original,teil=>anordnen(teil,{columns,width,kompakt}));
+export function anordnen(original,{columns=false}={}) {
+    if (original.nodes.some(istErgaenzung)) return mitErgaenzungen(original,teil=>anordnen(teil,{columns}));
     const board = structuredClone(original);
-    for (const box of board.nodes) {
-        delete box.lesespur;
-        delete box.astabstand;
+    for (const box of board.nodes) delete box.astabstand;
+    if (istNetz(board)) {
+        const netz = ordneNetz(board,abstaende(board));
+        halteRahmenFrei(netz);
+        return netz;
     }
-    if (istNetz(board)) return ordneNetz(board,abstaende(board));
     board.columns = columns;
     if (board.align===undefined) board.align = false;
     const baum = struktur(board);
@@ -402,7 +351,6 @@ export function anordnen(original,{columns=false,width=0,kompakt=false}={}) {
     }
     const achse = achsen(columns);
     const masse = abstaende(board);
-    const fix = new Set(board.groups.flatMap(g=>g.nodeIds));
     const boxen = new Map(board.nodes.map(box=>[box.id,box]));
     const reihen = [];
     function erfasse(id,tiefe) {
@@ -411,14 +359,6 @@ export function anordnen(original,{columns=false,width=0,kompakt=false}={}) {
         for (const kind of baum.kinder.get(id)) erfasse(kind,tiefe+1);
     }
     for (const id of baum.wurzeln) erfasse(id,0);
-    const unbeweglich = box=>fix.has(box.id) || box.fixed;
-    if (columns && width && reihen.length) {
-        const grenze = Math.max(130,Math.floor((width-50+masse.step)/reihen.length-masse.step-25));
-        for (const box of board.nodes.filter(box=>!unbeweglich(box))) {
-            box.maxWidth = Math.min(box.maxWidth,grenze);
-            vermesse(box);
-        }
-    }
     const breiten = reihen.map(reihe=>Math.max(...reihe.map(box=>box[achse.tiefe])));
     const positionen = new Map();
     const gruppen = board.tensionGroups || vorschlagGruppen(board);
@@ -452,8 +392,6 @@ export function anordnen(original,{columns=false,width=0,kompakt=false}={}) {
         for (const kind of baum.kinder.get(id)) verschiebeAst(kind,weg);
     }
     const zielbaum = !columns && board.nodes.some(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL");
-    if (kompakt && zielbaum && baum.wurzeln.length===1 && !board.nodes.some(unbeweglich) && !board.strokes.length)
-        return familienbaum(board,baum,baum.wurzeln[0]);
     if (zielbaum) {
         const stege = reihen.map(reihe=>{
             if (reihe.some(box=>logikZiele.has(box.id))) return Math.max(86,masse.step);
@@ -467,10 +405,9 @@ export function anordnen(original,{columns=false,width=0,kompakt=false}={}) {
         });
     } else verteile(baum.wurzeln,30,30,0);
     let gestaffelt = false;
-    if (!columns && !board.nodes.some(unbeweglich))
-        gestaffelt = ordneBlattgruppen(baum,boxen,positionen,masse,board.align,zielbaum);
-    const gesetzt = [...board.nodes.filter(unbeweglich),...board.strokes.map(strichgrenzen)];
-    for (const box of reihen.flat().filter(box=>!unbeweglich(box))) {
+    if (!columns) gestaffelt = ordneBlattgruppen(baum,boxen,positionen,masse,board.align,zielbaum);
+    const gesetzt = board.strokes.map(strichgrenzen);
+    for (const box of reihen.flat()) {
         const ziel = positionen.get(box.id);
         if (gesetzt.some(k=>ueberlappt(k,{...box,...ziel}))) {
             const [platz] = freiePlaetze(gesetzt,{...box,anchor:ziel,bounds:{x:-1e7,y:-1e7,width:2e7,height:2e7}},5);
@@ -479,7 +416,7 @@ export function anordnen(original,{columns=false,width=0,kompakt=false}={}) {
         Object.assign(box,ziel);
         gesetzt.push(box);
     }
-    if (!zielbaum && !gestaffelt) richteNebenflussAus(baum.neben,boxen,gesetzt,achse,unbeweglich,abstand);
+    if (!zielbaum && !gestaffelt) richteNebenflussAus(baum.neben,boxen,gesetzt,achse,abstand);
     halteRahmenFrei(board);
     return board;
 }
@@ -642,10 +579,9 @@ function ueberlappt(a,b) {
     return a.x<b.x+b.width && a.y<b.y+b.height && b.x<a.x+a.width && b.y<a.y+a.height;
 }
 
-function richteNebenflussAus(neben,boxen,gesetzt,achse,fest,abstand) {
+function richteNebenflussAus(neben,boxen,gesetzt,achse,abstand) {
     const {quer,haupt,breite,tiefe} = achse;
     for (const box of boxen.values()) {
-        if (fest(box)) continue;
         const partner = neben.filter(k=>k.from===box.id || k.to===box.id)
             .map(k=>boxen.get([k.from,k.to].find(id=>id!==box.id)));
         if (!partner.length) continue;

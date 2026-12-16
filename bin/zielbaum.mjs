@@ -3,7 +3,7 @@
 import {existsSync,readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {oeffne} from "../server/datei.mjs";
-import {entwirf} from "../board/operationen.mjs";
+import {entwurfsdaten} from "../board/operationen.mjs";
 import {liesZielbaum,gleicheAb} from "../import/zielbaum.mjs";
 
 const exitUnterschiede = 1;
@@ -52,16 +52,7 @@ function schreibe(boardPfad,baum,anordnen) {
         console.log("Board ist synchron.");
         return;
     }
-    datei.speichern(entwirfOhneUeberdeckung(datei.lesen(),operationen));
+    datei.speichern(entwurfsdaten(datei.lesen(),{operations:operationen}));
     if (warLeer) console.log("Board neu aufgebaut.");
     else for (const unterschied of unterschiede) console.log(`Abgeglichen – ${unterschied}`);
-}
-
-function entwirfOhneUeberdeckung(board,operationen) {
-    try {
-        return entwirf(board,{operations:operationen});
-    } catch (fehler) {
-        if (!fehler.issues) throw fehler;
-        throw Error(`${fehler.message}. Nichts geschrieben – mit --anordnen wiederholen oder die Knoten im Board verschieben.`);
-    }
 }

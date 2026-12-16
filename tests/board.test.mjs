@@ -48,20 +48,24 @@ test("S01/S04: CLI legt Datei an, speichert genau eine Revision und lädt sie er
     const speichern = board=>fetch(server.url+"/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(board)});
     const board = lesen();
     assert.equal(board.revision,0);
-    board.nodes.push({id:"a",shape:"rect",text:"Grüße",x:1,y:2,width:87,height:42,fill:"#ffffff",stroke:"#123456",maxWidth:280});
+    const inhalt = {id:"a",shape:"rect",text:"Grüße",fill:"#ffffff",stroke:"#123456",maxWidth:280};
+    board.nodes.push({...inhalt,x:1,y:2,width:87,height:42});
+    let gespeichert;
     try {
         const antwort = await speichern(board);
         assert.equal(antwort.status,200);
-        const [box] = (await antwort.json()).nodes;
+        gespeichert = await antwort.json();
+        const [box] = gespeichert.nodes;
         assert.equal(box.height,41);
         assert(box.width>60 && box.width<85);
-        board.nodes[0] = box;
+        assert.notEqual(box.x,1);
         assert.equal((await speichern(board)).status,409);
-        assert.deepEqual(lesen(),{...board,revision:1});
+        assert.deepEqual(lesen().nodes,[inhalt]);
+        assert.equal(lesen().revision,1);
     } finally {await server.stop();}
     const neu = await starte(pfad);
     try {
-        assert.deepEqual(await (await fetch(neu.url+"/api/board")).json(),{...board,revision:1});
+        assert.deepEqual(await (await fetch(neu.url+"/api/board")).json(),gespeichert);
         const extern = {...lesen(),revision:2};
         extern.nodes[0].text = "Externe Änderung";
         writeFileSync(pfad,JSON.stringify(extern));

@@ -63,7 +63,7 @@ export function halteRahmenFrei(board) {
             const teile = board.nodes.filter(n=>rahmen.nodeIds.includes(n.id));
             const bounds = {x:-1e7,y:-1e7,width:2e7,height:2e7};
             const [platz] = freiePlaetze(sperren,{...rahmen,anchor:rahmen,bounds},rahmenabstand);
-            if (!platz || teile.some(n=>n.fixed)) throw Error(`Kein freier Gruppenrahmen für ${rahmen.label}.`);
+            if (!platz) throw Error(`Kein freier Gruppenrahmen für ${rahmen.label}.`);
             for (const n of teile) {
                 n.x += platz.x-rahmen.x;
                 n.y += platz.y-rahmen.y;

@@ -15,11 +15,7 @@
       "label": "DE 01",
       "header": "DE 01",
       "headerColor": "#a6ebc6",
-      "role": "effect",
-      "x": 141.5,
-      "y": 100,
-      "width": 219,
-      "height": 76
+      "role": "effect"
     },
     {
       "id": "demo:intermediate",
@@ -34,11 +30,7 @@
       "label": "IE 01",
       "header": "IE 01",
       "headerColor": "#e1dcff",
-      "role": "intermediate",
-      "x": 203,
-      "y": 456,
-      "width": 217,
-      "height": 76
+      "role": "intermediate"
     },
     {
       "id": "demo:intervention",
@@ -53,11 +45,7 @@
       "label": "INJ 01",
       "header": "INJ 01",
       "headerColor": "#a1e2c2",
-      "role": "intervention",
-      "x": 80,
-      "y": 624,
-      "width": 227,
-      "height": 76
+      "role": "intervention"
     },
     {
       "id": "demo:cause",
@@ -72,11 +60,7 @@
       "label": "REAL 01",
       "header": "REAL 01",
       "headerColor": "#c1d9ff",
-      "role": "cause",
-      "x": 343,
-      "y": 624,
-      "width": 200,
-      "height": 76
+      "role": "cause"
     },
     {
       "id": "demo:negative",
@@ -91,11 +75,7 @@
       "label": "NE 01",
       "header": "NE 01",
       "headerColor": "#ffb5b5",
-      "role": "negative",
-      "x": 252,
-      "y": 288,
-      "width": 240,
-      "height": 76
+      "role": "negative"
     },
     {
       "id": "demo:counter",
@@ -110,11 +90,7 @@
       "label": "CM 01",
       "header": "CM 01",
       "headerColor": "#ffdf97",
-      "role": "counter",
-      "x": 528,
-      "y": 288,
-      "width": 246,
-      "height": 76
+      "role": "counter"
     },
     {
       "id": "demo:mitigation",
@@ -129,11 +105,7 @@
       "label": "DE 02",
       "header": "DE 02",
       "headerColor": "#a6ebc6",
-      "role": "mitigation",
-      "x": 396.5,
-      "y": 100,
-      "width": 233,
-      "height": 96
+      "role": "mitigation"
     }
   ],
   "edges": [

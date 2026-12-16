@@ -1,11 +1,12 @@
 "use strict";
 import {zeichne} from "./zeichnung.mjs";
 import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
-import {anordnen,struktur,ordneErgaenzungen} from "./baum.mjs";
+import {struktur} from "./baum.mjs";
+import {autoLayout,baumdaten} from "./board/dokument.mjs";
 import {istNetz,istZielbaum} from "./board/profile.mjs";
 import {wirkungsnetz,netzausschnitt} from "./layout/netz.mjs";
 import {istErgaenzung} from "./platz.mjs";
-import {vermesse,textgrenze} from "./text.mjs";
+import {textgrenze} from "./text.mjs";
 import {entferne} from "./gruppen.mjs";
 import {entwirf} from "./board/operationen.mjs";
 import {bindeDialoge,oeffne} from "./werkzeuge.mjs";
@@ -142,22 +143,34 @@ function fokussiereZiel(id) {
     const kante = original.edges.find(k=>k.id===id);
     if (kante?.role==="secondary") feld("quer").checked = true;
     const ziele = new Set([id,kante?.from,kante?.to]);
-    const nachfolger = bestimmeNachfolger(original,original.edges);
+    oeffnePfade(ziele,bestimmeNachfolger(original,original.edges));
+    aktualisiere();
+    const zielDomElement = gezeichnetesTeil(id);
+    if (!zielDomElement) return;
+    zielDomElement.classList.add("verfolgt");
+    zentriere([zielDomElement.getBBox(),...sichtbar.nodes.filter(n=>ziele.has(n.id))]);
+}
+
+function oeffnePfade(ziele,nachfolger) {
     for (const eltern of eingeklappt.keys()) {
         if ([...alleNachfolger(eltern,nachfolger)].some(kind=>ziele.has(kind))) eingeklappt.delete(eltern);
     }
     if (!eingeklappt.size) schrittweise = false;
-    aktualisiere();
-    const zielDomElement = [...feld("zeichnung").querySelectorAll("[data-id]")].find(g=>g.dataset.id===id);
-    if (!zielDomElement) return;
-    zielDomElement.classList.add("verfolgt");
-    const teile = [zielDomElement.getBBox(),...sichtbar.nodes.filter(n=>ziele.has(n.id))];
+}
+
+function gezeichnetesTeil(id) {
+    return [...feld("zeichnung").querySelectorAll("[data-id]")].find(g=>g.dataset.id===id);
+}
+
+function zentriere(teile) {
+    let breite = innerWidth;
+    if (!eigenschaftenDomElement.hidden) breite = eigenschaftenDomElement.getBoundingClientRect().left;
     const x = Math.min(...teile.map(t=>t.x));
     const y = Math.min(...teile.map(t=>t.y));
     const width = Math.max(...teile.map(t=>t.x+t.width))-x;
     const height = Math.max(...teile.map(t=>t.y+t.height))-y;
-    ansicht.zoom = Math.min(1.35,innerWidth/(width+110),Math.max(100,innerHeight-280)/(height+40));
-    ansicht.x = innerWidth/2-(x+width/2)*ansicht.zoom;
+    ansicht.zoom = Math.min(1.35,breite/(width+110),Math.max(100,innerHeight-280)/(height+40));
+    ansicht.x = breite/2-(x+width/2)*ansicht.zoom;
     ansicht.y = innerHeight/2-(y+height/2)*ansicht.zoom;
     zeigeAnsicht();
 }
@@ -179,13 +192,13 @@ function anwenden(operations) {
     const vorher = board;
     board = entwirf(board,{operations});
     waehle(auswahl);
-    merke(vorher);
-    if (operations.some(s=>["insertTemplate","relayout"].includes(s.op))) startansicht();
+    protokolliere(vorher);
+    if (operations.some(s=>["insertTemplate","relayout","setTreeType"].includes(s.op))) startansicht();
 }
 
 function zeige(id) {
     waehle(id);
-    const teilDomElement = [...feld("zeichnung").querySelectorAll("[data-id]")].find(element=>element.dataset.id===id);
+    const teilDomElement = gezeichnetesTeil(id);
     if (!teilDomElement) return;
     const {x,y,width,height} = teilDomElement.getBBox();
     Object.assign(ansicht,{x:(innerWidth-230)/2-x-width/2,y:innerHeight/2-y-height/2,zoom:1});
@@ -204,7 +217,7 @@ function bildschirmmodus(aktiv) {
 }
 
 function druckstand() {
-    // Beim Neuanordnen für Papier sind berechnete Kurven keine manuellen Wegpunkte.
+    // Beim Neuanordnen für Papier werden die Wege neu berechnet.
     const original = vorschau?.board || board;
     const ids = new Set(sichtbar.edges.map(k=>k.id));
     const edges = original.edges.filter(k=>ids.has(k.id));
@@ -264,50 +277,41 @@ function alleNachfolger(id,nachfolger) {
 }
 
 function ordneAusschnitt(original,edges,verborgen,gruende) {
-    const nodes = original.nodes.filter(n=>!verborgen.has(n.id)).map(n=>{
-        if (!gruende?.has(n.id)) return n;
-        const box = {...n,lagegrund:gruende.get(n.id)};
-        vermesse(box);
-        return box;
-    });
+    const nodes = original.nodes.filter(n=>!verborgen.has(n.id));
     const pfeile = edges.filter(k=>!verborgen.has(k.from) && !verborgen.has(k.to));
     const teil = ausschnitt(original,nodes,pfeile);
-    const kompakt = !teil.align && nodes.some(n=>n.astabstand);
-    const layout = anordnen(teil,{columns:teil.columns,kompakt});
-    const bild = richteQuerverbindungenAus(layout);
-    if (!teil.groups.length && !teil.strokes.length && !nodes.some(n=>n.fixed) && !pfeile.some(k=>k.via?.length))
-        verankereFaltknopf(bild.nodes);
-    return bild;
-}
-
-function verankereFaltknopf(nodes) {
-    const anker = [...eingeklappt.values()].findLast(a=>a.x!==undefined && nodes.some(n=>n.id===a.id));
-    if (!anker) return;
-    const neu = nodes.find(n=>n.id===anker.id);
-    const dx = anker.x-neu.x, dy = anker.y-neu.y;
-    for (const n of nodes) {
-        n.x += dx;
-        n.y += dy;
-    }
+    return mitWegen(richteQuerverbindungenAus(autoLayout(teil,gruende)));
 }
 
 function aktiviereKnoten(id) {
     if (sichtbar.bewerten) return waehleBewertung(id);
-    if (eingeklappt.has(id)) eingeklappt.delete(id);
+    const anker = sichtbar.nodes.find(n=>n.id===id);
+    const faltung = eingeklappt.get(id);
+    if (faltung) eingeklappt.delete(id);
     else if (schrittweise && !istNetz(sichtbar)) {
         eingeklappt.set(id,{id});
         for (const kind of alleNachfolger(id,sichtbar.faltbar)) {
             if (sichtbar.faltbar.get(kind).length) eingeklappt.set(kind,{id:kind});
         }
     }
-    else {
-        const {x,y} = sichtbar.nodes.find(n=>n.id===id);
-        eingeklappt.set(id,{id,x,y});
-    }
+    else eingeklappt.set(id,{id});
     if (schrittweise) {
         if (!eingeklappt.size) schrittweise = false;
-        einpassen();
-    } else aktualisiere();
+        return einpassen();
+    }
+    aktualisiere();
+    // Nur den Ausschnitt verankern. Die Zeichnung hängt nicht von der Reihenfolge der Klicks ab.
+    const neu = sichtbar.nodes.find(n=>n.id===id);
+    if (!neu) return;
+    let {dx=0,dy=0} = faltung || {};
+    if (!faltung) {
+        dx = anker.x-neu.x;
+        dy = anker.y-neu.y;
+        eingeklappt.set(id,{id,dx:-dx,dy:-dy});
+    }
+    ansicht.x += dx*ansicht.zoom;
+    ansicht.y += dy*ansicht.zoom;
+    zeigeAnsicht();
 }
 
 function startansicht() {
@@ -325,7 +329,7 @@ function startansicht() {
 }
 
 function richteQuerverbindungenAus(bild) {
-    if (istNetz(bild)) return bild;
+    if (istNetz(bild) || bild.upwardSecondary) return bild;
     if (!bild.edges.some(k=>k.role==="secondary")) return bild;
     return aufwaertslayout(bild);
 }
@@ -357,11 +361,12 @@ function ansichtsLayout(original,gruende) {
         if (bezuege.length && bezuege.every(k=>verborgen.has(k.to))) verborgen.add(box.id);
     }
     let bild;
-    if (verborgen.size || gruende?.size) bild = mitWegen(ordneAusschnitt(original,edges,verborgen,gruende));
-    else if (edges!==original.edges) bild = ausschnitt(original,original.nodes,edges);
+    if (verborgen.size || gruende?.size || edges!==original.edges) bild = ordneAusschnitt(original,edges,verborgen,gruende);
     else if (istNetz(original) || !original.edges.some(k=>k.role==="secondary")) bild = original;
     else {
-        if (!betrachter || vergleich?.original!==original) vergleich = {original,bild:mitWegen(aufwaertslayout(original))};
+        // Nur beim Zeichnen und Bewegen eines Strichs ändert sich das Board während des Zugs am selben Objekt.
+        if (vergleich?.original!==original || zug?.strich || zug?.box?.points)
+            vergleich = {original,bild:mitWegen(richteQuerverbindungenAus(original))};
         bild = vergleich.bild;
     }
     if (!betrachter) return bild;
@@ -426,9 +431,7 @@ function waehle(id) {
         if (teil.points) art = "Strich";
         feld("art").textContent = {rect:"Rechteck",roundRect:"Rechteck",squareRect:"Rechteck",hexagon:"Sechseck",octagon:"Achteck",ellipse:"Ellipse",diamond:"Raute",text:"Freitext"}[teil.shape] || art;
         feld("text").parentElement.hidden = !!teil.points;
-        feld("kennung").hidden = feld("fixierung").hidden = !teil.shape;
-        feld("fixierung").textContent = "Fixieren";
-        if (teil.fixed) feld("fixierung").textContent = "Fixierung lösen";
+        feld("kennung").hidden = !teil.shape;
         feld("logik").hidden = feld("rolle").hidden = !teil.from || teil.role==="reference";
         feld("rueckweg").hidden = feld("rolle").hidden || !istNetz(board);
         feld("rueckweg").textContent = "Als Rückkopplung";
@@ -449,7 +452,7 @@ function bindeWerkzeuge() {
     feld("aufloesen").onclick = ()=>gruppiere(false);
     for (const tasteDomElement of document.querySelectorAll("[data-werkzeug]"))
         tasteDomElement.onclick = ()=>wechsle(tasteDomElement.dataset.werkzeug);
-    feld("anfang").onclick = ()=>erstelle("rect",punkt(innerWidth/2,innerHeight/2));
+    feld("anfang").onclick = ()=>erstelle("rect");
     flaecheDomElement.onpointerdown = beginne;
     flaecheDomElement.onpointermove = ziehe;
     flaecheDomElement.onpointerup = ()=>beende(false);
@@ -518,14 +521,14 @@ function taste(ereignis) {
     if (Object.hasOwn(kuerzel,name)) wechsle(kuerzel[name]);
 }
 
-function wechsle(neu) {
+function wechsle(neu,id) {
     quelle = undefined;
     werkzeug = neu;
     flaecheDomElement.classList.toggle("hand",neu==="hand");
     flaecheDomElement.classList.toggle("zeichnen",!["hand","wahl"].includes(neu));
     for (const tasteDomElement of document.querySelectorAll("[data-werkzeug]"))
         tasteDomElement.setAttribute("aria-pressed",String(neu===tasteDomElement.dataset.werkzeug));
-    waehle();
+    waehle(id);
 }
 
 function beginne(ereignis) {
@@ -550,7 +553,7 @@ function beginne(ereignis) {
     }
     if (!hand && werkzeug==="wahl" && ereignis.shiftKey && id) return erweitereAuswahl(id);
     if (!hand && werkzeug==="pfeil") return verbinde(id);
-    if (!hand && werkzeug!=="wahl") return erstelle(werkzeug,punkt(clientX,clientY));
+    if (!hand && werkzeug!=="wahl") return erstelle(werkzeug);
     const griff = target.classList.contains("griff");
     if (!hand && !griff && !ausgewaehlt()?.points && doppelklick(id,ereignis)) {
         ereignis.preventDefault();
@@ -558,8 +561,7 @@ function beginne(ereignis) {
         return;
     }
     if (!hand) waehle(id);
-    if (!hand && !ausgewaehlt()?.shape && !ausgewaehlt()?.points) return;
-    if (!hand && board.nodes.some(box=>box.fixed && markierung.includes(box.id))) return;
+    if (!hand && !griff && !ausgewaehlt()?.points) return;
     flaecheDomElement.setPointerCapture(ereignis.pointerId);
     zug = {hand,griff,clientX,clientY,ansicht:{...ansicht},vorher:structuredClone(board),box:{...ausgewaehlt()}};
     if (betrachter && ereignis.button===0 && target.closest("[data-knoten][role=button]")) zug.knotenziel = id;
@@ -597,13 +599,7 @@ function ziehe(ereignis) {
     } else if (zug.griff) {
         box.maxWidth = textgrenze(zug.box,zug.box.width+dx/ansicht.zoom);
         feld("maxWidth").value = box.maxWidth;
-        vermesse(box);
-    } else {
-        for (const [index,teil] of board.nodes.entries()) {
-            if (!markierung.includes(teil.id)) continue;
-            teil.x = zug.vorher.nodes[index].x+dx/ansicht.zoom;
-            teil.y = zug.vorher.nodes[index].y+dy/ansicht.zoom;
-        }
+        board = autoLayout(board);
     }
     aktualisiere();
 }
@@ -618,21 +614,14 @@ function beende(abbruch) {
         board = {...vorher,revision:board.revision};
         waehle(auswahl);
     } else if (strich) {
-        wechsle("wahl");
-        waehle(strich.id);
+        wechsle("wahl",strich.id);
         merke(vorher);
     } else if (JSON.stringify(box)!==JSON.stringify(ausgewaehlt())) merke(vorher);
     verarbeiteWartendes();
 }
 
-function erstelle(shape,position) {
-    const vorher = structuredClone(board);
-    const box = {id:crypto.randomUUID(),shape,text:"Aussage",maxWidth:280,fill:"#edeaff",stroke:"#5545c9"};
-    vermesse(box);
-    box.x = position.x-box.width/2;
-    box.y = position.y-box.height/2;
-    board.nodes.push(box);
-    schliesseAb(vorher,box.id);
+function erstelle(shape) {
+    schliesseAb({op:"addNode",id:crypto.randomUUID(),shape,text:"Aussage"});
 }
 
 function verbinde(id) {
@@ -643,18 +632,28 @@ function verbinde(id) {
         return;
     }
     if (istErgaenzung(board.nodes.find(n=>n.id===id))) return;
-    const vorher = structuredClone(board);
-    const kante = {id:crypto.randomUUID(),from:quelle,to:id,type:"arrow",text:"",stroke:"#39435a"};
+    const kante = {op:"addEdge",id:crypto.randomUUID(),from:quelle,to:id};
     if (board.treeType==="prerequisiteTree" && board.nodes.find(n=>n.id===quelle)?.classId==="obstacle") kante.type = "line";
-    if (istErgaenzung(board.nodes.find(n=>n.id===quelle))) kante.role = "reference";
-    board.edges.push(kante);
-    schliesseAb(vorher,kante.id);
+    schliesseAb(kante);
 }
 
-function schliesseAb(vorher,id) {
-    wechsle("wahl");
-    waehle(id);
-    merke(vorher);
+function schliesseAb(schritt) {
+    const vorher = board;
+    try {
+        board = entwirf(board,{operations:[schritt]});
+    } catch (fehler) {
+        feld("hinweis").textContent = fehler.message;
+        return;
+    }
+    wechsle("wahl",schritt.id);
+    protokolliere(vorher);
+    const teilDomElement = gezeichnetesTeil(schritt.id);
+    if (teilDomElement) {
+        const ortRect = teilDomElement.getBoundingClientRect();
+        const rechts = eigenschaftenDomElement.getBoundingClientRect().left;
+        if (ortRect.top<84 || ortRect.bottom>innerHeight-80 || ortRect.left<20 || ortRect.right>rechts-20)
+            zeige(schritt.id);
+    }
     bearbeite();
 }
 
@@ -688,11 +687,7 @@ function bindeEigenschaften() {
             }
             const vorher = structuredClone(board);
             if (eingabeDomElement.id==="gruppenname") board.groups.find(g=>g.nodeIds.includes(auswahl)).label = wert;
-            else {
-                const teil = ausgewaehlt();
-                teil[eingabeDomElement.id] = wert;
-                if (teil.shape) vermesse(teil);
-            }
+            else ausgewaehlt()[eingabeDomElement.id] = wert;
             merke(vorher,begonnen);
             begonnen = true;
         };
@@ -701,13 +696,17 @@ function bindeEigenschaften() {
 
 function merke(vorher,fortsetzung=false) {
     try {
-        ordneErgaenzungen(board);
+        board = autoLayout(board);
     } catch (fehler) {
         board = vorher;
         waehle(auswahl);
         feld("hinweis").textContent = fehler.message;
         return;
     }
+    protokolliere(vorher,{fortsetzung});
+}
+
+function protokolliere(vorher,{fortsetzung=false}={}) {
     if (!fortsetzung) verlauf.push(vorher);
     if (verlauf.length>100) verlauf.shift();
     wiederholen.length = 0;
@@ -740,7 +739,7 @@ async function speichere() {
     const nummer = stand;
     feld("status").textContent = "Speichert …";
     try {
-        const antwort = await fetch("/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(board)});
+        const antwort = await fetch("/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(baumdaten(board))});
         const daten = await antwort.json();
         if (!antwort.ok) throw Error(daten.error);
         board.revision = daten.revision;
@@ -845,7 +844,7 @@ async function entscheide(mode) {
 
 function sichereKopie() {
     const linkDomElement = document.createElement("a");
-    linkDomElement.href = URL.createObjectURL(new Blob([JSON.stringify(board,null,2)],{type:"application/json"}));
+    linkDomElement.href = URL.createObjectURL(new Blob([JSON.stringify(baumdaten(board),null,2)],{type:"application/json"}));
     linkDomElement.download = "Treeboard-Kopie.json";
     linkDomElement.click();
     setTimeout(()=>URL.revokeObjectURL(linkDomElement.href),1000);

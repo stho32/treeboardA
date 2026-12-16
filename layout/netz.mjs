@@ -51,20 +51,15 @@ export function ordneNetz(board,masse) {
     const abstand = Math.max(32,masse.x.betweenBranches,masse.x.betweenGroups,masse.x.sameGroup);
     let spalten;
     if (profil(board.treeType).layout==="steps") spalten = schrittbreiten(reihen,abstand);
-    const gruppiert = new Set(board.groups.flatMap(g=>g.nodeIds));
-    const fest = new Map(board.nodes.filter(n=>n.fixed || gruppiert.has(n.id)).map(n=>[n,n.x]));
-    const gesetzt = [...fest.keys(),...board.strokes.map(strichgrenzen)];
+    const gesetzt = board.strokes.map(strichgrenzen);
     const mitten = new Map();
     let y = 80;
     for (const reihe of reihen) {
         if (spalten) ordneSchritt(reihe,spalten,abstand);
         else ordneReihe(reihe,netz,mitten,abstand);
         for (const n of reihe) {
-            if (fest.has(n)) n.x = fest.get(n);
-            else {
-                platziere(n,y,gesetzt);
-                gesetzt.push(n);
-            }
+            platziere(n,y,gesetzt);
+            gesetzt.push(n);
             mitten.set(n.id,n.x+n.width/2);
         }
         y += Math.max(0,...reihe.map(n=>n.height))+Math.max(92,masse.step,masse.y.betweenBranches,masse.y.betweenGroups,masse.y.sameGroup);
@@ -138,7 +133,7 @@ function ordneSchritt(reihe,breiten,abstand) {
 
 function verteile(gruppe,x,abstand) {
     for (const n of gruppe) {
-        if (!n.fixed) n.x = x;
+        n.x = x;
         x += n.width+abstand;
     }
 }

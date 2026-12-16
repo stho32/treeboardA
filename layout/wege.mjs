@@ -23,7 +23,7 @@ export function aufwaertslayout(original) {
     board.upwardSecondary = true;
     const {kinder,neben} = struktur(board);
     for (const k of neben) kinder.get(k.to).push(k.from);
-    const fest = new Set((board.groups || []).flatMap(g=>g.nodeIds));
+    const gruppiert = new Set((board.groups || []).flatMap(g=>g.nodeIds));
     let bild = mitWegen(board);
     for (const originalkante of board.edges.filter(k=>k.role==="secondary" && !k.via?.length)) {
         const kante = bild.edges.find(k=>k.id===originalkante.id);
@@ -32,7 +32,7 @@ export function aufwaertslayout(original) {
         const ast = new Set([kante.from]);
         for (const id of ast) for (const kind of kinder.get(id)) ast.add(kind);
         const teilbaum = board.nodes.filter(n=>ast.has(n.id));
-        if (ast.has(kante.to) || teilbaum.some(n=>n.fixed || fest.has(n.id))) continue;
+        if (ast.has(kante.to) || teilbaum.some(n=>gruppiert.has(n.id))) continue;
         const erlaubt = new Set(bild.edges.filter(ruecklauf).map(k=>k.id));
         erlaubt.delete(kante.id);
         bild = verschiebeBisFrei(board,teilbaum,kante,erlaubt,bild);
@@ -209,7 +209,7 @@ function verteileAnschluesse(boxen,kanten,zielbaum,staffelziele,querAufwaerts) {
             }
             function eingang(k) {
                 if (!horizontal) return mitte(boxen.get(k.from)).y;
-                return eingangsfolge(k,boxen);
+                return mitte(boxen.get(k.from)).x;
             }
             verteileAufSeite(box,seite,aus.filter(passend).sort((a,b)=>reihenfolge(a)-reihenfolge(b)),"start",anschluesse);
             verteileAufSeite(box,gegenseite,ein.filter(passend).sort((a,b)=>eingang(a)-eingang(b)),"ende",anschluesse);
@@ -276,13 +276,6 @@ function ausgangsfolge(kante,box,boxen) {
     return mitte(boxen.get(kante.to)).x;
 }
 
-function eingangsfolge(kante,boxen) {
-    const box = boxen.get(kante.from);
-    if (box.lesespur && kante.role!=="secondary")
-        return box.lesespur.seite*(1e7+box.lesespur.index);
-    return mitte(box).x;
-}
-
 function zielbaumweg(kante,{start,ende},boxen,hindernisse,aufwaerts) {
     const von = boxen.get(kante.from);
     if (!kante.via?.length && start.y>ende.y+12) {
@@ -295,13 +288,8 @@ function zielbaumweg(kante,{start,ende},boxen,hindernisse,aufwaerts) {
                 [eintritt,tor,tor],...zielbogen(tor,ende,"y"));
             if (bogenFrei(bogen,fremd)) return bogen;
         }
-        if (!von.lesespur || kante.role==="secondary") {
-            const direkt = bezier(start,...zielbogen(start,ende,"y"));
-            if (bogenFrei(direkt,fremd)) return direkt;
-        } else {
-            const aussen = astbogen(start,ende,von.lesespur);
-            if (bogenFrei(aussen,fremd)) return aussen;
-        }
+        const direkt = bezier(start,...zielbogen(start,ende,"y"));
+        if (bogenFrei(direkt,fremd)) return direkt;
     }
     // Ein seitlicher oder rückläufiger Weg darf die Anschlussrichtung nicht ändern.
     const oben = auslauf(start,-1,hindernisse);
@@ -322,18 +310,6 @@ function auslauf(punkt,richtung,hindernisse) {
     return {x:punkt.x,y:punkt.y+richtung*laenge};
 }
 
-function astbogen(start,ende,{seite,rand,index,tiefe}) {
-    let spur = rand+seite*(10+index*5);
-    if (tiefe) spur = rand+seite*(index*3-tiefe*5+5);
-    const hub = Math.min(32,(start.y-ende.y)*.22);
-    const unten = {x:spur,y:start.y-hub};
-    const oben = {x:spur,y:ende.y+hub+10};
-    return bezier(start,
-        [{x:start.x,y:start.y-20},{x:spur,y:start.y-6},unten],
-        [unten,oben,oben],
-        [{x:spur,y:ende.y+8},{x:ende.x,y:ende.y+26},ende]);
-}
-
 function bogenFrei(bogen,fremd) {
     for (let i=1;i<bogen.via.length;i++) {
         if (fremd.some(box=>schneidetBox(bogen.via[i-1],bogen.via[i],box))) return false;
@@ -343,15 +319,10 @@ function bogenFrei(bogen,fremd) {
 
 function verbindung(kante,anschluss,boxen,hindernisse) {
     const von = boxen.get(kante.from),nach = boxen.get(kante.to);
-    if (!von || !nach) return;
-    let bogen;
-    if (von.lesespur && kante.role!=="secondary") bogen = seitlicherBogen(von,nach);
-    else if (anschluss.seite) {
-        let achse = "y";
-        if (["links","rechts"].includes(anschluss.seite)) achse = "x";
-        bogen = bezier(anschluss.start,...zielbogen(anschluss.start,anschluss.ende,achse));
-    }
-    if (!bogen) return;
+    if (!von || !nach || !anschluss.seite) return;
+    let achse = "y";
+    if (["links","rechts"].includes(anschluss.seite)) achse = "x";
+    const bogen = bezier(anschluss.start,...zielbogen(anschluss.start,anschluss.ende,achse));
     const fremd = hindernisse.filter(box=>box!==von && box!==nach);
     if (bogenFrei(bogen,fremd)) return bogen;
 }
@@ -364,21 +335,6 @@ function zielbogen(start,ende,achse) {
     const hub = (delta-laenge)*.55;
     return [[{...start,[achse]:start[achse]+hub},{...fuss,[achse]:fuss[achse]-hub},fuss],
         [fuss,fuss,ende]];
-}
-
-function seitlicherBogen(von,nach) {
-    const {seite,rand,index,tiefe} = von.lesespur;
-    const start = {x:mitte(von).x+seite*von.width/2,y:mitte(von).y};
-    const ende = {x:mitte(nach).x+seite*nach.width/2,y:Math.max(nach.y+10,mitte(nach).y+nach.height*.32-index*11)};
-    let spur = rand+seite*(10+index*5);
-    if (tiefe) spur = rand+seite*(index*3-tiefe*5);
-    const radius = Math.min(42,(start.y-ende.y)*.32);
-    const oben = {x:spur,y:ende.y+radius};
-    const unten = {x:spur,y:start.y-radius};
-    return bezier(start,
-        [{x:spur,y:start.y},{x:spur,y:start.y-radius*.5},unten],
-        [unten,oben,oben],
-        [{x:spur,y:ende.y+radius*.2},{x:spur,y:ende.y},ende]);
 }
 
 // SVG und Prüfung verwenden dieselben Kontrollpunkte. Die Endtangente bestimmt die Pfeilrichtung.

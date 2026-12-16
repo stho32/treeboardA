@@ -10,7 +10,7 @@ import {gruppenrahmen} from "../layout/platz.mjs";
 const leer = {nodes:[],edges:[],groups:[],strokes:[]};
 test("S91: Auch zwischen zwei Gruppenmitgliedern darf keine fremde Box stehen",()=>{
     const bild = entwirf(leer,{operations:[
-        ...["a","fremd","b"].map((id,i)=>({op:"addNode",id,text:id,x:200*i,y:100})),
+        ...["a","fremd","b"].map(id=>({op:"addNode",id,text:id})),
         {op:"group",id:"g",nodeIds:["a","b"],label:"Datenqualität"}
     ]});
     const [a,fremd,b] = bild.nodes;
@@ -18,8 +18,8 @@ test("S91: Auch zwischen zwei Gruppenmitgliedern darf keine fremde Box stehen",(
     assert.equal(rahmen.label,"Datenqualität");
     assert(rahmen.x<a.x && rahmen.y<a.y && rahmen.x+rahmen.width>b.x+b.width);
     assert(rahmen.y+rahmen.height<fremd.y || rahmen.y>fremd.y+fremd.height);
-    assert.equal(b.x-a.x,400);
-    assert.equal(fremd.y,100);
+    assert(b.x>a.x+a.width);
+    assert.equal(a.y,b.y);
     assert.equal(gruppenrahmen(entwirf(bild,{operations:[{op:"ungroup",id:"g"}]})).length,0);
 });
 for (const template of ["goalTree","futureRealityTree"]) {

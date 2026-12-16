@@ -30,7 +30,11 @@ test("S10: Baumvorlagen bleiben beim zweiten Einfügen eigenständig",()=>{
         const zwei = aendere(eins,befehl);
         assert(eins.nodes.length>=5 && eins.edges.length>=4);
         assert.equal(zwei.nodes.length,2*eins.nodes.length);
-        assert.deepEqual(zwei.nodes.slice(0,eins.nodes.length),eins.nodes);
+        const inhalt = ({x,y,...rest})=>rest;
+        assert.deepEqual(zwei.nodes.slice(0,eins.nodes.length).map(inhalt),eins.nodes.map(inhalt));
+        const bisher = new Set(eins.nodes.map(n=>n.id));
+        assert(zwei.edges.every(k=>bisher.has(k.from)===bisher.has(k.to)));
+        assert(!pruefe(zwei).issues.some(i=>i.type==="overlap"));
         if (template==="futureRealityTree") assert.equal(eins.logicGroups[0].operator,"and");
     }
 });
@@ -151,7 +155,7 @@ test("S20/S23: Höhe nach Text, unabhängige Achsen und bündige Ebenen",()=>{
     assert.equal(varianten[1].spacing.sameGroup,5);
 });
 
-test("S16/S24: automatische Rückkante ändert keinen Rang, feste Gruppen behalten die Geometrie",()=>{
+test("S16/S24: automatische Rückkante ändert keinen Rang, die Gruppe folgt dem Achsenwechsel",()=>{
     const schritte = ["a","b","c"].map(id=>({op:"addNode",id,text:id}));
     const pfad = aendere(leer,...schritte,{op:"addEdge",id:"ab",from:"a",to:"b"},
         {op:"addEdge",id:"bc",from:"b",to:"c"},{op:"relayout"});
@@ -159,7 +163,9 @@ test("S16/S24: automatische Rückkante ändert keinen Rang, feste Gruppen behalt
     assert.equal(kreis.edges[2].role,"secondary");
     assert.deepEqual(kreis.nodes.map(k=>k.y),pfad.nodes.map(k=>k.y));
     const gebunden = aendere(kreis,{op:"group",id:"g",nodeIds:["a","b"]},{op:"relayout",columns:true});
-    assert.deepEqual(gebunden.nodes.slice(0,2),kreis.nodes.slice(0,2));
+    assert.deepEqual(gebunden.groups,[{id:"g",nodeIds:["a","b"]}]);
+    assert.equal(gebunden.nodes[0].y,gebunden.nodes[1].y);
+    assert(gebunden.nodes[0].x>gebunden.nodes[1].x);
     const distanz = strength=>{
         const bild = aendere(pfad,{op:"addTensionGroup",id:"t",strength,nodeIds:["a","b"],edgeIds:["ab"]},{op:"relayout"});
         return bild.nodes[0].y-bild.nodes[1].y;
@@ -169,7 +175,7 @@ test("S16/S24: automatische Rückkante ändert keinen Rang, feste Gruppen behalt
 
 test("S11/13/14: Stiftstrich belegt Platz, Anmerkungen folgen dem Knoten, Sternfolge wird geschlossen",()=>{
     const basis = aendere(leer,{op:"addStroke",id:"linie",stroke:"#abcdef",points:[{x:0,y:0},{x:120,y:20}]},
-        {op:"addNode",id:"a",text:"Text",x:300,y:150},
+        {op:"addNode",id:"a",text:"Text"},
         {op:"addFootnote",id:"f",text:"Erste"},{op:"addFootnote",id:"g",text:"Zweite"},
         {op:"addAnnotation",id:"erst",targetId:"a",anchor:"top",footnoteId:"f"},
         {op:"addAnnotation",id:"zweit",targetId:"a",anchor:"bottom",footnoteId:"g"});
@@ -177,9 +183,11 @@ test("S11/13/14: Stiftstrich belegt Platz, Anmerkungen folgen dem Knoten, Sternf
     const vorher = begutachte({...basis,search},mitWegen);
     assert.deepEqual(vorher.freeRects,[]);
     assert.deepEqual(vorher.marks[1].lines,["**"]);
-    const neu = aendere(basis,{op:"remove",id:"erst"},{op:"remove",id:"linie"},{op:"update",id:"a",x:370,y:150});
+    const neu = aendere(basis,{op:"remove",id:"erst"},{op:"remove",id:"linie"},{op:"update",id:"a",text:"Eine deutlich längere Aussage"});
     const danach = begutachte({...neu,search},mitWegen);
     assert.equal(danach.freeRects[0].x,0);
     assert.deepEqual(danach.marks[0].lines,["*"]);
-    assert(danach.marks[0].x>vorher.marks[1].x+70);
+    const mitte = box=>box.x+box.width/2;
+    assert.notEqual(mitte(neu.nodes[0]),mitte(basis.nodes[0]));
+    assert.equal(mitte(danach.marks[0]),mitte(neu.nodes[0]));
 });

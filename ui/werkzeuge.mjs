@@ -19,7 +19,7 @@ export function bindeDialoge(zugriff) {
         feld("aktionen").value = "";
         if (aktion) oeffne(aktion);
     };
-    for (const id of ["kennung","anmerkung","logik","fixierung","rolle","rueckweg"])
+    for (const id of ["kennung","anmerkung","logik","rolle","rueckweg"])
         feld(id).onclick = ()=>oeffne(id);
     feld("schliessen").onclick = ()=>feld("dialog").close();
 }
@@ -35,7 +35,7 @@ export function oeffne(aktion,id) {
             if (teil.role==="feedback") role = "primary";
             sende([{op:"update",id:teil.id,role}]);
         },
-        drucken:drucke,fixierung:()=>sende([{op:"update",id:teil.id,fixed:!teil.fixed}]),
+        drucken:drucke,
         rolle:()=>{
             let role = "secondary";
             if (teil.role==="secondary") role = "primary";
@@ -125,7 +125,7 @@ function profilwahl() {
     dialog("Darstellungsprofil",daten=>sende([{op:"setTreeType",...daten}]));
     const auswahl = vorlagen().map(v=>[v.key,v.name]);
     zeile("treeType","Baumtyp",board.treeType || "goalTree",auswahl);
-    hinweis("Das Profil ergänzt die Knotenklassen. Vorhandene Positionen bleiben bis „Anordnen“ erhalten.");
+    hinweis("Das Profil ergänzt die Knotenklassen und ordnet den Baum neu an.");
 }
 
 function standardklasse() {
@@ -257,10 +257,14 @@ function layout() {
     dialog("Anordnen",daten=>{
         const {columns,align,levelGap} = daten;
         const werte = achse=>Object.fromEntries(Object.keys(masse.x).map(name=>[name,daten[achse+name]]));
-        const layout = {op:"relayout",columns,upwardSecondary:feld("quer").checked && board.edges.some(k=>k.role==="secondary")};
-        layout.compactWidth = false;
-        if (daten.kompakt) layout.compactWidth = board.compactWidth || Math.max(320,Math.min(4000,innerWidth-64));
-        sende([{op:"setSpacing",x:werte("x"),y:werte("y"),levelGap,align},layout]);
+        const abstand = {op:"setSpacing",x:werte("x"),y:werte("y"),levelGap,align};
+        if (istNetz(board)) return sende([abstand]);
+        const layout = {op:"relayout",columns};
+        if (!columns) {
+            layout.compactWidth = false;
+            if (daten.kompakt) layout.compactWidth = board.compactWidth || Math.max(320,Math.min(4000,innerWidth-64));
+        }
+        sende([abstand,layout]);
     });
     const masse = abstaende(board);
     for (const achse of ["x","y"]) {
@@ -269,13 +273,15 @@ function layout() {
     }
     zeile("levelGap","Ebenenabstand",masse.step,"number");
     if (istNetz(board)) {
-        hinweis("Anordnung nach Darstellungsprofil. Fixierte Knoten und Gruppen bleiben stehen.");
+        hinweis("Knoten und Gruppen werden automatisch nach Darstellungsprofil angeordnet.");
         return;
     }
     zeile("align","Ebenen bündig",!!board.align,"checkbox");
-    zeile("kompakt","Kompakt · Teilbäume staffeln",!!board.compactWidth,"checkbox");
-    zeile("columns","Ziel links",false,"checkbox");
-    hinweis("Breite Gruppen nutzen automatisch zwei Reihen, wenn das Platz spart. „Ebenen bündig“ hält Geschwister in einer Reihe. „Kompakt“ staffelt zusätzlich ganze Teilbäume. Fixierte Knoten und feste Gruppen bleiben stehen.");
+    const kompaktDomElement = zeile("kompakt","Kompakt · Teilbäume staffeln",!!board.compactWidth,"checkbox");
+    const spaltenDomElement = zeile("columns","Ziel links",!!board.columns,"checkbox");
+    kompaktDomElement.disabled = spaltenDomElement.checked;
+    spaltenDomElement.onchange = ()=>{kompaktDomElement.disabled = spaltenDomElement.checked;};
+    hinweis("„Ebenen bündig“ hält Geschwister in einer Reihe. „Kompakt“ darf ganze Teilbäume staffeln und pausiert bei „Ziel links“.");
 }
 
 function spannung(id) {
@@ -303,7 +309,6 @@ async function pruefen() {
         const bericht = await antwort.json();
         if (!antwort.ok) throw Error(bericht.error);
         meldungDomElement.textContent = `${bericht.errors} Fehler · ${bericht.warnings} Hinweise · ${bericht.unresolved.length} ungelöst`;
-        for (const idee of bericht.suggestions) taste(`Korrektur für ${idee.ids.join(", ")} übernehmen`,()=>sende(idee.operations));
         const arten = {spacing:"Abstand",alignment:"Flucht",overlap:"Überdeckung",edgeHit:"Pfeil durch Knoten",crossing:"Kreuzung",annotationHit:"Anmerkung"};
         for (const befund of bericht.issues) {
             let text = `${arten[befund.type] || befund.type}: ${befund.ids.join(" / ")}`;

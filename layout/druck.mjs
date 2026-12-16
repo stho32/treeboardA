@@ -1,5 +1,6 @@
 "use strict";
-import {anordnen,lesebaum,vorschlagGruppen} from "./baum.mjs";
+import {vorschlagGruppen} from "./baum.mjs";
+import {autoLayout} from "../board/dokument.mjs";
 import {mitWegen} from "./wege.mjs";
 import {pruefe} from "./review.mjs";
 import {strichgrenzen} from "../board/zusaetze.mjs";
@@ -13,8 +14,7 @@ export function drucklayout(board,{format="A4",orientation="auto",margin=10,mode
     if (!Object.hasOwn(formate,format) || !["portrait","landscape","auto"].includes(orientation) ||
         !["keep","layout"].includes(mode) || !Number.isFinite(margin) || margin<0 || 2*margin+40>formate[format][0])
         throw Error("Ungültiges Druckformat, Ausrichtung oder Rand.");
-    let varianten = [board];
-    if (mode==="layout") varianten = [anordnen(board),lesebaum(board,1200)];
+    const varianten = druckvarianten(board,mode);
     const ausrichtungen = ["portrait","landscape"].filter(w=>orientation==="auto" || w===orientation);
     const alternativen = varianten.flatMap(stand=>{
         const bild = mitWegen(stand);
@@ -25,6 +25,20 @@ export function drucklayout(board,{format="A4",orientation="auto",margin=10,mode
     alternativen.sort((a,b)=>a.errors-b.errors || a.splitGroups.length-b.splitGroups.length ||
         a.pages.length-b.pages.length || b.fontPt-a.fontPt || a.crossings-b.crossings);
     return alternativen[0];
+}
+
+function druckvarianten(board,mode) {
+    const {markierungen,lagetitel,faltbar,eingeklappt} = board;
+    const gruende = new Map();
+    if (lagetitel) {
+        for (const box of board.nodes) if (box.lagegrund) gruende.set(box.id,box.lagegrund);
+    }
+    let vorgaben = [board];
+    if (mode==="layout") vorgaben = [
+        {...board,columns:false,compactWidth:undefined},
+        {...board,columns:false,compactWidth:board.compactWidth || 1200}
+    ];
+    return vorgaben.map(daten=>({...autoLayout(daten,gruende),markierungen,lagetitel,faltbar,eingeklappt}));
 }
 
 function druckboxen(board) {

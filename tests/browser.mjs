@@ -62,15 +62,26 @@ try {
     await form("ellipse",860,300,"Prüfung");
     await verbinde(0,1,"folgt");
     await form("diamond",550,300,"Frei?");
-    assert.match(await kanten.locator("path").first().getAttribute("d"),/Q/);
-    await seite.mouse.move(550,300);
+    await gespeichert();
+    const raute = knoten.nth(2).locator("path,polygon").first();
+    const rauteRect = await raute.boundingBox();
+    const positionen = ()=>knoten.evaluateAll(gruppen=>gruppen.map(g=>g.firstElementChild.getBoundingClientRect().toJSON()));
+    const angeordnet = await positionen();
+    const stand = lesen();
+    await seite.mouse.move(rauteRect.x+rauteRect.width/2,rauteRect.y+rauteRect.height/2);
     await seite.mouse.down();
-    await seite.mouse.move(550,540,{steps:10});
+    await seite.mouse.move(rauteRect.x+200,rauteRect.y+150,{steps:10});
     await seite.mouse.up();
-    assert.doesNotMatch(await kanten.locator("path").first().getAttribute("d"),/Q/);
+    assert.deepEqual(await positionen(),angeordnet);
+    assert.equal(await seite.locator("#fixierung").count(),0);
+    assert.deepEqual(lesen(),stand);
+    await text.fill("Erste Zeile\nZweite Zeile\nDritte Zeile");
+    assert((await raute.boundingBox()).height>rauteRect.height);
     await seite.click("#zurueck");
-    assert.match(await kanten.locator("path").first().getAttribute("d"),/Q/);
+    assert.deepEqual(await positionen(),angeordnet);
     await seite.click("#vor");
+    assert((await raute.boundingBox()).height>rauteRect.height);
+    await seite.click("#zurueck");
     await verbinde(0,2,"braucht");
     await knoten.first().click();
     await seite.click("#loeschen");
@@ -114,12 +125,14 @@ try {
     await seite.click("#erneut");
     await gespeichert();
     assert.equal(lesen().nodes[0].text,"Entwurf");
-    console.log("Browser: Zeichnen, Umbruch, Umweg, Ziehen, Verlauf, Neustart und erneutes Speichern bestanden.");
+    console.log("Browser: Zeichnen, Umbruch, Auto-Layout, Verlauf, Neustart und erneutes Speichern bestanden.");
     await knoten.first().click();
     await knoten.nth(2).click({modifiers:["Shift"]});
     await seite.click("#gruppieren");
     await seite.fill("#gruppenname","Arbeitsgruppe");
     assert.equal(await seite.locator("#zeichnung [data-gruppe] text").textContent(),"Arbeitsgruppe");
+    await gespeichert();
+    const gruppiert = await positionen();
     const formRect = await knoten.first().boundingBox();
     await seite.mouse.move(formRect.x+24,formRect.y+20);
     await seite.mouse.down();
@@ -129,7 +142,8 @@ try {
     const basis = lesen();
     assert.equal(basis.groups.length,1);
     assert.equal(basis.groups[0].label,"Arbeitsgruppe");
-    assert.deepEqual(basis.nodes.map((box,i)=>box.x-vorher.nodes[i].x),[80,0,80]);
+    assert.deepEqual(await positionen(),gruppiert);
+    assert(basis.nodes.every(n=>!("x" in n || "y" in n)));
     const auftrag = {baseRevision:basis.revision,mode:"preview",operations:[
         {op:"addNode",id:"neu",text:"Zusatz"},
         {op:"addEdge",id:"quer",from:"neu",to:basis.nodes[0].id}
@@ -175,6 +189,7 @@ try {
     await seite.click("#kopie");
     const kopie = JSON.parse(readFileSync(await (await download).path(),"utf8"));
     assert.equal(kopie.nodes[0].text,"Lokal");
+    assert(kopie.nodes.every(n=>!("x" in n || "y" in n || "width" in n || "height" in n)));
     seite.once("dialog",dialog=>dialog.accept());
     await seite.click("#laden");
     await gespeichert();

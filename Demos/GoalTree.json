@@ -16,11 +16,7 @@
       "label": "GOAL 01",
       "header": "GOAL 01",
       "headerColor": "#cec6ff",
-      "role": "goal",
-      "x": 380,
-      "y": 100,
-      "width": 226,
-      "height": 76
+      "role": "goal"
     },
     {
       "id": "team:factor1",
@@ -35,11 +31,7 @@
       "label": "CSF 01",
       "header": "CSF 01",
       "headerColor": "#ade6d5",
-      "role": "factor1",
-      "x": 230,
-      "y": 290,
-      "width": 225,
-      "height": 56
+      "role": "factor1"
     },
     {
       "id": "team:factor2",
@@ -54,11 +46,7 @@
       "label": "CSF 02",
       "header": "CSF 02",
       "headerColor": "#ade6d5",
-      "role": "factor2",
-      "x": 530,
-      "y": 290,
-      "width": 190,
-      "height": 56
+      "role": "factor2"
     },
     {
       "id": "team:condition1",
@@ -73,11 +61,7 @@
       "label": "NC 01",
       "header": "NC 01",
       "headerColor": "#c1d9ff",
-      "role": "condition1",
-      "x": 230,
-      "y": 480,
-      "width": 231,
-      "height": 76
+      "role": "condition1"
     },
     {
       "id": "team:condition2",
@@ -92,11 +76,7 @@
       "label": "NC 02",
       "header": "NC 02",
       "headerColor": "#c1d9ff",
-      "role": "condition2",
-      "x": 530,
-      "y": 480,
-      "width": 232,
-      "height": 76
+      "role": "condition2"
     },
     {
       "id": "workshop",
@@ -110,11 +90,7 @@
       "number": 1,
       "label": "L 01",
       "header": "L 01",
-      "headerColor": "#a1e2c2",
-      "width": 258,
-      "height": 96,
-      "x": 297.33333333333337,
-      "y": 652
+      "headerColor": "#a1e2c2"
     },
     {
       "id": "frage",
@@ -128,11 +104,7 @@
       "number": 1,
       "label": "A 01",
       "header": "A 01",
-      "headerColor": "#ffdf97",
-      "width": 223,
-      "height": 76,
-      "x": 571.3333333333334,
-      "y": 652
+      "headerColor": "#ffdf97"
     }
   ],
   "edges": [

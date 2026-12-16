@@ -25,7 +25,7 @@ npm start -- Demos/PrerequisiteTree.json
 npm start -- Demos/TransitionTree.json
 ```
 
-Im Editor (`/#editor`) erstellt **Board → Vorlagen** ein bearbeitbares Beispiel. **Board → Darstellungsprofil** wählt den Baumtyp ohne neue Knoten. Danach lassen sich über „Klasse und Nummer“ die Rollen zuweisen. **Board → Anordnen** wendet das Profil auf die Zeichnung an.
+Im Editor (`/#editor`) erstellt **Board → Vorlagen** ein bearbeitbares Beispiel. **Board → Darstellungsprofil** wählt den Baumtyp und ordnet die vorhandenen Knoten automatisch an. Über „Klasse und Nummer“ lassen sich die Rollen zuweisen.
 
 | Beispiel | Darstellung |
 |---|---|
@@ -37,6 +37,15 @@ Im Editor (`/#editor`) erstellt **Board → Vorlagen** ein bearbeitbares Beispie
 
 Der [LTP-Praxistest](reports/Treeboard%20im%20LTP%20Praxistest.md) dokumentiert den Ausgangsstand vor der Einführung der Darstellungsprofile.
 
+## Automatische Anordnung
+
+Treeboard speichert den Baum mit Texten, Reihenfolge, Verbindungen und Gestaltungsvorgaben. Der Layouter berechnet daraus Positionen, Abmessungen und Pfeilwege für Editor, Anzeige, Lagebild und Druck. Die gleiche Auswahl an sichtbaren Ästen, Querverbindungen und Begründungen ergibt bei gleichen Vorgaben wieder dieselbe Zeichnung.
+
+- **Bearbeiten:** Nach jeder Änderung ordnet sich der Baum neu an. Die Textbreite lässt sich am Griff oder im Eingabefeld ändern. Knoten und Gruppen haben keine manuell verschiebbaren oder fixierbaren Positionen.
+- **Board → Anordnen:** Abstände, Ausrichtung und Staffelung einstellen. Beim Ein- und Ausklappen berechnet Treeboard den sichtbaren Teilbaum neu.
+- **Drucken:** „Anordnung beibehalten“ verwendet die Vorgaben der aktuellen Ansicht. „Für Seite anordnen“ vergleicht Anordnungen für das Papier. Beides funktioniert ein- und mehrseitig.
+- **Ältere Dateien:** Treeboard ignoriert gespeicherte Positionen und Wegpunkte beim Öffnen. Erst beim nächsten Speichern entfallen diese Felder. Linien und Freihandstriche behalten ihre gezeichneten Punkte.
+
 ## Zielbaum aus Markdown
 
 Ein Goal Tree, dessen Markdown-Datei einen Übersichtsbaum als eingerückte Liste führt (Abschnitt „Der Baum auf einen Blick“, „Der Baum“ oder „Der Tree“), wird ohne laufenden Server in eine Board-Datei übernommen:
@@ -46,7 +55,7 @@ node bin/zielbaum.mjs "Goal Tree Thema _v_final.md" "Treeboard Thema.json"
 node bin/zielbaum.mjs "Goal Tree Thema _v_final.md" "Treeboard Thema.json" --pruefen
 ```
 
-Der erste Aufruf baut ein leeres Board auf und ordnet es an. Jeder weitere gleicht nur ab: neue Knoten und Pfeile kommen hinzu, geänderte Texte werden übernommen, entfallene Knoten entfernt. Positionen, Ergänzungen, Notizen und Feststellungen bleiben stehen. `--pruefen` schreibt nichts und endet mit Exit-Code 1, wenn Board und Markdown voneinander abweichen. `--anordnen` ordnet nach dem Abgleich neu an. Einzelheiten stehen in der [API-Dokumentation](Dokumentation/API.md#zielbaum-aus-markdown).
+Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Texte und Pfeile ab. Gestaltung, Ergänzungen, Notizen und Feststellungen bleiben erhalten. `--pruefen` schreibt nichts und endet mit Exit-Code 1, wenn Board und Markdown voneinander abweichen. `--anordnen` aktiviert die kompakte Anordnung mit Ziel oben. Einzelheiten stehen in der [API-Dokumentation](Dokumentation/API.md#zielbaum-aus-markdown).
 
 ## Bedienung
 

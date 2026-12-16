@@ -15,11 +15,7 @@
       "label": "OBJ 01",
       "header": "OBJ 01",
       "headerColor": "#cec6ff",
-      "role": "target",
-      "x": 364,
-      "y": 100,
-      "width": 193,
-      "height": 76
+      "role": "target"
     },
     {
       "id": "demo:objective1",
@@ -34,11 +30,7 @@
       "label": "IO 01",
       "header": "IO 01",
       "headerColor": "#ade6d5",
-      "role": "objective1",
-      "x": 80,
-      "y": 268,
-      "width": 200,
-      "height": 56
+      "role": "objective1"
     },
     {
       "id": "demo:obstacle",
@@ -53,11 +45,7 @@
       "label": "OBS 01",
       "header": "OBS 01",
       "headerColor": "#ffb5b5",
-      "role": "obstacle",
-      "x": 316,
-      "y": 268,
-      "width": 275,
-      "height": 56
+      "role": "obstacle"
     },
     {
       "id": "demo:objective2",
@@ -72,11 +60,7 @@
       "label": "IO 02",
       "header": "IO 02",
       "headerColor": "#ade6d5",
-      "role": "objective2",
-      "x": 627,
-      "y": 268,
-      "width": 214,
-      "height": 56
+      "role": "objective2"
     },
     {
       "id": "demo:base",
@@ -91,11 +75,7 @@
       "label": "IO 03",
       "header": "IO 03",
       "headerColor": "#ade6d5",
-      "role": "base",
-      "x": 346.5,
-      "y": 416,
-      "width": 221,
-      "height": 76
+      "role": "base"
     }
   ],
   "edges": [
