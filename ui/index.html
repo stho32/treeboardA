@@ -32,9 +32,29 @@
  </div>
  <div id="ansichtsoptionen"></div>
  <button type="button" id="druckansicht" title="Sichtbares Diagramm drucken">Drucken</button>
- <button type="button" id="adresse" title="Lokale API-Adresse kopieren">API kopieren</button>
+ <button type="button" id="freigabe" aria-label="LAN-Freigabe" title="LAN-Freigabe" aria-haspopup="dialog" aria-controls="lan">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>
+  <span>LAN-Freigabe</span>
+ </button>
+ <button type="button" id="adresse" title="API-Adresse kopieren">API kopieren</button>
  <a href="/api/docs" target="_blank" rel="noopener">Doku</a>
 </div>
+<output class="leiste" id="verbindung" hidden>Verbindung unterbrochen</output>
+<dialog id="lan" aria-labelledby="lanTitel">
+ <h2 id="lanTitel">LAN-Freigabe</h2>
+ <p>Alle Geräte im gewählten Netz können das Board bearbeiten, Lagebilder anlegen und die Freigabe beenden. Änderungen und Vorschauen erscheinen auf allen Geräten live.</p>
+ <div id="lanAus" hidden>
+  <label>Netzwerk<select id="netzwerk"></select></label>
+  <button type="button" id="freigeben" disabled>Freigeben</button>
+ </div>
+ <div id="lanAktiv" hidden>
+  <label>LAN-Link<input id="lanLink" type="url" readonly></label>
+  <button type="button" id="linkKopieren">Link kopieren</button>
+  <button type="button" id="lanBeenden">Freigabe beenden</button>
+ </div>
+ <div id="lanFehler" role="alert"></div>
+ <div class="abschluss"><button type="button" id="lanZu">Schließen</button></div>
+</dialog>
 <dialog id="ebenen" aria-labelledby="detailtitel">
  <h2 id="detailtitel">Lagebild</h2>
  <div id="ebeneninhalt"></div>

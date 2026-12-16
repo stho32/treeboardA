@@ -2,20 +2,31 @@
 "use strict";
 import {resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {parseArgs} from "node:util";
 import {oeffne} from "../server/datei.mjs";
 import {starte} from "../server/http.mjs";
 
 try {
-    const argumente = process.argv.slice(2);
-    const pfade = argumente.filter(wert=>wert!=="--no-browser");
+    const {values,positionals:pfade} = parseArgs({allowPositionals:true,options:{
+        "no-browser":{type:"boolean"},lan:{type:"string"}
+    }});
     if (pfade.length!==1 || !pfade[0] || pfade[0].startsWith("--"))
-        throw Error('Aufruf: treeboard "Datei.json" [--no-browser]');
-    const url = await starte(oeffne(resolve(pfade[0])),Number(process.env.TREEBOARD_PORT || 0));
+        throw Error('Aufruf: treeboard "Datei.json" [--no-browser] [--lan IPv4-Adresse]');
+    const url = await starte(oeffneBoard(pfade[0]),Number(process.env.TREEBOARD_PORT || 0),values.lan);
     console.log(url);
-    if (!argumente.includes("--no-browser")) zeige(url);
+    if (values.lan) console.log(`LAN (lesen und bearbeiten): http://${values.lan}:${new URL(url).port}`);
+    if (!values["no-browser"]) zeige(url);
 } catch (fehler) {
-    console.error("Treeboard: Datei konnte nicht geöffnet werden.",fehler.message);
+    console.error("Treeboard:",fehler.message);
     process.exitCode = 1;
+}
+
+function oeffneBoard(pfad) {
+    try {
+        return oeffne(resolve(pfad));
+    } catch (fehler) {
+        throw Error("Datei konnte nicht geöffnet werden. "+fehler.message);
+    }
 }
 
 function zeige(url) {

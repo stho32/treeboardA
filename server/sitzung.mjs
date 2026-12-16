@@ -10,6 +10,7 @@ export function sitzung(datei) {
 
     function verbinde(antwort) {
         antwort.writeHead(200,{"Content-Type":"text/event-stream","Cache-Control":"no-cache"});
+        if (antwort.req.method==="HEAD") return antwort.end();
         empfaenger.add(antwort);
         antwort.on("close",()=>empfaenger.delete(antwort));
         antwort.write(nachricht());

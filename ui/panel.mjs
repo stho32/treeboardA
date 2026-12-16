@@ -1,6 +1,7 @@
 "use strict";
 import {auswertung,kategorien,offen,schwere,statusnamen,skalen} from "./board/ebenen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
+import {neueId} from "./browser.mjs";
 
 const feld = id=>document.getElementById(id);
 const aktiv = new Set();
@@ -257,7 +258,7 @@ function erstesLagebild(board) {
     let scale = "schulnoten";
     auswahl("skala","Skala",Object.entries(namen),scale,wert=>{scale = wert;});
     speichertaste("anlegen","Lagebild anlegen",board.revision,()=>({
-        op:"addAssessment",id:crypto.randomUUID(),date:tagDomElement.value,scale,entries:[]
+        op:"addAssessment",id:neueId(),date:tagDomElement.value,scale,entries:[]
     }));
 }
 

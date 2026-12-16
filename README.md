@@ -13,6 +13,22 @@ npm start -- MeinBoard.json
 
 Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt die Adresse aus. Mit `node bin/treeboard.mjs MeinBoard.json --no-browser` startet er ohne Browserfenster. `TREEBOARD_PORT` legt optional den Port fest. `Strg+C` beendet den Server.
 
+## Im LAN freigeben
+
+1. Auf dem Rechner, auf dem Treeboard läuft, im **Hauptmenü → LAN-Freigabe** das Netzwerk auswählen und **Freigeben** anklicken. Im Editor öffnet das Teilen-Symbol denselben Dialog.
+2. **Link kopieren** und auf dem zweiten Rechner öffnen. Alle Geräte im gewählten IPv4-Subnetz haben dieselben Rechte wie der lokale Rechner. Änderungen und Vorschauen erscheinen auf beiden Rechnern live.
+3. **Freigabe beenden** trennt die LAN-Verbindungen. Das geht von beiden Rechnern aus. Die lokale Sitzung läuft weiter.
+
+Die Datei liegt weiterhin auf dem Rechner, auf dem Treeboard läuft.
+
+Die Freigabe gilt für den laufenden Prozess. Für einen Neustart mit derselben Adresse die private IPv4-Adresse des Rechners und den Port angeben, zum Beispiel:
+
+```sh
+TREEBOARD_PORT=53931 npm start -- MeinBoard.json --lan 192.168.178.65 --no-browser
+```
+
+Treeboard gibt die lokale Adresse und den LAN-Link aus. Ohne `--lan` startet es nur lokal. [Schnittstelle zur LAN-Freigabe](Dokumentation/API.md#lan-freigabe)
+
 ## Beispiele
 
 Die Beispiele sind bearbeitbar. Für eigene Änderungen am besten zuerst die gewünschte JSON-Datei kopieren.
@@ -72,4 +88,4 @@ npm run test:browser
 npm run test:abnahme
 ```
 
-Die beiden Browserläufe verwenden Playwright mit installiertem Google Chrome. Ein separater Build ist nicht erforderlich.
+Die Browserläufe verwenden Playwright mit installiertem Google Chrome. Ein separater Build ist nicht erforderlich. Der zusätzliche Test `npm run test:lan -- 192.168.178.65` gibt ein temporäres Testboard auf einem freien Port frei. Die Beispieladresse durch die private IPv4-Adresse des Testrechners ersetzen.

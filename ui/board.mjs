@@ -11,6 +11,8 @@ import {entferne} from "./gruppen.mjs";
 import {entwirf} from "./board/operationen.mjs";
 import {bindeDialoge,oeffne} from "./werkzeuge.mjs";
 import {bindeDruck} from "./druck.mjs";
+import {bindeFreigabe} from "./freigabe.mjs";
+import {neueId,kopiereAdresse} from "./browser.mjs";
 import {bindePanel,lageauswahl,zeigeEbenen,waehleRegister,waehleBewertung} from "./panel.mjs";
 
 const feld = id=>document.getElementById(id);
@@ -48,7 +50,7 @@ async function starte() {
     board = await antwort.json();
     document.title = feld("name").textContent = decodeURIComponent(antwort.headers.get("X-Board-Name"));
     feld("dateiname").textContent = document.title;
-    feld("status").textContent = "Gespeichert";
+    bindeFreigabe();
     bindeWerkzeuge();
     bindeEigenschaften();
     bindeAnsicht();
@@ -93,6 +95,7 @@ async function starte() {
         stelleAnsichtWiederHer(druckansicht);
     else oeffneAnsicht();
     window.addEventListener("hashchange",oeffneAnsicht);
+    feld("status").textContent = "Gespeichert";
 }
 
 function stelleAnsichtWiederHer(stand) {
@@ -483,7 +486,7 @@ function erweitereAuswahl(id) {
 
 function gruppiere(bilden) {
     const vorher = structuredClone(board);
-    if (bilden) board.groups.push({id:crypto.randomUUID(),nodeIds:markierung.slice(),label:"Gruppe"});
+    if (bilden) board.groups.push({id:neueId(),nodeIds:markierung.slice(),label:"Gruppe"});
     else board.groups = board.groups.filter(g=>!g.nodeIds.includes(auswahl));
     waehle(auswahl);
     merke(vorher);
@@ -546,7 +549,7 @@ function beginne(ereignis) {
     if (!hand && ["linie","stift"].includes(werkzeug)) {
         flaecheDomElement.setPointerCapture(ereignis.pointerId);
         const start = punkt(clientX,clientY);
-        const strich = {id:crypto.randomUUID(),stroke:"#39435a",points:[start,start]};
+        const strich = {id:neueId(),stroke:"#39435a",points:[start,start]};
         zug = {strich,vorher:structuredClone(board)};
         board.strokes.push(strich);
         return;
@@ -621,7 +624,7 @@ function beende(abbruch) {
 }
 
 function erstelle(shape) {
-    schliesseAb({op:"addNode",id:crypto.randomUUID(),shape,text:"Aussage"});
+    schliesseAb({op:"addNode",id:neueId(),shape,text:"Aussage"});
 }
 
 function verbinde(id) {
@@ -632,7 +635,7 @@ function verbinde(id) {
         return;
     }
     if (istErgaenzung(board.nodes.find(n=>n.id===id))) return;
-    const kante = {op:"addEdge",id:crypto.randomUUID(),from:quelle,to:id};
+    const kante = {op:"addEdge",id:neueId(),from:quelle,to:id};
     if (board.treeType==="prerequisiteTree" && board.nodes.find(n=>n.id===quelle)?.classId==="obstacle") kante.type = "line";
     schliesseAb(kante);
 }
@@ -763,13 +766,9 @@ function bindeZusammenarbeit() {
         wartend = JSON.parse(ereignis.data);
         verarbeiteWartendes();
     };
-    feld("adresse").onclick = async ()=>{
-        try {
-            await navigator.clipboard.writeText(location.origin+"/api");
-            feld("adresse").textContent = "Kopiert";
-            setTimeout(()=>{feld("adresse").textContent = "API kopieren";},1500);
-        } catch {window.prompt("API-Adresse",location.origin+"/api");}
-    };
+    strom.onopen = ()=>{feld("verbindung").hidden = true;};
+    strom.onerror = ()=>{feld("verbindung").hidden = false;};
+    feld("adresse").onclick = ()=>kopiereAdresse(feld("adresse"),location.origin+"/api");
     feld("annehmen").onclick = ()=>entscheide("apply");
     feld("verwerfen").onclick = ()=>entscheide("discard");
     feld("laden").onclick = ()=>entscheide("reload");

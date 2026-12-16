@@ -55,6 +55,18 @@ body:not(.betrachter) :is(#hauptmenue,#dateiname,#ansichtsoptionen,#ebenenleiste
 #api:popover-open a:hover,#querwahl:hover{background:#f0f2f8}
 #ansichtsoptionen #zoom{min-width:64px}
 #api a{color:#5545c9}
+#freigabe{gap:8px}
+#freigabe svg{width:19px;height:19px}
+body:not(.betrachter) :is(#freigabe) :is(span,kbd){display:none}
+#verbindung{left:18px;top:18px;color:#a7293d}
+body:not(.betrachter) #verbindung{top:auto;bottom:80px}
+#lan :is(input,select){width:75%;min-width:0}
+#lan button{display:inline-flex;padding:6px 12px}
+#lan :is(#freigeben,#linkKopieren){background:#5141c7;color:white}
+#lanBeenden,#lanFehler{color:#a7293d}
+#lanFehler:not(:empty){margin-top:12px}
+#lanAktiv,#lanAus{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#lan label{width:100%;margin:0 0 4px}
 #vorschau{bottom:76px;left:50%;transform:translateX(-50%);padding-left:16px;z-index:2;max-width:96vw}
 #annehmen,#gruppieren{background:#5545c9;color:white}
 #zeichnung .markiert>:first-child{stroke:#6653df;stroke-width:3}

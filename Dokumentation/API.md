@@ -1,4 +1,4 @@
-# Treeboard · Lokale HTTP-API
+# Treeboard · HTTP-API
 
 `npm start -- "Projektstart.json"` öffnet ein Board. „API kopieren“ liefert die Basisadresse inklusive `/api`. Jede Instanz bedient genau eine Datei. Kein Dateipfad im Request. Beispiele für Bash mit `curl`:
 
@@ -6,6 +6,20 @@
 API='http://127.0.0.1:PORT/api' # durch die kopierte Adresse ersetzen
 curl -sS "$API/board"
 ```
+
+## LAN-Freigabe
+
+Auf `127.0.0.1` lässt sich eine Freigabe pro Sitzung starten. Danach steht die vollständige API auch über die freigegebene Adresse zur Verfügung:
+
+```bash
+curl -sS "$API/lan"
+curl -sS -X PUT "$API/lan" --json '{"address":"192.168.178.65"}'
+curl -sS -X PUT "$API/lan" --json '{"address":null}'
+```
+
+`GET` zeigt den Stand, `PUT` mit einer angebotenen Adresse startet die Freigabe, `null` beendet sie samt Live-Verbindungen. Beide liefern `{url,interfaces}`: `url` ist der LAN-Link oder `null`, `interfaces` enthält die verfügbaren privaten IPv4-Adressen als `{name,address}`. Ein Wechsel erfordert vorheriges Beenden. HTTP 400: ungeeignete Adresse. HTTP 409: laufende Freigabe, laufender Wechsel oder belegter LAN-Port.
+
+Beide Adressen nutzen dieselbe Datei, Revision und Vorschau. `GET /api/board` meldet auf beiden `X-Board-Access: write`. Über `/api/events` erscheinen Änderungen und Vorschauen auf allen verbundenen Geräten. Browseranfragen müssen von der jeweils aufgerufenen Adresse stammen. Die Freigabe selbst ändert weder Board-Datei noch Revision. Auch über die LAN-Adresse lässt sie sich beenden.
 
 ## Informationsebenen
 

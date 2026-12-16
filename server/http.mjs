@@ -5,17 +5,34 @@ import {readFileSync} from "node:fs";
 import {begutachte} from "../layout/review.mjs";
 import {masse} from "../layout/schrift.mjs";
 import {sitzung} from "./sitzung.mjs";
+import {lanFreigabe} from "./lan.mjs";
 import {validiere} from "./datei.mjs";
 import {mitWegen} from "../layout/wege.mjs";
 import {drucklayout} from "../layout/druck.mjs";
 import {vorlagen} from "../board/vorlagen.mjs";
 import {aktivesProfil} from "../board/profile.mjs";
 
-export async function starte(datei,port=0) {
+export async function starte(datei,port=0,lanAdresse) {
     const gemeinsam = sitzung(datei);
-    const server = createServer(async (anfrage,antwort)=>{
+    const server = createServer(empfange);
+    server.listen(port,"127.0.0.1");
+    await once(server,"listening");
+    const lokalerPort = server.address().port;
+    const lan = lanFreigabe(lokalerPort,empfange);
+    if (lanAdresse!==undefined) {
         try {
-            await beantworte(anfrage,antwort,gemeinsam,server.address().port);
+            await lan.starte(lanAdresse);
+        } catch (fehler) {
+            server.close();
+            server.closeAllConnections();
+            throw fehler;
+        }
+    }
+    return `http://127.0.0.1:${lokalerPort}`;
+
+    async function empfange(anfrage,antwort) {
+        try {
+            await beantworte(anfrage,antwort,gemeinsam,lan);
         } catch (fehler) {
             let status = fehler.status || 400;
             let error = fehler.message;
@@ -25,29 +42,42 @@ export async function starte(datei,port=0) {
             }
             sende(antwort,status,{error,revision:datei.lesen().revision,issues:fehler.issues});
         }
-    });
-    server.listen(port,"127.0.0.1");
-    await once(server,"listening");
-    return `http://127.0.0.1:${server.address().port}`;
+    }
 }
 
-async function beantworte(anfrage,antwort,datei,port) {
-    const host = `127.0.0.1:${port}`;
-    const {method,url,headers} = anfrage;
+async function beantworte(anfrage,antwort,datei,lan) {
+    const {method,url,headers,socket} = anfrage;
+    const host = `${socket.localAddress}:${socket.localPort}`;
     antwort.setHeader("Cache-Control","no-store");
     antwort.setHeader("Content-Security-Policy","default-src 'self'; frame-ancestors 'none'; object-src 'none'");
+    antwort.setHeader("Cross-Origin-Resource-Policy","same-origin");
+    antwort.setHeader("X-Content-Type-Options","nosniff");
     if (headers.host!==host || (headers.origin && headers.origin!==`http://${host}`))
-        return sende(antwort,403,{error:"Nur lokaler Zugriff."});
-    if (method==="GET") return liefere(url,antwort,datei);
+        return sende(antwort,403,{error:"Unzulässiger Host oder Ursprung."});
+    if (method==="GET" || method==="HEAD") {
+        if (url==="/api/lan") return sende(antwort,200,lan.status());
+        return liefere(url,antwort,datei);
+    }
+    return bearbeite(anfrage,antwort,datei,lan);
+}
+
+async function bearbeite(anfrage,antwort,datei,lan) {
+    const {method,url,headers} = anfrage;
+    const freigeben = method==="PUT" && url==="/api/lan";
     const speichern = method==="PUT" && url==="/api/board";
     const pruefen = method==="POST" && url==="/api/review";
     const aendern = method==="POST" && url==="/api/changes";
     const laden = method==="POST" && url==="/api/reload";
     const drucken = method==="POST" && url==="/api/print-layout";
-    if (!speichern && !pruefen && !aendern && !laden && !drucken) return sende(antwort,404,{error:"Unbekannte Operation."});
+    if (!freigeben && !speichern && !pruefen && !aendern && !laden && !drucken) return sende(antwort,404,{error:"Unbekannte Operation."});
     if (headers["content-type"]?.split(";")[0]!=="application/json")
         return sende(antwort,415,{error:"JSON erwartet."});
     const daten = await liesJson(anfrage);
+    if (freigeben) {
+        if (daten?.address===null) lan.beende(antwort);
+        else await lan.starte(daten?.address);
+        return sende(antwort,200,lan.status());
+    }
     if (drucken) return sende(antwort,200,drucklayout(datei.lesen(),daten));
     if (pruefen) return sende(antwort,200,bericht(daten));
     if (aendern) return sende(antwort,200,datei.aendern(daten));
@@ -76,6 +106,7 @@ function liefere(url,antwort,datei) {
     }
     if (url==="/api/board") {
         antwort.setHeader("X-Board-Name",encodeURIComponent(datei.name));
+        antwort.setHeader("X-Board-Access","write");
         return sende(antwort,200,datei.lesen());
     }
     const dateien = new Map([
@@ -83,8 +114,10 @@ function liefere(url,antwort,datei) {
         ["/board.css",["ui/board.css","text/css"]],
         ["/favicon.ico",["ui/favicon.svg","image/svg+xml"]],
         ["/board.mjs",["ui/board.mjs","text/javascript"]],
+        ["/browser.mjs",["ui/browser.mjs","text/javascript"]],
         ["/ebenen.mjs",["board/ebenen.mjs","text/javascript"]],
         ["/panel.mjs",["ui/panel.mjs","text/javascript"]],
+        ["/freigabe.mjs",["ui/freigabe.mjs","text/javascript"]],
         ["/api/docs",["Dokumentation/API.md","text/plain"]],
         ["/gruppen.mjs",["board/gruppen.mjs","text/javascript"]],
         ["/zusaetze.mjs",["board/zusaetze.mjs","text/javascript"]],

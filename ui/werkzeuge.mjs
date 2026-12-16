@@ -4,6 +4,7 @@ import {istNetz,profil} from "./board/profile.mjs";
 import {naechsteNummer,standardklassen} from "./board/klassen.mjs";
 import {abstaende,vorschlagGruppen} from "./layout/baum.mjs";
 import {drucken} from "./druck.mjs";
+import {neueId} from "./browser.mjs";
 
 const feld = id=>document.getElementById(id);
 let kontext;
@@ -187,13 +188,13 @@ function anmerkung(id) {
     dialog("Anmerkung",daten=>{
         const operations = [];
         if (daten.neu) {
-            daten.footnoteId = crypto.randomUUID();
+            daten.footnoteId = neueId();
             operations.push({op:"addFootnote",id:daten.footnoteId,text:daten.neu});
         }
         delete daten.neu;
         let op = "addAnnotation";
         if (alt) op = "update";
-        operations.push({op,id:id || crypto.randomUUID(),targetId,...daten});
+        operations.push({op,id:id || neueId(),targetId,...daten});
         sende(operations);
     });
     for (const a of board.annotations || []) {
@@ -246,7 +247,7 @@ function logik(id) {
     dialog("Logische Pfeilgruppe",({operator})=>{
         let op = "addLogicGroup";
         if (gruppe) op = "update";
-        sende([{op,id:gruppe?.id || crypto.randomUUID(),operator,edgeIds:gruppe?.edgeIds || auswahl}]);
+        sende([{op,id:gruppe?.id || neueId(),operator,edgeIds:gruppe?.edgeIds || auswahl}]);
     });
     hinweis("Mit Umschalt + Klick mindestens zwei Pfeile zum selben Ziel auswählen.");
     zeile("operator","Verknüpfung",gruppe?.operator,[["and","UND"],["or","ODER"]]);
@@ -292,7 +293,7 @@ function spannung(id) {
         const edgeIds = board.edges.filter((k,i)=>daten["p"+i]).map(k=>k.id);
         let op = "addTensionGroup";
         if (board.tensionGroups?.some(g=>g.id===id)) op = "update";
-        sende([{op,id:id || crypto.randomUUID(),strength:daten.strength,nodeIds,edgeIds}]);
+        sende([{op,id:id || neueId(),strength:daten.strength,nodeIds,edgeIds}]);
     });
     zeile("","Gruppe",id || "",[["","Neue Gruppe"],...gruppen.map(g=>[g.id,g.id])]).onchange = e=>spannung(e.target.value);
     zeile("strength","Bindung",gruppe?.strength || "medium",[["weak","Schwach"],["medium","Mittel"],["strong","Stark"]]);
