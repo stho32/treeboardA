@@ -13,6 +13,7 @@ import {entwirf} from "./board/operationen.mjs";
 import {bindeDialoge,oeffne} from "./werkzeuge.mjs";
 import {bindeDruck} from "./druck.mjs";
 import {bindeFreigabe} from "./freigabe.mjs";
+import {bindeMinimap} from "./minimap.mjs";
 import {bindeEditmodus,knotenaktion} from "./edit.mjs";
 import {neueId,kopiereAdresse} from "./browser.mjs";
 import {bindePanel,bindeSuche,aktualisiereSuche,ebenenansicht,zeigeEbenen,waehleRegister,waehleBewertung,speichereBewertung} from "./panel.mjs";
@@ -23,6 +24,7 @@ const eigenschaftenDomElement = document.querySelector("aside");
 const verlauf = [];
 const wiederholen = [];
 const ansicht = {x:0,y:0,zoom:1};
+const minimap = bindeMinimap(ansicht,zentrierePunkt);
 let board;
 let auswahl;
 let werkzeug = "wahl";
@@ -185,9 +187,13 @@ function zentriereTastaturfokus(ereignis) {
 function zentriereKnoten(id) {
     const box = sichtbar.nodes.find(n=>n.id===id);
     if (!box) return;
-    ansicht.x = innerWidth/2-(box.x+box.width/2)*ansicht.zoom;
-    ansicht.y = innerHeight/2-(box.y+box.height/2)*ansicht.zoom;
-    zeigeAnsicht({fokusfahrt:true});
+    zentrierePunkt({x:box.x+box.width/2,y:box.y+box.height/2},true);
+}
+
+function zentrierePunkt({x,y},fokusfahrt=false) {
+    ansicht.x = innerWidth/2-x*ansicht.zoom;
+    ansicht.y = innerHeight/2-y*ansicht.zoom;
+    zeigeAnsicht({fokusfahrt});
 }
 
 function fokussiereZiel(id) {
@@ -457,6 +463,7 @@ function aktualisiere() {
     feld("alleAuf").hidden = !eingeklappt.size;
     const fokus = document.querySelector("#zeichnung [data-knoten]:focus")?.dataset.id;
     const anzahl = zeichne(sichtbar,auswahl);
+    minimap.zeichne();
     if (bisherigerModus!==sichtbar.bewerten) bewertungsauswahl.clear();
     zeigeBewertungsauswahl();
     if (!sichtbar.bewerten) feld("notenFehler").hidden = true;
@@ -1177,6 +1184,7 @@ function zeigeAnsicht({fokusfahrt=false}={}) {
     feld("zeichnung").setAttribute("transform",transformation);
     feld("raster").setAttribute("patternTransform",transformation);
     feld("zoom").textContent = Math.round(zoom*100)+" %";
+    minimap.zeigeAusschnitt();
 }
 
 starte().catch(fehler=>{feld("status").textContent = fehler.message;});

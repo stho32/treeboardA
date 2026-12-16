@@ -70,6 +70,65 @@ async function post(weg,daten) {
     return inhalt;
 }
 
+async function minimap() {
+    await starte("Minimap");
+    const bild = await post("changes",{baseRevision:0,operations:[
+        ...softwarequalitaet(),
+        {op:"addNode",id:"idee",classId:"solution",text:"Konkreter Vorschlag"},
+        {op:"addEdge",id:"bezug",from:"idee",to:"NC #205"},
+        {op:"addNode",id:"schritt",classId:"solution",text:"Nächster Schritt"},
+        {op:"addEdge",id:"zumVorschlag",from:"schritt",to:"idee"},
+        {op:"setCheck",targetId:"schritt",status:"discuss"},
+        {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",entries:[{targetId:"schritt",value:1}]}
+    ]});
+    await seite.goto(url+"/#pruefmodus");
+    const karte = seite.locator("#minimap");
+    const fenster = karte.locator("#ausschnitt");
+    const kaestchen = karte.locator("#minibild [data-box]");
+    await karte.waitFor({timeout:3000});
+    assert.equal(await kaestchen.count(),bild.nodes.length);
+    const schritt = seite.locator("#zeichnung [data-id=schritt]");
+    const farbe = ()=>karte.locator("[data-box=schritt]").getAttribute("fill");
+    const gelb = await farbe();
+    assert.equal(gelb,await schritt.locator(":first-child").first().getAttribute("fill"));
+    const mitte = async element=>{
+        const {x,y,width,height} = await element.boundingBox();
+        return {x:x+width/2,y:y+height/2};
+    };
+    const ziel = await mitte(karte.locator("[data-box=schritt]"));
+    await seite.mouse.click(ziel.x,ziel.y);
+    await erwarteBoxInMitte(schritt);
+    const ampel = ()=>schritt.evaluate(knoten=>getComputedStyle(knoten.firstElementChild).fill);
+    const vorFokus = await ampel();
+    await schritt.hover();
+    assert.equal(await ampel(),vorFokus,"Der Mausfokus darf die gelbe Prüffarbe nicht überdecken.");
+    const start = await mitte(fenster);
+    const vorher = await schritt.boundingBox();
+    await seite.mouse.move(start.x,start.y);
+    await seite.mouse.down();
+    await seite.mouse.move(start.x-12,start.y,{steps:4});
+    await seite.mouse.up();
+    assert((await schritt.boundingBox()).x>vorher.x+20);
+    assert((await mitte(fenster)).x<start.x);
+    const breite = (await fenster.boundingBox()).width;
+    await menueaktion("#groesser");
+    assert((await fenster.boundingBox()).width<breite);
+    await menueaktion("#ebenenleiste input");
+    assert.notEqual(await farbe(),gelb);
+    await menueaktion("#minimapWahl");
+    assert(!await karte.isVisible());
+    await menueaktion("#alleZu");
+    await menueaktion("#minimapWahl");
+    assert.equal(await kaestchen.count(),1);
+    await menueaktion("#alleAuf");
+    assert.equal(await kaestchen.count(),bild.nodes.length);
+    await druckansicht();
+    assert(!await karte.isVisible());
+    await seite.click("#zurueckZumBoard");
+    assert(await karte.isVisible());
+    assert.equal(lesen().revision,bild.revision);
+}
+
 async function zeichnungNachNeustart() {
     const name = "Automatische Zeichnung";
     await starte(name);
@@ -1641,6 +1700,7 @@ async function baumprofile() {
 }
 
 try {
+    await minimap();
     await mehrfachauswahl();
     await pruefmodus();
     await baumnavigation();

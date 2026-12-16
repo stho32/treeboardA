@@ -76,6 +76,7 @@ Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Tex
 ## Bedienung
 
 - **Betrachten:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.
+- **Minimap:** Ist die Zeichnung bei 100 % größer als das Fenster, erscheint unten rechts eine Übersicht. Klicke darin auf das gewünschte Ziel oder ziehe den violetten Ausschnitt. Der Zoom bleibt erhalten. Die Karte folgt Faltungen, Änderungen und Ebenenfarben. Im Menü kannst du sie für diese Ansicht ein- oder ausschalten.
 - **Knoten suchen:** Strg+F (Mac: Cmd+F) öffnet die Suche. Sie ist auch im Hauptmenü und im Editor über die Lupe erreichbar. ID, Kennung oder Text eingeben, etwa `NC #205`, `nc205` oder `psychologische Sicherheit`. Treffer anklicken oder mit den Pfeiltasten auswählen und mit Enter bestätigen. Treeboard öffnet bei Bedarf den Ast und zentriert den Knoten. Esc bricht die Suche ab.
 - **Lagebild (nur Goal Tree):** Mit dem Stift im Menü den Stichtag festlegen und „Lagebild“ einschalten. Mit den Pfeiltasten einen Knoten auswählen und `1` bis `6` drücken. Treeboard speichert die Schulnote sofort und behält den Fokus am Knoten. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
 - **Prüfmodus:** In allen Baumtypen im Hauptmenü oder über `/#pruefmodus` öffnen. `1` markiert einen Knoten als geprüft, `2` zur Klärung mit der KI und `3` als ungeprüft.

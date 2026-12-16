@@ -120,6 +120,7 @@ function liefere(url,antwort,datei) {
         ["/favicon.ico",["ui/favicon.svg","image/svg+xml"]],
         ["/board.mjs",["ui/board.mjs","text/javascript"]],
         ["/edit.mjs",["ui/edit.mjs","text/javascript"]],
+        ["/minimap.mjs",["ui/minimap.mjs","text/javascript"]],
         ["/browser.mjs",["ui/browser.mjs","text/javascript"]],
         ["/ebenen.mjs",["board/ebenen.mjs","text/javascript"]],
         ["/panel.mjs",["ui/panel.mjs","text/javascript"]],

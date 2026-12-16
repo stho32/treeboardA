@@ -16,6 +16,13 @@
  <rect width="100%" height="100%" fill="url(#raster)"/>
  <g id="zeichnung"></g>
 </svg>
+<div id="uebersicht" class="leiste" hidden>
+ <svg id="minimap" aria-label="Minimap">
+  <title>Klicken zum Zentrieren · Ausschnitt ziehen zum Verschieben</title>
+  <g id="minibild"></g>
+  <rect id="ausschnitt"/>
+ </svg>
+</div>
 <header class="leiste">
  <img class="logo" src="/favicon.ico" alt="Treeboard">
  <div><strong id="name">Treeboard</strong><strong id="editTitel">Edit-Modus</strong><small id="status" role="status">Laden …</small></div>
@@ -142,7 +149,8 @@
  <button type="button" id="alleZu" hidden>Alles einklappen</button>
  <button type="button" id="weiter" hidden>Nächste Ebene</button>
  <button type="button" id="alleAuf" hidden>Alle ausklappen</button>
- <label id="querwahl" hidden title="Querverbindungen anzeigen und aufwärts ausrichten"><input type="checkbox" id="quer" checked> Querverbindungen</label>
+  <label id="querwahl" hidden title="Querverbindungen anzeigen und aufwärts ausrichten"><input type="checkbox" id="quer" checked> Querverbindungen</label>
+  <label id="kartenwahl" title="Übersicht · Klicken zum Zentrieren, Ausschnitt ziehen zum Verschieben"><input type="checkbox" id="minimapWahl"> Minimap</label>
  <button type="button" id="bildschirm">Nur lesen</button>
 </div>
 <dialog id="dialog">
