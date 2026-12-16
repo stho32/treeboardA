@@ -53,9 +53,10 @@ function verschiebeBisFrei(board,teilbaum,kante,erlaubt,ausgang) {
     for (const y of new Set(hoehen)) {
         verschiebe(y-start);
         if (teilbaum.some(n=>hindernisse.some(k=>ueberdeckt(n,k)))) continue;
-        const a = {...kante.via[0],y:y-18};
-        const b = {...kante.via.at(-1),y:ziel.y+ziel.height+18};
-        if (faelltAbschnitt(umgehe(a,b,alle,true))) continue;
+        const a = auslauf({...kante.via[0],y:kante.via[0].y+(y-start)},-1,alle);
+        const b = auslauf(kante.via.at(-1),1,alle);
+        // Für eine Probehöhe lohnt sich die Suche nach einem rückläufigen Ersatzweg nicht.
+        if (a.y<b.y || !sucheWeg(a,b,alle,true).length) continue;
         const bild = mitWegen(board);
         if (bild.edges.some(k=>ruecklauf(k) && !erlaubt.has(k.id))) continue;
         if (bild.edges.every(k=>bogenFrei(k,alle.filter(n=>n.id!==k.from && n.id!==k.to)))) return bild;
@@ -535,14 +536,20 @@ function rand(box,zentrum,richtung) {
 }
 
 function umgehe(start,ziel,andere,aufwaerts=false) {
+    const weg = sucheWeg(start,ziel,andere,aufwaerts);
+    if (weg.length) return weg;
+    if (aufwaerts) return umgehe(start,ziel,andere);
+    return [start,ziel];
+}
+
+function sucheWeg(start,ziel,andere,aufwaerts) {
     if (!andere.some(box=>schneidetBox(start,ziel,erweitere(box,5)))) return [start,ziel];
     for (const abstand of [12,2]) {
         const hindernisse = andere.map(box=>erweitere(box,abstand));
         const weg = kuerzesterWeg(start,ziel,hindernisse,aufwaerts);
         if (weg.length) return weg;
     }
-    if (aufwaerts) return umgehe(start,ziel,andere);
-    return [start,ziel];
+    return [];
 }
 
 function erweitere(box,abstand) {
@@ -555,13 +562,13 @@ function ecken(box) {
 }
 
 function kuerzesterWeg(start,ziel,hindernisse,aufwaerts) {
+    if (aufwaerts) hindernisse = hindernisse.filter(box=>box.y<=start.y && box.y+box.height>=ziel.y);
     const offen = new Set([start,ziel]);
     const entdeckt = new Set();
     const kosten = new Map([[start,0]]);
     const vorher = new Map();
     while (offen.size) {
-        const schaetzung = p=>kosten.get(p)+Math.hypot(p.x-ziel.x,p.y-ziel.y);
-        const punkt = [...offen].filter(p=>kosten.has(p)).sort((a,b)=>schaetzung(a)-schaetzung(b))[0];
+        const punkt = kuerzesteSchaetzung(offen,kosten,ziel);
         if (!punkt) break;
         if (punkt===ziel) return rekonstruiere(ziel,vorher);
         offen.delete(punkt);
@@ -569,18 +576,33 @@ function kuerzesterWeg(start,ziel,hindernisse,aufwaerts) {
             if (aufwaerts && (naechster.y>punkt.y || naechster.y<ziel.y)) continue;
             const laenge = kosten.get(punkt)+Math.hypot(naechster.x-punkt.x,naechster.y-punkt.y);
             if (kosten.get(naechster)<=laenge) continue;
-            const treffer = hindernisse.filter(box=>schneidetBox(punkt,naechster,box));
-            for (const box of treffer) {
+            let blockiert = false;
+            for (const box of hindernisse) {
+                if (!schneidetBox(punkt,naechster,box)) continue;
+                blockiert = true;
                 if (entdeckt.has(box)) continue;
                 entdeckt.add(box);
                 for (const ecke of ecken(box)) offen.add(ecke);
             }
-            if (treffer.length) continue;
+            if (blockiert) continue;
             kosten.set(naechster,laenge);
             vorher.set(naechster,punkt);
         }
     }
     return [];
+}
+
+function kuerzesteSchaetzung(offen,kosten,ziel) {
+    let auswahl;
+    let minimum = Infinity;
+    for (const punkt of offen) {
+        if (!kosten.has(punkt)) continue;
+        const laenge = kosten.get(punkt)+Math.hypot(punkt.x-ziel.x,punkt.y-ziel.y);
+        if (laenge>=minimum) continue;
+        minimum = laenge;
+        auswahl = punkt;
+    }
+    return auswahl;
 }
 
 function rekonstruiere(ziel,vorher) {

@@ -133,21 +133,14 @@ function pruefeHindernis({kante,strecken},box,issues) {
 
 // Schnitt der Parameterintervalle beider Achsen auf der Strecke von a bis b.
 export function schneidetBox(a,b,box) {
-    let start = 0;
-    let ende = 1;
-    for (const [achse,laenge] of [["x",box.width],["y",box.height]]) {
-        const delta = b[achse]-a[achse];
-        const abstand = box[achse]-a[achse];
-        if (!delta) {
-            if (abstand>0 || abstand+laenge<0) return false;
-            continue;
-        }
-        const links = abstand/delta;
-        const rechts = (abstand+laenge)/delta;
-        start = Math.max(start,Math.min(links,rechts));
-        ende = Math.min(ende,Math.max(links,rechts));
-    }
-    return start<=ende;
+    // Bei der Wegsuche liegen die meisten Boxen ganz außerhalb des Streckenrechtecks.
+    if (Math.max(a.x,b.x)<box.x || Math.min(a.x,b.x)>box.x+box.width ||
+        Math.max(a.y,b.y)<box.y || Math.min(a.y,b.y)>box.y+box.height) return false;
+    const dx = b.x-a.x,dy = b.y-a.y;
+    if (!dx || !dy) return true;
+    const links = (box.x-a.x)/dx,rechts = (box.x-a.x+box.width)/dx;
+    const oben = (box.y-a.y)/dy,unten = (box.y-a.y+box.height)/dy;
+    return Math.max(0,Math.min(links,rechts),Math.min(oben,unten))<=Math.min(1,Math.max(links,rechts),Math.max(oben,unten));
 }
 
 function pruefeKreuzung(a,b,issues) {

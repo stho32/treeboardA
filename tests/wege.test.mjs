@@ -33,6 +33,11 @@ test("S40: die Vorschau respektiert Fixierungen, Zyklen und das Original",()=>{
     assert(frei.nodes[0].y>ziel.y+ziel.height);
     assert.equal(quelle.y,0);
     assert(!mitWegen(frei).edges.some(ruecklauf));
+    const hindernis = {...quelle,id:"hindernis",y:220};
+    const eng = aufwaertslayout({...board,nodes:[quelle,ziel,hindernis]});
+    assert.equal(eng.nodes[0].y,frei.nodes[0].y,"Der kürzere Pfeilauslauf passt in die Lücke über der Quelle.");
+    assert.equal(pruefe(mitWegen(eng)).errors,0);
+    assert(!mitWegen(eng).edges.some(ruecklauf));
     quelle.fixed = true;
     assert.deepEqual(aufwaertslayout(board).nodes,board.nodes);
     quelle.fixed = false;

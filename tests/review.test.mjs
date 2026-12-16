@@ -1,11 +1,27 @@
 "use strict";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {pruefe, begutachte} from "../layout/review.mjs";
+import {pruefe, begutachte,schneidetBox} from "../layout/review.mjs";
 
 function box(id, x, y = 0) {
     return {id,x,y,width:100,height:40,level:1};
 }
+
+test("Pfeilwege: Berührung am Rand zählt in beiden Laufrichtungen, ein freier Korridor nicht",()=>{
+    const hindernis = box("mitte",10,10);
+    for (const [a,b,trifft] of [
+        [{x:0,y:20},{x:20,y:0},true],
+        [{x:0,y:19},{x:19,y:0},false],
+        [{x:10,y:30},{x:10,y:30},true],
+        [{x:0,y:50},{x:130,y:50},true],
+        [{x:110,y:5},{x:110,y:55},true],
+        [{x:111,y:5},{x:111,y:55},false],
+        [{x:12,y:49},{x:80,y:31},true]
+    ]) {
+        assert.equal(schneidetBox(a,b,hindernis),trifft);
+        assert.equal(schneidetBox(b,a,hindernis),trifft);
+    }
+});
 
 test("Überdeckung auflösen, feste Nachbarn und Eingabe schützen", () => {
     const board = {nodes:[{...box("a",0),fixed:true}, box("b",90), {...box("c",210),fixed:true}]};
