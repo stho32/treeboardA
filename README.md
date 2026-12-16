@@ -92,11 +92,11 @@ In allen vier Modi gilt dieselbe Steuerung. Mit `Pos1` beginnst du an der Wurzel
 | `←` / `→` | Zum vorherigen oder nächsten Geschwister. Am Rand der Geschwisterreihe bleibt der Fokus stehen. |
 | `↑` | Zum direkten Elternknoten. In einem Wirkungsnetz führt der Rückweg über die zuletzt besuchte Wirkung. |
 | `↓` | Zum ersten Kind. Ein geschlossener Ast öffnet sich dabei. Auf einem Blatt bleibt der Fokus stehen. |
-| `Ende` | Zur letzten sichtbaren Ergänzung, sonst zum letzten sichtbaren Knoten der Datei. |
+| `Ende` | Zur rechten Wurzel im Ergänzungsbereich, sonst zum letzten sichtbaren Knoten der Datei. |
 | Mittelklick | Nur den Fokus setzen. Ziehen mit der Mitteltaste verschiebt den Ausschnitt. |
 | Rechtsklick | Fokus setzen und Kontextmenü öffnen. Im Edit-Modus führt `Esc` aus dem Knotenmenü zum Knoten zurück. |
 
-Geschwister folgen ihrer sichtbaren Reihenfolge von links nach rechts, auch wenn sie in der Höhe versetzt sind. Bei „Ziel links“ zählt die Reihenfolge von oben nach unten. Querverbindungen ändern die Zugehörigkeit zum Ast nicht. Mehrere Wurzeln bilden eine eigene Reihe, ebenso Lösungen und Annotationen.
+Geschwister folgen ihrer sichtbaren Reihenfolge von links nach rechts, auch wenn sie in der Höhe versetzt sind. Bei „Ziel links“ zählt im Hauptbaum die Reihenfolge von oben nach unten. Querverbindungen ändern die Zugehörigkeit zum Ast nicht. Die Wurzeln der Ergänzungsbäume bilden eine eigene Reihe.
 
 ### Mehrere Knoten auswählen
 
@@ -144,7 +144,9 @@ Knoten anklicken oder mit den Pfeiltasten auswählen. Rechtsklick öffnet das Kn
 
 Du kannst den Vorschlag überschreiben oder das Nummernfeld für die automatische Vergabe leeren. Jede Nummer darf im gewählten Kreis nur einmal vorkommen, auch in eingeklappten Ästen. Neue NC-Nummern beginnen bei 100. Ältere kleinere Kennungen bleiben beim Bearbeiten erhalten.
 
-Im Goal Tree erzeugt das Plus am Ziel einen Erfolgsfaktor, darunter eine Bedingung. **Rechtsklick → Lösung hinzufügen** setzt eine Lösung unter die gestrichelte Linie und verbindet sie über einen gepunkteten Bezug. Lösungen zählen bei der Bewertung nicht als Kinder. Beim Löschen eines Astes entfällt eine Lösung erst mit ihrem letzten Bezug. Querverbindungen ziehen keine fremden Äste in die Löschung ein.
+Im Goal Tree erzeugt das Plus am Ziel einen Erfolgsfaktor, darunter eine Bedingung. **Rechtsklick → Lösung hinzufügen** setzt eine Lösung unter die gestrichelte Linie und verbindet sie über einen gepunkteten Bezug. Dieser Bezug zählt bei der Bewertung des Hauptbaums nicht als Kind.
+
+Unter der Linie erzeugt **Plus** oder `C` ein Kind derselben Klasse. Du kannst im Dialog zwischen Lösung und Annotation wechseln. So lässt sich eine Lösung in mehrere Teilvorschläge und diese wiederum in einzelne Schritte zerlegen. Ein geteilter Ergänzungsbaum bleibt beim Einklappen und Löschen erhalten, solange mindestens ein Bezug übrig ist. `Entf` direkt an einer Lösung entfernt ihren ganzen Ast. `Strg+Z` stellt ihn wieder her.
 
 ## Tests
 

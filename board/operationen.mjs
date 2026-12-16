@@ -3,12 +3,12 @@ import {formen} from "../layout/text.mjs";
 import {profil} from "./profile.mjs";
 import {autoLayout,baumdaten} from "./dokument.mjs";
 import {entferne} from "./gruppen.mjs";
-import {pruefeGruppen,istErgaenzung} from "../layout/platz.mjs";
+import {pruefeGruppen} from "../layout/platz.mjs";
 import {aktualisiereKennungen,klasse,nummernkreis,standardklassen,vergib} from "./klassen.mjs";
 import {erzeugeVorlage} from "./vorlagen.mjs";
 import {pruefeZusaetze,zusatz} from "./zusaetze.mjs";
 import {setzePruefstand} from "./ebenen.mjs";
-import {setzeAbstand} from "../layout/baum.mjs";
+import {ordneBezuegeZu,setzeAbstand} from "../layout/baum.mjs";
 
 export function entwirf(original,auftrag) {
     return autoLayout(entwurfsdaten(original,auftrag));
@@ -166,13 +166,4 @@ function aktualisiereKante(board,kante,werte) {
         if (!board.nodes.some(box=>box.id===id)) throw Error(`Endpunkt ${id} fehlt.`);
     }
     if (kante.role && !["primary","secondary","reference","feedback"].includes(kante.role)) throw Error("Unbekannte Kantenrolle.");
-}
-
-function ordneBezuegeZu(board) {
-    const zusatz = new Set(board.nodes.filter(istErgaenzung).map(n=>n.id));
-    for (const k of board.edges) {
-        if (zusatz.has(k.to)) throw Error("Bezüge führen von einer Ergänzung zum Hauptdiagramm.");
-        if (zusatz.has(k.from)) k.role = "reference";
-        else if (k.role==="reference") delete k.role;
-    }
 }

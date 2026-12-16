@@ -6,8 +6,78 @@ import {struktur} from "../layout/baum.mjs";
 import {drucklayout} from "../layout/druck.mjs";
 import {auswertung} from "../board/ebenen.mjs";
 import {gruppenrahmen} from "../layout/platz.mjs";
+import {pruefe} from "../layout/review.mjs";
+import {baumnavigation,kindAnfuegen} from "../board/ast.mjs";
+import {validiere} from "../server/datei.mjs";
 
 const leer = {nodes:[],edges:[],groups:[],strokes:[]};
+
+test("Eine mehrzeilige Lösung lässt Platz für breite Unterlösungen im Nachbarast",()=>{
+    const basis = entwirf({...leer,version:1,revision:0},{operations:[
+        {op:"addNode",id:"GOAL"},
+        {op:"addNode",id:"idee",classId:"solution",text:"Lösung"},
+        {op:"addNode",id:"links",classId:"solution",text:"Risiken"},
+        {op:"addNode",id:"rechts",classId:"solution",text:"Team"},
+        {op:"addNode",id:"schritt",classId:"solution",text:"Einzelgespräche mit mehreren Beteiligten"},
+        {op:"addEdge",id:"bezug",from:"idee",to:"GOAL"},
+        {op:"addEdge",id:"a",from:"links",to:"idee"},
+        {op:"addEdge",id:"b",from:"rechts",to:"idee"},
+        {op:"addEdge",id:"c",from:"schritt",to:"rechts"}
+    ]});
+    const neu = validiere(entwirf(basis,{operations:[
+        {op:"update",id:"links",text:"Zuerst\nalle\nSchritte\nfesthalten\nund\nauf\nRisiken\nprüfen"}
+    ]}));
+    const links = neu.nodes.find(n=>n.id==="links");
+    const schritt = neu.nodes.find(n=>n.id==="schritt");
+    assert(schritt.y>=links.y+links.height);
+    assert.deepEqual(neu.nodes[0],basis.nodes[0]);
+});
+
+test("Ergänzungsbäume haben einen eindeutigen Elternpfad und keine Rückwege",()=>{
+    const basis = entwirf(leer,{operations:[
+        {op:"addNode",id:"GOAL"},...["a","b","c"].map(id=>({op:"addNode",id,classId:"solution"})),
+        {op:"addEdge",id:"ba",from:"b",to:"a"}
+    ]});
+    for (const [from,to] of [["a","b"],["b","c"],["GOAL","a"],["b","GOAL"]]) {
+        const kante = {op:"addEdge",id:"falsch",from,to};
+        assert.throws(()=>entwirf(basis,{operations:[kante]}),/Ergänzung/);
+        assert.throws(()=>validiere({...basis,version:1,revision:0,edges:[...basis.edges,
+            {...basis.edges[0],id:"falsch",from,to}]}),/Ergänzung/);
+    }
+});
+
+for (const template of ["goalTree","futureRealityTree"]) {
+    test(`Eigener Unterbaum unter ${template}: Gruppen, Navigation, Druck und Reihenfolge`,()=>{
+        const basis = entwirf(leer,{operations:[{op:"insertTemplate",template,id:"t"}]});
+        const wurzel = basis.nodes[0].id;
+        const bild = entwirf(basis,{operations:[
+            ...["enkel","a","b","idee"].map(id=>({op:"addNode",id,classId:"solution",text:id})),
+            {op:"addNode",id:"frage",classId:"annotation",text:"Offene Frage"},
+            {op:"addEdge",id:"bezug",from:"idee",to:wurzel},
+            {op:"addEdge",id:"zwei",from:"b",to:"idee"},
+            {op:"addEdge",id:"eins",from:"a",to:"idee"},
+            {op:"addEdge",id:"tief",from:"enkel",to:"a"},
+            {op:"group",id:"g",nodeIds:["idee","frage"],label:"Dienstag"}
+        ]});
+        const tiefer = entwirf(bild,{operations:kindAnfuegen(bild,"frage",{id:"f",kantenId:"ff",text:"Details"})});
+        assert.equal(tiefer.nodes.at(-1).classId,"annotation");
+        assert.deepEqual(tiefer.nodes.slice(0,basis.nodes.length),basis.nodes);
+        assert.deepEqual(auswertung(tiefer).get(wurzel),auswertung(basis).get(wurzel));
+        const {gehe} = baumnavigation(tiefer);
+        assert.equal(gehe("idee","ArrowDown"),"b");
+        assert.equal(gehe("b","ArrowRight"),"a");
+        assert.equal(gehe("enkel","ArrowUp"),"a");
+        assert.equal(gehe("idee","ArrowRight"),"frage");
+        for (const board of [tiefer,drucklayout(tiefer,{mode:"layout"}).board]) {
+            const box = id=>board.nodes.find(n=>n.id===id);
+            assert(box("b").x<box("a").x);
+            assert(box("a").y>box("idee").y+box("idee").height);
+            assert(box("enkel").y>box("a").y+box("a").height);
+            assert(!pruefe(board).issues.some(i=>i.type==="overlap"));
+        }
+    });
+}
+
 test("S91: Auch zwischen zwei Gruppenmitgliedern darf keine fremde Box stehen",()=>{
     const bild = entwirf(leer,{operations:[
         ...["a","fremd","b"].map(id=>({op:"addNode",id,text:id})),

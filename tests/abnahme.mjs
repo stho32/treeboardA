@@ -1096,7 +1096,7 @@ async function editmodus() {
     assert.equal(vorher.edges.at(-1).to,kind.id);
     const trennlinie = Number(await seite.locator("#zeichnung .trennlinie").getAttribute("y1"));
     assert(await knoten(loesung.id).evaluate(g=>g.getBBox().y)>trennlinie);
-    assert.equal(await aktion(loesung.id,"kind").count(),0);
+    assert(await aktion(loesung.id,"kind").isVisible());
     await erwarteMitte(loesung.id);
     await druckansicht();
     assert(await seite.locator(`#seiten [data-knoten][data-id="${loesung.id}"]`).isVisible());
@@ -1362,6 +1362,41 @@ async function ergaenzungsbereich() {
     await seite.selectOption("#modus","layout");
     await pruefeBild(seite.locator("#seiten .papier").first());
     assert.deepEqual(lesen(),baumdaten(bild));
+    await seite.click("#zurueckZumBoard");
+    await menueaktion("#edit");
+    await seite.click('#zeichnung [data-aktion=kind][data-ziel=s]');
+    await seite.fill("#knotenText","Teilvorschlag");
+    await seite.press("#knotenText","Enter");
+    await gespeichert();
+    const teil = lesen().nodes.at(-1);
+    assert.equal(teil.classId,"solution");
+    assert.equal(lesen().edges.at(-1).to,"s");
+    await seite.keyboard.press("c");
+    await seite.fill("#knotenText","Einzelschritt");
+    await seite.press("#knotenText","Enter");
+    await gespeichert();
+    const tief = lesen().nodes.at(-1);
+    assert.equal(lesen().edges.at(-1).to,teil.id);
+    await menueaktion("#edit");
+    await seite.click('#zeichnung [data-knoten][data-id=s]');
+    const unterbau = seite.locator(`#zeichnung [data-id="${tief.id}"]`);
+    assert(!await unterbau.count());
+    await menueaktion("#alleZu");
+    await seite.keyboard.press("Control+f");
+    await seite.fill("#suchbegriff","Einzelschritt");
+    await seite.press("#suchbegriff","Enter");
+    assert.equal(await fokus(),tief.id);
+    await seite.keyboard.press("ArrowUp");
+    assert.equal(await fokus(),teil.id);
+    await menueaktion("#edit");
+    await seite.click('#zeichnung [data-knoten][data-id=s]');
+    await seite.keyboard.press("Delete");
+    await gespeichert();
+    assert(!lesen().nodes.some(n=>[teil.id,tief.id,"s"].includes(n.id)));
+    await seite.keyboard.press("Control+z");
+    await gespeichert();
+    await unterbau.waitFor();
+    assert.equal(lesen().edges.at(-1).from,tief.id);
 }
 
 async function halbiereNaechsteFokusfahrt() {

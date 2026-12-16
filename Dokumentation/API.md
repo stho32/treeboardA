@@ -65,7 +65,7 @@ Für `POST /api/changes` die aktuelle `baseRevision` und beispielsweise folgende
 - `notes`: `kind` ist `explanation`, `observation` oder `workshop`. `assessmentId` ist optional. Knoten oder Kanten als `targetId`. Notizen und Lagebilder über `update` ändern (`entries` als ganze Liste ersetzen). `remove` löscht nach ID. Verweise müssen am Ende der Transaktion gültig sein.
 - `findings`: Externe Prüfer liefern `criterion`, `question` und `severity` (`objection`, `question`, `suggestion`, `pass`), optional `counterexample`, `recommendation`, `proposal` (gestrichelter Vorschlag im Panel). Die geometrische Prüfung erzeugt keine fachlichen Befunde. `pass` startet mit `passed`, sonst `open`. Beispiel für eine Folgeoperation: `{"op":"reviewFinding","id":"frage-1","status":"rejected","reason":"Gegenbeispiel bestätigt"}`. Status: `open`, `clarifying`, `confirmed`, `rejected` (Begründung Pflicht), `fixed`, `recheck`, `passed`. Verlauf unter `history`. Als offen zählen alle außer `rejected`, `fixed` und `passed`. Die Abdeckung zählt jedes geprüfte Element einmal, Pfeile im Ast der Quelle.
 - `assessments`: höchstens ein Lagebild je Datei. `date` ist der Stichtag (ISO-Kalendertag). Für einen neuen Stand die Datei kopieren und dort den Stichtag ändern, z. B. `{"op":"update","id":"stand-dez","date":"2027-01-15"}`. Bei Altdaten mit mehreren Ständen je Kopie nur einen Eintrag und die dazugehörigen Notizen behalten.
-- **Schulnoten:** `scale` muss `"schulnoten"` sein. Andere Skalen werden auch beim Öffnen einer Datei abgewiesen. `value` ist eine JSON-Zahl von 1 (beste Note) bis 6 (schlechteste Note) in Zehntelschritten, z. B. `"value":2.3`. Fehlende Werte oder `null` bleiben unbewertet. Bewertbar sind Blätter der Haupthierarchie und mit `graded:true` gekennzeichnete innere Knoten.
+- **Schulnoten:** `scale` muss `"schulnoten"` sein. Andere Skalen werden auch beim Öffnen einer Datei abgewiesen. `value` ist eine JSON-Zahl von 1 (beste Note) bis 6 (schlechteste Note) in Zehntelschritten, z. B. `"value":2.3`. Fehlende Werte oder `null` bleiben unbewertet. Bewertbar sind Blätter und mit `graded:true` gekennzeichnete innere Knoten. Die Berechnung erfolgt für Hauptbaum und Ergänzungsbäume getrennt.
 - **Auswertung:** Die Note eines Astes ist der auf eine Nachkommastelle gerundete Durchschnitt der bewerteten Bedingungen. Der Lageindex ist `20 × (6 − ungerundeter Durchschnitt)`, auf ganze Punkte gerundet. Ab Note 3,5 ist eine Bewertung kritisch. Eine eigene Note am Elternknoten bestimmt dessen angezeigte Note und Lageindex.
 - **Mehrfachauswahl:** Die Oberfläche aktualisiert `entries` für alle ausgewählten Knoten in einer Operation und behält individuelle Begründungen, Belege und Wiedervorlagen. Die Taste `0` entfernt die eigene Note und beendet bei Eltern die manuelle Bewertung. `0` ist kein gültiger API-Wert für `value`.
 
@@ -129,6 +129,8 @@ IDs sind eindeutige Zeichenketten. Knoten vor referenzierenden Pfeilen und Grupp
 
 `solution` (Lösung, L) und `annotation` (Annotation, A) sind eigene Knotenklassen. Sie werden bei allen Diagrammtypen unter einer gestrichelten Trennlinie platziert. Jeder Bezug führt von der Ergänzung zu einem Knoten im Hauptdiagramm. Das Board setzt `role:"reference"` automatisch. `type:"arrow"` ist der Standard, `type:"line"` lässt die Pfeilspitze weg. Die gepunkteten Bezüge gehören weder zur Haupthierarchie noch zu den abschaltbaren Querverbindungen.
 
+Zwischen zwei Ergänzungen führt `addEdge` vom Kind (`from`) zum Elternknoten (`to`). Das Board setzt `role:"primary"` und ordnet die Kinder unter ihren Eltern in Pfeilreihenfolge an. Nur die Wurzel eines solchen Teilbaums darf direkte Bezüge zum Hauptdiagramm haben, auch mehrere. Kreise, mehrere Eltern und Pfeile aus dem Hauptdiagramm zu einer Ergänzung werden abgewiesen.
+
 Beispiel für `Demos/GoalTree.json` mit einer weiteren Gruppe:
 
 ```json
@@ -137,6 +139,8 @@ Beispiel für `Demos/GoalTree.json` mit einer weiteren Gruppe:
   {"op":"addNode","id":"a2","classId":"annotation","text":"Wer pflegt das Glossar?"},
   {"op":"addEdge","id":"s2-nc1","from":"s2","to":"team:condition1"},
   {"op":"addEdge","id":"a2-nc1","from":"a2","to":"team:condition1","type":"line"},
+  {"op":"addNode","id":"s3","classId":"solution","text":"Glossar im Team anlegen"},
+  {"op":"addEdge","id":"s3-s2","from":"s3","to":"s2"},
   {"op":"group","id":"sprache","nodeIds":["s2","a2"],"label":"Gemeinsame Sprache"}
 ]
 ```

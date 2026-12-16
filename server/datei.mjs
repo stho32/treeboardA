@@ -6,6 +6,7 @@ import {isDeepStrictEqual} from "node:util";
 import {pruefe,pruefeStruktur} from "../layout/review.mjs";
 import {formen} from "../layout/text.mjs";
 import {autoLayout,baumdaten} from "../board/dokument.mjs";
+import {ordneBezuegeZu} from "../layout/baum.mjs";
 import {profil,istZielbaum} from "../board/profile.mjs";
 import {pruefeGruppen,pruefeRahmen} from "../layout/platz.mjs";
 import {aktualisiereKennungen} from "../board/klassen.mjs";
@@ -103,6 +104,7 @@ function pruefeLayoutvorgaben({columns,align,upwardSecondary,compactWidth,levelG
 
 function pruefeInhalte(board) {
     aktualisiereKennungen(board);
+    ordneBezuegeZu(board);
     pruefeZusaetze(board);
     pruefeGruppen(board);
     for (const box of board.nodes) {

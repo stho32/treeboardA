@@ -30,7 +30,11 @@ test("Kind eines bewerteten Blatts: Nummer und Hauptpfeil entstehen zusammen, di
     const loesung = entwirf(board,{operations:kindAnfuegen(board,eintrag.targetId,{...kind,classId:"solution"})});
     assert.equal(loesung.edges.at(-1).role,"reference");
     assert.deepEqual(loesung.assessments,board.assessments);
-    assert.throws(()=>kindAnfuegen(loesung,"neu",kind),/Ergänzung/);
+    const unterbau = entwirf(loesung,{operations:kindAnfuegen(loesung,"neu",{...kind,id:"unter",kantenId:"u"})});
+    assert.equal(unterbau.nodes.at(-1).label,"L 02");
+    assert.equal(unterbau.edges.at(-1).role,"primary");
+    assert.deepEqual(unterbau.assessments,board.assessments);
+    assert.throws(()=>kindAnfuegen(loesung,"neu",{...kind,classId:"condition"}),/Ergänzung/);
 });
 
 test("NC: Die erste freie Nummer oberhalb des gleichartigen Elternknotens zählt, auch in einer Lücke",()=>{
@@ -109,6 +113,9 @@ test("Ast löschen: Nur betroffene Verweise und Lösungen ohne verbleibenden Bez
         {op:"addEdge",id:"eins",from:"geteilt",to:links},
         {op:"addEdge",id:"zwei",from:"geteilt",to:rechts},
         {op:"addEdge",id:"drei",from:"eigen",to:links},
+        {op:"addNode",id:"schritt",classId:"solution",text:"Konkreter Schritt"},
+        {op:"addEdge",id:"vier",from:"schritt",to:"geteilt"},
+        {op:"setCheck",targetId:"schritt",status:"discuss"},
         {op:"group",id:"gruppe",nodeIds:["geteilt","eigen"],label:"Lösungen"},
         {op:"addNote",id:"n",kind:"workshop",text:"Nachfragen",targetId:"eins"},
         {op:"addNote",id:"bleibt",kind:"explanation",text:"Beleg",targetId:rechts},
@@ -121,14 +128,19 @@ test("Ast löschen: Nur betroffene Verweise und Lösungen ohne verbleibenden Bez
     server.aendern({baseRevision:basis.revision,operations});
     const neu = oeffne(pfad).lesen();
     assert.equal(neu.revision,basis.revision+1);
-    assert.deepEqual(neu.nodes.map(n=>n.id),["t:goal","t:factor2",rechts,"geteilt","frei"]);
-    assert.deepEqual(neu.edges.map(k=>k.id),["t:edge1","t:edge3","zwei"]);
+    assert.deepEqual(neu.nodes.map(n=>n.id),["t:goal","t:factor2",rechts,"geteilt","frei","schritt"]);
+    assert.deepEqual(neu.edges.map(k=>k.id),["t:edge1","t:edge3","zwei","vier"]);
+    assert.deepEqual(neu.checks,basis.checks);
     assert.deepEqual(neu.notes,[basis.notes[1]]);
     assert.deepEqual(neu.findings,[]);
     assert.deepEqual(neu.assessments[0].entries,[{targetId:rechts,value:2}]);
     assert.deepEqual(neu.groups,[]);
     const rest = entwirf(neu,astLoeschen(neu,"t:factor2"));
     assert.deepEqual(rest.nodes.map(n=>n.id),["t:goal","frei"]);
+    assert.deepEqual(rest.checks,[]);
+    const direkt = astLoeschen(neu,"geteilt");
+    assert.equal(direkt.elternId,rechts);
+    assert.deepEqual(entwirf(neu,direkt).nodes.map(n=>n.id),["t:goal","t:factor2",rechts,"frei"]);
 });
 
 test("Im Wirkungsnetz bleibt eine geteilte Ursache samt Unterbau bis zum letzten regulären Ziel stehen",()=>{

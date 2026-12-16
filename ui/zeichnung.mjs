@@ -45,8 +45,7 @@ function aktiviereBox(knotenDomElement,box,editieren,eltern,modus) {
     let aktion = "Note und Begründung bearbeiten";
     if (editieren) {
         aktion = "Auswählen";
-        let tasten = "E Delete";
-        if (!istErgaenzung(box)) tasten += " C";
+        let tasten = "E Delete C";
         if (eltern.has(box.id)) tasten += " N";
         knotenDomElement.setAttribute("aria-keyshortcuts",tasten);
     } else if (modus==="pruefmodus") {
@@ -60,7 +59,7 @@ function zeichneKnotenaktionen(box) {
     const {id,x,y,width,height} = box;
     zeichneAktion(id,"bearbeiten","Bearbeiten (E)",x+11,y-8);
     zeichneAktion(id,"loeschen","Ast löschen (Entf)",x+width-11,y-8);
-    if (!istErgaenzung(box)) zeichneAktion(id,"kind","Kind hinzufügen (C)",x+width/2,y+height+6);
+    zeichneAktion(id,"kind","Kind hinzufügen (C)",x+width/2,y+height+6);
 }
 
 function zeichneAktion(id,aktion,titel,x,y) {

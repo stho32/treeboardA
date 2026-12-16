@@ -54,10 +54,8 @@ function zeigeMenue(ereignis) {
     ereignis.preventDefault();
     const id = knotenDomElement.dataset.id;
     const box = board.nodes.find(n=>n.id===id);
-    const darfAnfuegen = !istErgaenzung(box);
-    menueDomElement.querySelector("[data-aktion=kind]").hidden = !darfAnfuegen;
     menueDomElement.querySelector("[data-aktion=nachbar]").hidden = !eindeutigeEltern(board).has(id);
-    menueDomElement.querySelector("[data-aktion=loesung]").hidden = !darfAnfuegen || !istZielbaum(board);
+    menueDomElement.querySelector("[data-aktion=loesung]").hidden = !istErgaenzung(box) && !istZielbaum(board);
     menueDomElement.onclick = ereignis=>{
         const tasteDomElement = ereignis.target.closest("button");
         if (!tasteDomElement) return;
@@ -97,7 +95,6 @@ export function knotenaktion(aktion,id) {
         }
         return;
     }
-    if (aktion==="kind" && istErgaenzung(box)) return;
     let eltern = box;
     if (aktion==="nachbar" || aktion==="bearbeiten") {
         const elternId = eindeutigeEltern(board).get(id);
@@ -145,7 +142,9 @@ function bindeKennung(board,aktion,box,eltern) {
     klasseDomElement.replaceChildren();
     if (!start) klasseDomElement.add(new Option("Ohne Typ",""));
     for (const {id,name} of angebot.classes) {
-        if (aktion!=="bearbeiten" && istErgaenzung({classId:id}) && id!==start) continue;
+        if (eltern && istErgaenzung(eltern)) {
+            if (!istErgaenzung({classId:id})) continue;
+        } else if (aktion!=="bearbeiten" && istErgaenzung({classId:id}) && id!==start) continue;
         klasseDomElement.add(new Option(name,id));
     }
     klasseDomElement.value = start;

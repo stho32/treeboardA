@@ -3,7 +3,7 @@ import {zeichne} from "./zeichnung.mjs";
 import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
 import {struktur} from "./baum.mjs";
 import {autoLayout,baumdaten} from "./board/dokument.mjs";
-import {baumnavigation} from "./board/ast.mjs";
+import {baumnavigation,ergaenzeAbhaengige} from "./board/ast.mjs";
 import {istNetz,istZielbaum,istZielknoten} from "./board/profile.mjs";
 import {wirkungsnetz,netzausschnitt} from "./layout/netz.mjs";
 import {istErgaenzung} from "./platz.mjs";
@@ -162,10 +162,7 @@ function zeigeSuchtreffer(id) {
 
 function macheSichtbar(id) {
     if (sichtbar.nodes.some(box=>box.id===id)) return;
-    const original = vorschau?.board || board;
-    // Eine Ergänzung wird sichtbar, sobald einer ihrer Bezugsknoten sichtbar ist.
-    const bezug = original.edges.find(k=>k.role==="reference" && k.from===id);
-    oeffnePfade(new Set([bezug?.to || id]),sichtbar.faltbar);
+    oeffnePfade(new Set([id]),sichtbar.faltbar);
     aktualisiere();
 }
 
@@ -207,6 +204,13 @@ function fokussiereZiel(id) {
 }
 
 function oeffnePfade(ziele,nachfolger) {
+    const original = vorschau?.board || board;
+    const zusatz = new Set(original.nodes.filter(istErgaenzung).map(n=>n.id));
+    for (const id of ziele) {
+        if (!zusatz.has(id)) continue;
+        const eltern = original.edges.find(k=>k.from===id);
+        if (eltern) ziele.add(eltern.to);
+    }
     for (const eltern of eingeklappt.keys()) {
         if ([...alleNachfolger(eltern,nachfolger)].some(kind=>ziele.has(kind))) eingeklappt.delete(eltern);
     }
@@ -415,10 +419,7 @@ function ansichtsLayout(original,gruende) {
         nachfolger = bestimmeNachfolger(original,edges);
         verborgen = verdeckteNachfolger(nachfolger);
     }
-    for (const box of original.nodes.filter(istErgaenzung)) {
-        const bezuege = edges.filter(k=>k.from===box.id);
-        if (bezuege.length && bezuege.every(k=>verborgen.has(k.to))) verborgen.add(box.id);
-    }
+    if (verborgen.size) ergaenzeAbhaengige(original,verborgen,nachfolger);
     let bild;
     if (verborgen.size || gruende?.size || edges!==original.edges) bild = ordneAusschnitt(original,edges,verborgen,gruende);
     else if (istNetz(original) || !original.edges.some(k=>k.role==="secondary")) bild = original;
@@ -765,7 +766,6 @@ function verbinde(id) {
         waehle(id);
         return;
     }
-    if (istErgaenzung(board.nodes.find(n=>n.id===id))) return;
     const kante = {op:"addEdge",id:neueId(),from:quelle,to:id};
     if (board.treeType==="prerequisiteTree" && board.nodes.find(n=>n.id===quelle)?.classId==="obstacle") kante.type = "line";
     schliesseAb(kante);

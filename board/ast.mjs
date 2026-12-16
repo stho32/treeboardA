@@ -20,9 +20,12 @@ export function baumnavigation(bild,herkunft=new Map()) {
     const linksZuerst = (a,b)=>mitteX(boxen.get(a))-mitteX(boxen.get(b));
     let reihenfolge = linksZuerst;
     if (bild.columns) reihenfolge = (a,b)=>mitteY(boxen.get(a))-mitteY(boxen.get(b));
-    for (const reihe of kinder.values()) reihe.sort(reihenfolge);
+    for (const [id,reihe] of kinder) {
+        if (istErgaenzung(boxen.get(id))) reihe.sort(linksZuerst);
+        else reihe.sort(reihenfolge);
+    }
     wurzeln.sort(reihenfolge);
-    const zusatz = bild.nodes.filter(istErgaenzung).map(n=>n.id).sort(linksZuerst);
+    const zusatz = bild.nodes.filter(n=>istErgaenzung(n) && !ziele.get(n.id)?.length).map(n=>n.id).sort(linksZuerst);
     const start = wurzeln[0] || zusatz[0];
     return {start,gehe};
 
@@ -102,6 +105,7 @@ export function nachbarAnfuegen(board,id,daten) {
 }
 
 export function vorgabeKlasse(board,eltern) {
+    if (eltern && istErgaenzung(eltern)) return eltern.classId;
     if (istNetz(board)) return profil(board.treeType).classes[0].id;
     if (!istZielbaum(board)) return "";
     if (!eltern) return "goal";
@@ -112,9 +116,9 @@ export function vorgabeKlasse(board,eltern) {
 export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRangeId,number}) {
     const eltern = board.nodes.find(n=>n.id===elternId);
     if (!eltern) throw Error("Elternknoten fehlt.");
-    if (istErgaenzung(eltern)) throw Error("Eine Ergänzung kann keine Kinder haben.");
-    if (classId==="solution" && !istZielbaum(board)) throw Error("Lösungen nur im Goal Tree anfügen.");
     if (classId===undefined) classId = vorgabeKlasse(board,eltern);
+    if (istErgaenzung(eltern) && !istErgaenzung({classId})) throw Error("Unter einer Ergänzung sind nur Lösungen und Annotationen möglich.");
+    if (classId==="solution" && !istErgaenzung(eltern) && !istZielbaum(board)) throw Error("Lösungen nur im Goal Tree anfügen.");
     const kennung = editKennung(board,{classId,numberRangeId,number},eltern);
     const kind = {op:"addNode",id,text,...kennung};
     const muster = board.nodes.find(n=>n.classId===classId);
@@ -122,7 +126,7 @@ export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRang
     const pfeil = {op:"addEdge",id:kantenId,from:id,to:elternId,role:"primary"};
     if (board.treeType==="prerequisiteTree" && classId==="obstacle") pfeil.type = "line";
     const operations = [kind,pfeil];
-    if (!istErgaenzung(kind)) erhalteEigeneNote(board,elternId,operations);
+    if (!istErgaenzung(kind) || istErgaenzung(eltern)) erhalteEigeneNote(board,elternId,operations);
     return operations;
 }
 
@@ -139,8 +143,8 @@ function erhalteEigeneNote(board,elternId,operations) {
 }
 
 export function astLoeschen(board,id) {
-    const {knoten,elternId} = bestimmeAst(board,id);
-    ergaenzeLetzteLoesungen(board,knoten);
+    const {knoten,elternId,kinder} = bestimmeAst(board,id);
+    ergaenzeAbhaengige(board,knoten,kinder);
     const betroffeneIds = new Set(knoten);
     for (const k of board.edges) {
         if (knoten.has(k.from) || knoten.has(k.to)) betroffeneIds.add(k.id);
@@ -160,7 +164,6 @@ export function astLoeschen(board,id) {
 function bestimmeAst(board,id) {
     const knoten = new Set([id]);
     const bezug = board.edges.find(k=>k.role==="reference" && k.from===id);
-    if (bezug) return {knoten,elternId:bezug.to};
     if (istNetz(board)) {
         const {kinder,ziele} = wirkungsnetz(board);
         for (const ziel of knoten) {
@@ -168,19 +171,30 @@ function bestimmeAst(board,id) {
                 if (ziele.get(kind).every(z=>knoten.has(z))) knoten.add(kind);
             }
         }
-        return {knoten,elternId:ziele.get(id)[0]};
+        return {knoten,kinder,elternId:bezug?.to || ziele.get(id)[0]};
     }
     const {eltern,kinder} = struktur(board);
     for (const ziel of knoten) {
         for (const kind of kinder.get(ziel)) knoten.add(kind);
     }
-    return {knoten,elternId:eltern.get(id)};
+    return {knoten,kinder,elternId:bezug?.to || eltern.get(id)};
 }
 
-function ergaenzeLetzteLoesungen(board,knoten) {
-    for (const box of board.nodes.filter(n=>n.classId==="solution")) {
-        const bezuege = board.edges.filter(k=>k.from===box.id && k.role==="reference");
-        if (bezuege.length && bezuege.every(k=>knoten.has(k.to))) knoten.add(box.id);
+// Beim Falten und Löschen entfällt ein geteilter Unterbaum erst mit seinem letzten Bezug.
+export function ergaenzeAbhaengige(board,knoten,kinder) {
+    const bezuege = new Map();
+    for (const k of board.edges) {
+        if (k.role!=="reference") continue;
+        if (!bezuege.has(k.from)) bezuege.set(k.from,[]);
+        bezuege.get(k.from).push(k.to);
+    }
+    for (const [wurzel,ziele] of bezuege) {
+        if (!ziele.every(id=>knoten.has(id))) continue;
+        const ast = new Set([wurzel]);
+        for (const id of ast) {
+            knoten.add(id);
+            for (const kind of kinder.get(id)) ast.add(kind);
+        }
     }
 }
 

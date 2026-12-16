@@ -22,11 +22,31 @@ export function setzeAbstand(board,{x,y,levelGap,align,sameGroup,betweenGroups,b
         !Number.isFinite(board.levelGap || 38) || (board.levelGap!==undefined && board.levelGap<16)) throw Error("Ungültige Abstände.");
 }
 
+export function ordneBezuegeZu(board) {
+    const zusatz = new Set(board.nodes.filter(istErgaenzung).map(n=>n.id));
+    const eltern = new Map();
+    const bezuege = new Set();
+    for (const k of board.edges) {
+        if (zusatz.has(k.to)) {
+            if (!zusatz.has(k.from)) throw Error("Nur eine Ergänzung darf Kind einer Ergänzung sein.");
+            if (eltern.has(k.from) || zyklus(k,eltern)) throw Error("Eine Ergänzung benötigt einen eindeutigen, kreisfreien Elternpfad.");
+            eltern.set(k.from,k.to);
+            k.role = "primary";
+        } else if (zusatz.has(k.from)) {
+            bezuege.add(k.from);
+            k.role = "reference";
+        } else if (k.role==="reference") delete k.role;
+    }
+    for (const id of bezuege) {
+        if (eltern.has(id)) throw Error("Nur die Wurzel eines Ergänzungsbaums darf auf das Hauptdiagramm verweisen.");
+    }
+}
+
 // Erst das Hauptdiagramm setzen. Bezüge sind weder Eltern noch Höhenvorgaben.
 export function mitErgaenzungen(original,layout) {
     const nodes = original.nodes.filter(n=>!istErgaenzung(n));
-    const edges = original.edges.filter(k=>k.role!=="reference");
     const ids = new Set(nodes.map(n=>n.id));
+    const edges = original.edges.filter(k=>ids.has(k.from) && ids.has(k.to));
     const groups = original.groups.filter(g=>g.nodeIds.every(id=>ids.has(id)));
     const bild = layout({...original,nodes,edges,groups});
     bild.groups = structuredClone(original.groups);
@@ -55,46 +75,70 @@ export function ordneErgaenzungen(board) {
     const masse = abstaende(board);
     const y = unten+Math.max(96,2*masse.step);
     const abstand = Math.max(16,masse.x.betweenGroups);
-    const einheiten = ergaenzungsgruppen(zusatz,untergruppen);
-    const ziele = einheiten.map(e=>vermesseReihe(e,board.edges,mitte,y,abstand));
+    const {eltern,kinder} = struktur(board);
+    const einheiten = ergaenzungsgruppen(zusatz,untergruppen,eltern);
+    const ziele = einheiten.map(e=>vermesseReihe(e,kinder,board.edges,mitte,y,abstand,masse.step));
     verteileReihen(ziele.sort((a,b)=>a.x-b.x),abstand);
 }
 
-function ergaenzungsgruppen(zusatz,untergruppen) {
-    const einheiten = new Map();
+// Eltern und Kinder zusammenhalten, auch wenn nur einzelne Knoten gruppiert sind.
+function ergaenzungsgruppen(zusatz,untergruppen,eltern) {
+    const einheit = new Map();
+    const wurzeln = zusatz.filter(n=>!eltern.has(n.id));
+    for (const {id} of wurzeln) einheit.set(id,{wurzeln:[],teile:[],gruppen:[]});
     for (const box of zusatz) {
-        const gruppe = untergruppen.find(g=>g.nodeIds.includes(box.id));
-        const id = gruppe?.id || box.id;
-        if (!einheiten.has(id)) einheiten.set(id,{gruppe,teile:[]});
-        einheiten.get(id).teile.push(box);
+        let id = box.id;
+        while (eltern.has(id)) id = eltern.get(id);
+        const familie = einheit.get(id);
+        familie.teile.push(box);
+        einheit.set(box.id,familie);
     }
-    return [...einheiten.values()];
+    for (const gruppe of untergruppen) {
+        const ziel = einheit.get(gruppe.nodeIds[0]);
+        ziel.gruppen.push(gruppe);
+        for (const id of gruppe.nodeIds) {
+            const familie = einheit.get(id);
+            if (familie===ziel) continue;
+            ziel.teile.push(...familie.teile);
+            ziel.gruppen.push(...familie.gruppen);
+            for (const box of familie.teile) einheit.set(box.id,ziel);
+        }
+    }
+    for (const {id} of wurzeln) einheit.get(id).wurzeln.push(id);
+    return [...new Set(einheit.values())];
 }
 
-function vermesseReihe({gruppe,teile},kanten,mitte,y,abstand) {
-    let breite = 0;
-    for (const box of teile) {
-        box.x = breite;
-        box.y = y;
-        breite += box.width+abstand;
-    }
-    breite -= abstand;
-    const [rahmen] = gruppenrahmen({nodes:teile,groups:[gruppe].filter(Boolean)});
-    const punkte = kanten.filter(k=>teile.some(n=>n.id===k.from) && mitte.has(k.to)).map(k=>mitte.get(k.to));
+function vermesseReihe({wurzeln,teile,gruppen},kinder,kanten,mitte,y,abstand,schritt) {
+    const positionen = new Map();
+    const boxen = new Map(teile.map(n=>[n.id,n]));
+    const baum = {wurzeln,kinder};
+    const imRahmen = new Set(gruppen.filter(g=>g.label?.trim()).flatMap(g=>g.nodeIds));
+    const hoehen = baumreihen(baum,boxen).map(reihe=>{
+        let hoehe = Math.max(...reihe.map(n=>n.height))+schritt;
+        if (reihe.some(n=>imRahmen.has(n.id))) hoehe += 54;
+        return hoehe;
+    });
+    ordneZielbaum(baum,boxen,positionen,()=>abstand,(_,tiefe)=>hoehen[tiefe],y);
+    for (const box of teile) Object.assign(box,positionen.get(box.id));
+    const umrisse = [...teile,...gruppenrahmen({nodes:teile,groups:gruppen})];
+    const links = Math.min(...umrisse.map(n=>n.x));
+    const breite = Math.max(...umrisse.map(n=>n.x+n.width))-links;
+    for (const box of teile) box.x -= links;
+    const punkte = kanten.filter(k=>boxen.has(k.from) && mitte.has(k.to)).map(k=>mitte.get(k.to));
     let x = 240;
     if (mitte.size) x = (Math.min(...mitte.values())+Math.max(...mitte.values()))/2;
     if (punkte.length) x = punkte.reduce((a,b)=>a+b,0)/punkte.length;
-    return {teile,x,breite,platz:rahmen?.width || breite};
+    return {teile,x,breite};
 }
 
 function verteileReihen(ziele,abstand) {
     // Bei gemeinsamem Ziel die Reihe symmetrisch um die Zielmitte verteilen.
     let rechts = -Infinity;
     let versatz = 0;
-    for (const {teile,x,breite,platz} of ziele) {
-        const zentrum = Math.max(x,rechts+abstand+platz/2);
+    for (const {teile,x,breite} of ziele) {
+        const zentrum = Math.max(x,rechts+abstand+breite/2);
         for (const box of teile) box.x += zentrum-breite/2;
-        rechts = zentrum+platz/2;
+        rechts = zentrum+breite/2;
         versatz += zentrum-x;
     }
     for (const {teile} of ziele) for (const box of teile) box.x -= versatz/ziele.length;
@@ -334,6 +378,17 @@ function packe(kinder,versatz,luecke) {
     return {flaechen,spanne,mitte:spanne/2,hoehe,kosten};
 }
 
+function baumreihen({wurzeln,kinder},boxen) {
+    const reihen = [];
+    function erfasse(id,tiefe) {
+        if (!reihen[tiefe]) reihen[tiefe] = [];
+        reihen[tiefe].push(boxen.get(id));
+        for (const kind of kinder.get(id)) erfasse(kind,tiefe+1);
+    }
+    for (const id of wurzeln) erfasse(id,0);
+    return reihen;
+}
+
 export function anordnen(original,{columns=false}={}) {
     if (original.nodes.some(istErgaenzung)) return mitErgaenzungen(original,teil=>anordnen(teil,{columns}));
     const board = structuredClone(original);
@@ -352,13 +407,7 @@ export function anordnen(original,{columns=false}={}) {
     const achse = achsen(columns);
     const masse = abstaende(board);
     const boxen = new Map(board.nodes.map(box=>[box.id,box]));
-    const reihen = [];
-    function erfasse(id,tiefe) {
-        if (!reihen[tiefe]) reihen[tiefe] = [];
-        reihen[tiefe].push(boxen.get(id));
-        for (const kind of baum.kinder.get(id)) erfasse(kind,tiefe+1);
-    }
-    for (const id of baum.wurzeln) erfasse(id,0);
+    const reihen = baumreihen(baum,boxen);
     const breiten = reihen.map(reihe=>Math.max(...reihe.map(box=>box[achse.tiefe])));
     const positionen = new Map();
     const gruppen = board.tensionGroups || vorschlagGruppen(board);
@@ -398,10 +447,11 @@ export function anordnen(original,{columns=false}={}) {
             return masse.step;
         });
         const hoehen = breiten.map((hoehe,i)=>hoehe+stege[i]);
-        ordneZielbaum(baum,boxen,positionen,abstand,hoehen,board.align,box=>{
+        ordneZielbaum(baum,boxen,positionen,abstand,(box,tiefe)=>{
+            if (board.align) return hoehen[tiefe];
             const steg = ebenenabstand(box.id,baum.kinder.get(box.id),gruppen,masse.step,false);
-            if (logikZiele.has(box.id)) return Math.max(86,steg);
-            return steg;
+            if (logikZiele.has(box.id)) return box.height+Math.max(86,steg);
+            return box.height+steg;
         });
     } else verteile(baum.wurzeln,30,30,0);
     let gestaffelt = false;
@@ -489,7 +539,7 @@ function bestimmeFlusshoehen(baum,boxen,positionen,steg,zweireihig=new Set()) {
 
 // Pro Ebene zählt nur der äußere Rand des Teilbaums. Freiraum unter einem
 // kurzen Ast kann so der Nachbar nutzen, ohne dessen Geschwister zu stapeln.
-function ordneZielbaum(baum,boxen,positionen,abstand,hoehen,buendig,steg) {
+function ordneZielbaum(baum,boxen,positionen,abstand,schritthoehe,oben=30) {
     const versatz = new Map();
     function nebeneinander(ids) {
         const rand = [];
@@ -520,14 +570,13 @@ function ordneZielbaum(baum,boxen,positionen,abstand,hoehen,buendig,steg) {
         const box = boxen.get(id);
         const x = elternX+versatz.get(id);
         positionen.set(id,{x:x-box.width/2,y});
-        let schritt = box.height+steg(box);
-        if (buendig) schritt = hoehen[tiefe];
+        const schritt = schritthoehe(box,tiefe);
         for (const kind of baum.kinder.get(id)) setze(kind,x,y+schritt,tiefe+1);
     }
 
     const rand = nebeneinander(baum.wurzeln);
     const ursprung = 30-Math.min(...rand.map(zeile=>zeile.links));
-    for (const id of baum.wurzeln) setze(id,ursprung,30,0);
+    for (const id of baum.wurzeln) setze(id,ursprung,oben,0);
 }
 
 function ebenenabstand(id,kinder,gruppen,standard,buendig) {
