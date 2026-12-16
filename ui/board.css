@@ -22,7 +22,7 @@ button:disabled{opacity:.3;cursor:default}
 button:hover:enabled{background:#f0f2f8}
 button[aria-pressed=true],button[aria-pressed=true]:hover{background:#eae7ff;color:#5141c7}
 button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-nav,#fehler,#hinweis,#leer{left:50%;transform:translateX(-50%);position:fixed}
+nav,#fehler,#notenFehler,#hinweis,#leer{left:50%;transform:translateX(-50%);position:fixed}
 nav{top:18px}
 nav button{width:42px;height:42px}
 #leer{top:45%;text-align:center;pointer-events:none;width:min(90%,420px)}
@@ -37,11 +37,11 @@ label:first-of-type{display:block}
 textarea{resize:vertical;width:100%;margin-top:5px;color:#212940;font-size:15px}
 input{width:72px}
 input[type=color]{height:32px;padding:2px}
-#loeschen,#fehler{color:#b03141}
+#loeschen,#fehler,#notenFehler{color:#b03141}
 #loeschen{background:#fff3f4}
 footer{bottom:18px;left:18px}
 #hinweis{bottom:24px;padding:6px 12px;border-radius:9px;color:#4f5970;background:#f8f9fc;text-align:center;pointer-events:none}
-#fehler{top:86px;width:max-content;max-width:95vw;flex-wrap:wrap}
+#fehler,#notenFehler{top:86px;width:max-content;max-width:95vw;flex-wrap:wrap;overflow-wrap:anywhere}
 #fehler button{background:#fff3f4}
 #hauptmenue,#api{top:18px;right:18px}
 #hauptmenue{width:44px;height:44px;justify-content:center}

@@ -14,7 +14,7 @@ import {bindeDruck} from "./druck.mjs";
 import {bindeFreigabe} from "./freigabe.mjs";
 import {bindeEditmodus,knotenaktion} from "./edit.mjs";
 import {neueId,kopiereAdresse} from "./browser.mjs";
-import {bindePanel,bindeSuche,aktualisiereSuche,lageauswahl,zeigeEbenen,waehleRegister,waehleBewertung} from "./panel.mjs";
+import {bindePanel,bindeSuche,aktualisiereSuche,lageauswahl,zeigeEbenen,waehleRegister,waehleBewertung,speichereBewertung} from "./panel.mjs";
 
 const feld = id=>document.getElementById(id);
 const flaecheDomElement = feld("flaeche");
@@ -41,6 +41,8 @@ let bildschirm = false;
 let betrachter = true;
 let vergleich;
 let sichtbar;
+const offeneNoten = [];
+let notenspeicherung;
 const eingeklappt = new Map();
 let schrittweise = false;
 
@@ -90,7 +92,7 @@ async function starte() {
             history.replaceState({datei:document.title,revision:board.revision,hash:location.hash,
                 quer:feld("quer").checked,ansicht,schrittweise,eingeklappt},"");
         }
-        if (stand!==gesichert || zug) ereignis.preventDefault();
+        if (stand!==gesichert || zug || notenspeicherung) ereignis.preventDefault();
     };
     const druckansicht = history.state;
     if (druckansicht) history.replaceState(null,"");
@@ -325,7 +327,7 @@ function ordneAusschnitt(original,edges,verborgen,gruende) {
 
 function aktiviereKnoten(id) {
     if (sichtbar.editieren) return gezeichnetesTeil(id).focus({preventScroll:true});
-    if (sichtbar.bewerten) return waehleBewertung(id);
+    if (sichtbar.bewerten) return oeffneBewertung(id);
     const anker = sichtbar.nodes.find(n=>n.id===id);
     const faltung = eingeklappt.get(id);
     if (faltung) eingeklappt.delete(id);
@@ -432,7 +434,10 @@ function aktualisiere() {
     feld("alleZu").disabled = schrittweise && !sichtbar.edges.some(k=>k.role!=="secondary");
     feld("weiter").hidden = !schrittweise;
     feld("alleAuf").hidden = !eingeklappt.size;
+    const fokus = document.querySelector("#zeichnung [data-knoten]:focus")?.dataset.id;
     const anzahl = zeichne(sichtbar,auswahl);
+    if (sichtbar.bewerten && fokus) gezeichnetesTeil(fokus)?.focus({preventScroll:true});
+    if (!sichtbar.bewerten) feld("notenFehler").hidden = true;
     for (const teilDomElement of document.querySelectorAll("#zeichnung [data-id]")) {
         const id = teilDomElement.dataset.id;
         teilDomElement.classList.toggle("markiert",markierung.includes(id) && id!==auswahl);
@@ -457,7 +462,7 @@ function aktualisiere() {
         if (ruecklaeufe===1) hinweis = "Eine Querverbindung mit Rücklauf";
         if (ruecklaeufe>1) hinweis = `${ruecklaeufe} Querverbindungen mit Rücklauf`;
     }
-    if (sichtbar.bewerten) hinweis = "Pfeiltasten: navigieren · Enter oder Klick: bewerten";
+    if (sichtbar.bewerten) hinweis = "Pfeiltasten: navigieren · 1–6: Note setzen · Enter oder Klick: Details";
     if (sichtbar.editieren) hinweis = "E: Bearbeiten · C: Kind · N: Nachbar · Entf: Ast löschen · Rechtsklick: Menü";
     feld("hinweis").textContent = hinweis;
 }
@@ -933,8 +938,13 @@ function zeigeNachbarn(id) {
 }
 
 function navigiereBaum(ereignis) {
-    if (ereignis.altKey || ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey) return;
+    if (ereignis.altKey || ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey || ereignis.isComposing) return;
     if (ereignis.target.closest("input:not([type=checkbox]),textarea,select,[contenteditable]")) return;
+    if (sichtbar.bewerten && /^[1-6]$/.test(ereignis.key) && ereignis.target.matches("#zeichnung [data-knoten]:focus")) {
+        ereignis.preventDefault();
+        if (!ereignis.repeat) benoteDirekt(ereignis.target.dataset.id,Number(ereignis.key));
+        return;
+    }
     if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(ereignis.key)) return;
     ereignis.preventDefault();
     const id = ereignis.target.closest("[data-knoten]")?.dataset.id;
@@ -994,16 +1004,55 @@ function fokussiereKnoten(id) {
     zeigeAnsicht();
 }
 
+function benoteDirekt(id,value) {
+    offeneNoten.push({id,value});
+    if (!notenspeicherung) notenspeicherung = speichereDirektnoten().finally(()=>{notenspeicherung = undefined;});
+}
+
+async function speichereDirektnoten() {
+    const fehlerDomElement = feld("notenFehler");
+    fehlerDomElement.hidden = true;
+    // Jede Änderung ersetzt die gesamte Eintragsliste. Folgeeingaben brauchen den bestätigten Stand.
+    let grundlage = board;
+    try {
+        while (offeneNoten.length) {
+            const {id,value} = offeneNoten[0];
+            grundlage = await speichereBewertung(grundlage,id,{value});
+            offeneNoten.shift();
+            uebernimmBewertung(grundlage);
+        }
+    } catch (fehler) {
+        const ausstehend = offeneNoten.map(n=>`${n.id}: ${n.value}`).join(" · ");
+        fehlerDomElement.textContent = `Nicht gespeichert (${ausstehend}): ${fehler.message}`;
+        fehlerDomElement.hidden = false;
+        offeneNoten.length = 0;
+    }
+}
+
+async function oeffneBewertung(id) {
+    if (notenspeicherung) {
+        await notenspeicherung;
+        if (!sichtbar.bewerten || document.activeElement.dataset.id!==id) return;
+    }
+    waehleBewertung(id);
+}
+
 function weiterNachBewertung(id,richtung,gespeichert) {
-    // Die HTTP-Antwort kann vor dem Live-Update eintreffen.
-    if (gespeichert && gespeichert.revision>board.revision) {
-        wartend = {board:gespeichert,preview:null};
-        verarbeiteWartendes();
+    if (gespeichert) {
+        feld("notenFehler").hidden = true;
+        uebernimmBewertung(gespeichert);
     }
     if (!sichtbar.bewerten || !board.nodes.some(n=>n.id===id)) return;
     const weiter = navigationsziel(id,richtung);
     fokussiereKnoten(weiter);
     if (richtung && weiter!==id) waehleBewertung(weiter);
+}
+
+function uebernimmBewertung(gespeichert) {
+    // Die HTTP-Antwort kann vor dem Live-Update eintreffen.
+    if (gespeichert.revision<=board.revision || wartend?.board.revision>=gespeichert.revision) return;
+    wartend = {board:gespeichert,preview:null};
+    verarbeiteWartendes();
 }
 
 function bindeAnsicht() {

@@ -352,6 +352,7 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
   - **Wenn** ich „Lagebild“ umschalte, **dann** wechseln Begründungen und Noten gemeinsam, auch im Druck. Es gibt keinen zweiten Schalter.
 
 - [x] **S78 · Baum per Tastatur bewerten.** Als Moderator möchte ich alle Knoten schnell erreichen.
+  - **Wenn** im Lagebild ein Knoten den Fokus hat, **dann** speichert eine Ziffer von 1 bis 6 die Note ohne Dialog. Die Begründung bleibt erhalten. Bei schneller Navigation gilt jede Note für den Knoten, der beim Tastendruck den Fokus hatte.
   - **Wenn** das Lagebild aktiv ist, **dann** bewegen die Pfeiltasten den Fokus gemäß S80. Enter öffnet den Dialog. Strg+Pfeiltaste speichert und öffnet den Nachbarknoten in Pfeilrichtung. Nach Abbruch oder Speichern bleibt der Fokus am Knoten.
 
 - [x] **S79 · Lagebild zurücksetzen.** Als Moderator möchte ich mit leeren Bewertungen neu beginnen.

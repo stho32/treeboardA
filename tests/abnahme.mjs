@@ -689,6 +689,104 @@ async function informationsebenen() {
     assert.equal(await seite.locator("#zeichnung .grundtext").count(),0);
 }
 
+async function direktnoten() {
+    const name = "Direktnoten";
+    await starte(name);
+    const datum = "2026-12-16";
+    const eintrag = {targetId:"a",value:2.3,note:"Nachweis vorhanden",evidence:"Protokoll",due:"2027-01-15",checked:"2026-12-01"};
+    await post("changes",{baseRevision:0,operations:[
+        {op:"addNode",id:"GOAL",text:"Ziel"},
+        {op:"addNode",id:"a",text:"Bedingung"},
+        {op:"addEdge",id:"p",from:"a",to:"GOAL"},
+        {op:"addAssessment",id:"lage",date:datum,scale:"schulnoten",entries:[eintrag]}
+    ]});
+    const note = id=>seite.locator(`#zeichnung [data-ebene=lagebild][data-ziel="${id}"] text`);
+    await seite.goto(url+"/#lagebild");
+    await note("a").filter({hasText:"2,3"}).waitFor();
+    const vorher = lesen();
+    await seite.keyboard.press("2");
+    await seite.keyboard.press("Home");
+    await seite.keyboard.press("ArrowDown");
+    assert.equal(await fokus(),"a");
+    for (const taste of ["0","7","8","9","Alt+3"]) await seite.keyboard.press(taste);
+    await fokussierterKnoten.dispatchEvent("keydown",{key:"4",repeat:true});
+    assert.deepEqual(lesen(),vorher);
+
+    for (const wert of [1,4,5,6]) {
+        await seite.keyboard.press(String(wert));
+        await note("a").filter({hasText:`${wert},0`}).waitFor({timeout:3000});
+        assert.equal(await note("GOAL").textContent(),`${wert},0`);
+        assert.equal(await fokus(),"a");
+        assert(!await seite.isVisible("#bewertung"));
+        assert.deepEqual(lesen().assessments[0].entries,[{...eintrag,value:wert,checked:datum}]);
+    }
+    assert.equal(lesen().revision,vorher.revision+4);
+
+    // Die zweite Taste trifft ein, während der Server die erste noch nicht gesehen hat.
+    let freigeben;
+    const sperre = new Promise(fortsetzen=>{freigeben = fortsetzen;});
+    await seite.route("**/api/changes",async anfrage=>{
+        await sperre;
+        await anfrage.continue();
+    },{times:1});
+    const unterwegs = seite.waitForRequest("**/api/changes",{timeout:3000});
+    await seite.keyboard.press("3");
+    await unterwegs;
+    await seite.keyboard.press("ArrowUp");
+    assert.equal(await fokus(),"GOAL");
+    await fokussierterKnoten.dispatchEvent("keydown",{key:"2",code:"Numpad2",location:3});
+    await seite.keyboard.press("ArrowDown");
+    assert.equal(await fokus(),"a");
+    freigeben();
+    await note("GOAL").filter({hasText:"2,0"}).waitFor({timeout:3000});
+    assert.equal(await note("a").textContent(),"3,0");
+    assert.equal(await fokus(),"a","Eine verspätete Antwort darf den Fokus nicht zurückholen");
+    const nachher = lesen();
+    assert.equal(nachher.revision,vorher.revision+6);
+    assert.deepEqual(nachher.assessments[0].entries.find(e=>e.targetId==="a"),{...eintrag,value:3,checked:datum});
+    const elternnote = nachher.assessments[0].entries.find(e=>e.targetId==="GOAL");
+    assert.equal(elternnote.value,2);
+    assert.equal(elternnote.graded,true);
+    await seite.keyboard.press("ArrowUp");
+    await seite.keyboard.press("Enter");
+    await seite.locator("#bewertung:modal").waitFor();
+    assert.equal(await seite.inputValue("#wert"),"2");
+    await seite.keyboard.press("5");
+    assert.equal(await seite.inputValue("#wert"),"5");
+    await seite.keyboard.press("Escape");
+    await menueaktion("#edit");
+    await seite.keyboard.press("Home");
+    assert.equal(await fokus(),"GOAL");
+    await seite.keyboard.press("6");
+    await starte(name);
+    await seite.goto(url+"/#lagebild");
+    await note("GOAL").filter({hasText:"2,0"}).waitFor();
+    assert.equal(await note("a").textContent(),"3,0");
+    assert.deepEqual(lesen(),nachher);
+    await pruefeNotenkonflikt(nachher);
+    console.log("Lagebild: Direktnoten, Fokus bei schneller Folge, Neustart und Revisionskonflikt bestanden.");
+}
+
+async function pruefeNotenkonflikt(vorher) {
+    await seite.keyboard.press("Home");
+    await seite.keyboard.press("ArrowDown");
+    assert.equal(await fokus(),"a");
+    await seite.route("**/api/changes",async anfrage=>{
+        await post("changes",{baseRevision:vorher.revision,operations:[{op:"update",id:"a",text:"Extern geändert"}]});
+        await anfrage.continue();
+    },{times:1});
+    await seite.keyboard.press("5");
+    const meldung = seite.getByRole("alert").filter({hasText:"Veraltete Revision"});
+    await meldung.waitFor({timeout:3000});
+    assert.deepEqual(lesen().assessments,vorher.assessments);
+    assert.equal(await fokus(),"a");
+    await seite.keyboard.press("4");
+    await seite.locator('#zeichnung [data-ebene=lagebild][data-ziel=a] text').filter({hasText:"4,0"}).waitFor();
+    assert(!await meldung.isVisible());
+    assert.equal(lesen().nodes.find(n=>n.id==="a").text,"Extern geändert");
+    assert.equal(lesen().assessments[0].entries.find(e=>e.targetId==="a").value,4);
+}
+
 async function knotensuche() {
     await starte("Knotensuche");
     const board = await post("changes",{baseRevision:0,operations:[
@@ -1240,6 +1338,7 @@ async function baumprofile() {
 }
 
 try {
+    await direktnoten();
     await nachbarnUndKennungen();
     await editmodus();
     await zielErsetzen();

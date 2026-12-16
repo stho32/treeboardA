@@ -2,6 +2,7 @@
 import {auswertung,kategorien,offen,schwere,statusnamen} from "./board/ebenen.mjs";
 import {findeKnoten} from "./board/klassen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
+import {struktur} from "./baum.mjs";
 import {neueId} from "./browser.mjs";
 
 const feld = id=>document.getElementById(id);
@@ -404,10 +405,7 @@ export function waehleBewertung(id) {
         ereignis.preventDefault();
         let value;
         if (eingabeDomElement.value!=="") value = eingabeDomElement.valueAsNumber;
-        const eintrag = {...wert.eintrag,targetId:id,value,checked:stand.date,note:grundDomElement.value};
-        if (wert.ids.length>1) eintrag.graded = value!=null;
-        const entries = stand.entries.filter(e=>e.targetId!==id);
-        speichereBewertung(board.revision,{op:"update",id:stand.id,entries:[...entries,eintrag]});
+        speichereDialogbewertung(board,id,{value,note:grundDomElement.value});
     };
     for (const knotenDomElement of feld("zeichnung").querySelectorAll("[data-knoten]"))
         if (knotenDomElement.dataset.id===id) knotenDomElement.classList.add("wirdBewertet");
@@ -416,13 +414,13 @@ export function waehleBewertung(id) {
     eingabeDomElement.select();
 }
 
-async function speichereBewertung(baseRevision,operation) {
+async function speichereDialogbewertung(board,id,bewertung) {
     if (feld("wertSpeichern").disabled) return;
     feld("wertSpeichern").disabled = feld("bewertungAbbrechen").disabled = true;
     try {
         const dialogDomElement = feld("bewertung");
         const richtung = dialogDomElement.dataset.richtung;
-        const gespeichert = await sendeAenderung(baseRevision,operation);
+        const gespeichert = await speichereBewertung(board,id,bewertung);
         Object.assign(dialogDomElement.rueckkehr,{richtung,gespeichert});
         dialogDomElement.close();
     } catch (fehler) {
@@ -430,6 +428,16 @@ async function speichereBewertung(baseRevision,operation) {
     } finally {
         feld("wertSpeichern").disabled = feld("bewertungAbbrechen").disabled = false;
     }
+}
+
+export function speichereBewertung(board,id,bewertung) {
+    const stand = board.assessments[0];
+    const bisher = stand.entries.find(e=>e.targetId===id);
+    const eintrag = {...bisher,targetId:id,...bewertung,checked:stand.date};
+    if (struktur(board).kinder.get(id).length) eintrag.graded = eintrag.value!=null;
+    const entries = stand.entries.filter(e=>e.targetId!==id);
+    entries.push(eintrag);
+    return sendeAenderung(board.revision,{op:"update",id:stand.id,entries});
 }
 
 function speichertaste(id,titel,baseRevision,operation) {

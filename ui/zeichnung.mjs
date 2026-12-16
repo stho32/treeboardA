@@ -48,7 +48,7 @@ function aktiviereBox(knotenDomElement,box,editieren,eltern) {
         if (!istErgaenzung(box)) tasten += " C";
         if (eltern.has(box.id)) tasten += " N";
         knotenDomElement.setAttribute("aria-keyshortcuts",tasten);
-    }
+    } else knotenDomElement.setAttribute("aria-keyshortcuts","1 2 3 4 5 6 Enter Space");
     knotenDomElement.setAttribute("aria-label",`${box.label || box.text}: ${aktion}`);
 }
 

@@ -103,10 +103,15 @@ async function pruefeLagebild(link) {
     await lan.click("#wertSpeichern");
     await lokal.locator("#zeichnung .grundtext").filter({hasText:"Abgenommen"}).waitFor();
     assert.equal(lesen().assessments[0].entries[0].value,2.3);
+    await lan.locator('#zeichnung [data-knoten][data-id="a"]:focus').waitFor();
+    await lan.keyboard.press("4");
+    await lokal.locator('#zeichnung [data-ebene=lagebild][data-ziel=a] text').filter({hasText:"4,0"}).waitFor();
+    assert.equal(lesen().assessments[0].entries[0].value,4);
+    assert.equal(await lokal.locator("#zeichnung .grundtext").textContent(),"Abgenommen");
     const veraltet = await fetch(link+"/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},
         body:JSON.stringify(vorher)});
     assert.equal(veraltet.status,409);
-    assert.equal(lesen().revision,vorher.revision+2);
+    assert.equal(lesen().revision,vorher.revision+3);
 }
 
 async function pruefeEditor(link) {
