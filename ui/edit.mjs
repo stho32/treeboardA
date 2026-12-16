@@ -45,9 +45,12 @@ function tastatur(ereignis) {
 }
 
 function zeigeMenue(ereignis) {
-    const board = zugriff.lesen();
     const knotenDomElement = ereignis.target.closest("[data-knoten]");
-    if (!board || !knotenDomElement) return;
+    if (!knotenDomElement) return;
+    if (menueDomElement.matches(":popover-open")) menueDomElement.hidePopover();
+    knotenDomElement.focus({preventScroll:true});
+    const board = zugriff.lesen();
+    if (!board) return;
     ereignis.preventDefault();
     const id = knotenDomElement.dataset.id;
     const box = board.nodes.find(n=>n.id===id);
@@ -61,7 +64,9 @@ function zeigeMenue(ereignis) {
         menueDomElement.hidePopover();
         knotenaktion(tasteDomElement.dataset.aktion,id);
     };
-    knotenDomElement.focus({preventScroll:true});
+    menueDomElement.onbeforetoggle = ereignis=>{
+        knotenDomElement.classList.toggle("menueziel",ereignis.newState==="open");
+    };
     menueDomElement.showPopover();
     const {width,height} = menueDomElement.getBoundingClientRect();
     menueDomElement.style.left = Math.max(0,Math.min(ereignis.clientX,innerWidth-width-8))+"px";

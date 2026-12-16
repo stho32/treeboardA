@@ -75,23 +75,37 @@ Der erste Aufruf baut ein leeres Board auf. Weitere Aufrufe gleichen Knoten, Tex
 
 ## Bedienung
 
-- **Betrachten:** Ziehen verschiebt den Ausschnitt, das Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.
+- **Betrachten:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Ein Klick auf eine Elternbox klappt den Ast um. Das Menü rechts oben enthält Zoom, Einpassen, Querverbindungen, schrittweises Aufdecken und Druck.
 - **Knoten suchen:** Strg+F (Mac: Cmd+F) öffnet die Suche. Sie ist auch im Hauptmenü und im Editor über die Lupe erreichbar. ID, Kennung oder Text eingeben, etwa `NC #205`, `nc205` oder `psychologische Sicherheit`. Treffer anklicken oder mit den Pfeiltasten auswählen und mit Enter bestätigen. Treeboard öffnet bei Bedarf den Ast und zentriert den Knoten. Esc bricht die Suche ab.
 - **Lagebild (nur Goal Tree):** Mit dem Stift im Menü den Stichtag festlegen und „Lagebild“ einschalten. Mit den Pfeiltasten einen Knoten auswählen und `1` bis `6` drücken. Treeboard speichert die Schulnote sofort und behält den Fokus am Knoten. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
 - **Edit-Modus:** Im Hauptmenü aktivieren. Edit und Lagebild schließen einander aus. Sind beide Häkchen aus, ist der normale Modus aktiv.
 - **Zeichenwerkzeuge:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
 - **Automatisieren:** Im Menü die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.
 
+### Im Baum navigieren
+
+In der Normalansicht, im Edit-Modus und im Lagebild gilt dieselbe Steuerung. Mit `Pos1` beginnst du an der Wurzel. Bei jedem Fokuswechsel per Tastatur gleitet der Knoten bei gleichem Zoom in die Fenstermitte. Drückst du gleich weiter, steuert die Ansicht direkt das neue Ziel an. Bei aktivierter Einstellung „Bewegung reduzieren“ erscheint der Knoten sofort in der Mitte.
+
+| Bedienung | Wirkung |
+|---|---|
+| `←` / `→` | Zum vorherigen oder nächsten Geschwister. Am Rand der Geschwisterreihe bleibt der Fokus stehen. |
+| `↑` | Zum direkten Elternknoten. In einem Wirkungsnetz führt der Rückweg über die zuletzt besuchte Wirkung. |
+| `↓` | Zum ersten Kind. Ein geschlossener Ast öffnet sich dabei. Auf einem Blatt bleibt der Fokus stehen. |
+| `Ende` | Zur letzten sichtbaren Ergänzung, sonst zum letzten sichtbaren Knoten der Datei. |
+| Mittelklick | Nur den Fokus setzen. Ziehen mit der Mitteltaste verschiebt den Ausschnitt. |
+| Rechtsklick | Fokus setzen und Kontextmenü öffnen. Im Edit-Modus führt `Esc` aus dem Knotenmenü zum Knoten zurück. |
+
+Geschwister folgen ihrer sichtbaren Reihenfolge von links nach rechts, auch wenn sie in der Höhe versetzt sind. Bei „Ziel links“ zählt die Reihenfolge von oben nach unten. Querverbindungen ändern die Zugehörigkeit zum Ast nicht. Mehrere Wurzeln bilden eine eigene Reihe, ebenso Lösungen und Annotationen.
+
 ### Knoten im Lagebild bewerten
 
 | Taste | Aktion |
 |---|---|
-| Pfeiltasten | Zum nächsten sichtbaren Knoten in Pfeilrichtung wechseln |
 | `1` bis `6` (auch Ziffernblock) | Note direkt setzen, vorhandene Begründung behalten |
 | `0` (auch Ziffernblock) | Eigene Note zurücksetzen: Elternknoten wieder automatisch bewerten, Blätter auf „Unbewertet“ setzen. Die Begründung bleibt erhalten. |
 | `Enter`, Leertaste oder Klick | Note und Begründung bearbeiten, auch mit Zehntelnoten wie `2,3` |
 | `Strg+Enter` im Dialog | Speichern und zum Knoten zurückkehren |
-| `Strg+Pfeiltaste` im Dialog | Speichern und den Dialog am nächsten Knoten öffnen |
+| `Strg+Pfeiltaste` im Dialog | Speichern und nach denselben Baumregeln den nächsten Knoten öffnen. Ohne Ziel kehrt der Fokus zum bisherigen Knoten zurück. |
 | `Esc` im Dialog | Eingabe verwerfen |
 
 Eine eigene Note am Elternknoten ersetzt dort die automatisch berechnete Note. Das Notenfeld im Dialog leeren und speichern, um wieder den Durchschnitt anzuzeigen.

@@ -354,14 +354,18 @@ Die Häkchen sind die Aufgabenliste. Von oben nach unten umsetzen, pro Story zue
 - [x] **S78 · Baum per Tastatur bewerten.** Als Moderator möchte ich alle Knoten schnell erreichen.
   - **Wenn** im Lagebild ein Knoten den Fokus hat, **dann** speichert eine Ziffer von 1 bis 6 die Note ohne Dialog. Die Begründung bleibt erhalten. Bei schneller Navigation gilt jede Note für den Knoten, der beim Tastendruck den Fokus hatte.
   - **Wenn** ich `0` drücke, **dann** entfällt die eigene Note am fokussierten Knoten. Ein Elternknoten zeigt wieder die automatische Bewertung, ein Blatt bleibt unbewertet. Die Begründung bleibt erhalten.
-  - **Wenn** das Lagebild aktiv ist, **dann** bewegen die Pfeiltasten den Fokus gemäß S80. Enter öffnet den Dialog. Strg+Pfeiltaste speichert und öffnet den Nachbarknoten in Pfeilrichtung. Nach Abbruch oder Speichern bleibt der Fokus am Knoten.
+  - **Wenn** das Lagebild aktiv ist, **dann** bewegen die Pfeiltasten den Fokus gemäß S80. Enter öffnet den Dialog. Strg+Pfeiltaste speichert und öffnet den nächsten Knoten nach denselben Baumregeln. Ohne nächstes Ziel oder nach Abbruch bleibt der Fokus am Knoten.
 
 - [x] **S79 · Lagebild zurücksetzen.** Als Moderator möchte ich mit leeren Bewertungen neu beginnen.
   - **Wenn** ich „Lagebild zurücksetzen“ bestätige, **dann** gilt das lokale Tagesdatum, alle Noten zeigen einen Strich und alle Begründungen verschwinden. Der Baum bleibt erhalten. Abbrechen ändert weder Daten noch Revision.
 
-- [x] **S80 · Räumliche Cursor-Navigation.** Als Bewertender möchte ich die nächstgelegene Box in Pfeilrichtung erreichen, unabhängig von Baumstruktur und Dateireihenfolge.
-  - **Wenn** ich eine Pfeiltaste drücke, **dann** gewinnt im 90°-Sektor um die Pfeilrichtung der kürzeste Abstand zwischen den Mittelpunkten der aktuell angezeigten Boxen. Ohne Kandidaten bleibt der Fokus stehen. Eingeklappte Äste bleiben geschlossen.
-  - **Wenn** ich im Dialog Strg und eine der vier Pfeiltasten drücke, **dann** gilt nach dem Speichern dieselbe räumliche Regel.
+- [x] **S80 · Cursor-Navigation im Baum.** Als Anwender möchte ich in Normalansicht, Edit-Modus und Lagebild jeden Ast mit denselben Tasten durchlaufen.
+  - **Wenn** der Tastaturfokus zu einem Knoten wechselt, **dann** liegt dessen Boxmitte in der Fenstermitte, auch bei bereits sichtbaren Knoten. Die Navigation behält den Zoom bei.
+  - **Wenn** sich der Fokus ändert, **dann** bewegen sich Baum und Raster gemeinsam in 180 ms zum Ziel und bremsen sanft ab. Die nächste Taste lenkt die Bewegung direkt um. Ziehen oder Scrollen übernimmt den gerade sichtbaren Ausschnitt. Bei reduzierter Bewegung entfällt der Übergang.
+  - **Wenn** ich links oder rechts drücke, **dann** wechselt der Fokus nur zwischen Geschwistern in sichtbarer Reihenfolge. Am Rand bleibt er stehen. Querverbindungen und Rückkopplungen sind keine Elternbeziehungen.
+  - **Wenn** ich nach oben drücke, **dann** erreiche ich den direkten Elternknoten, bei geteilten Ursachen die zuletzt besuchte Wirkung. Pos1 führt zur Wurzel.
+  - **Wenn** ich nach unten drücke, **dann** öffnet sich ein geschlossener Ast und der Fokus wechselt direkt zum ersten Kind. Bei Blättern bleibt er stehen.
+  - **Wenn** ich mit der Mitteltaste klicke, **dann** erhält der Knoten nur den Fokus. Ziehen verschiebt die Ansicht. Rechtsklick setzt den Fokus und öffnet das Kontextmenü. Esc führt aus dem Knotenmenü zurück zum markierten Knoten.
 
 - [x] **S81 · Stichtag als Überschrift.** Als Leser möchte ich sofort sehen, für welchen Tag das Lagebild gilt.
   - **Wenn** das Lagebild aktiv ist, **dann** steht über dem Baum und auf jeder Druckseite „Lagebild zum TT.MM.JJJJ“. Eine Änderung des Stichtags aktualisiert die Überschrift. Ohne Lagebild ist sie ausgeblendet.

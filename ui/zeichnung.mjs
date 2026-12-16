@@ -26,6 +26,7 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
     const eltern = editieren && eindeutigeEltern(board);
     for (const box of board.nodes) {
         const knotenDomElement = zeichneForm(box,auswahl,betroffen);
+        if (board.faltbar && zielDomElement.id==="zeichnung") knotenDomElement.setAttribute("tabindex","-1");
         if (board.faltbar?.get(box.id)?.length) zeichneFaltung(knotenDomElement,box,board.eingeklappt.has(box.id),editieren);
         if (editieren || (board.bewerten && zielDomElement.id==="zeichnung"))
             aktiviereBox(knotenDomElement,box,editieren,eltern);

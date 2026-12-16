@@ -14,6 +14,77 @@ export function eindeutigeEltern(board) {
     return eltern;
 }
 
+export function baumnavigation(bild,herkunft=new Map()) {
+    const {kinder,ziele,wurzeln} = navigationsstruktur(bild);
+    const boxen = new Map(bild.nodes.map(n=>[n.id,n]));
+    const linksZuerst = (a,b)=>mitteX(boxen.get(a))-mitteX(boxen.get(b));
+    let reihenfolge = linksZuerst;
+    if (bild.columns) reihenfolge = (a,b)=>mitteY(boxen.get(a))-mitteY(boxen.get(b));
+    for (const reihe of kinder.values()) reihe.sort(reihenfolge);
+    wurzeln.sort(reihenfolge);
+    const zusatz = bild.nodes.filter(istErgaenzung).map(n=>n.id).sort(linksZuerst);
+    const start = wurzeln[0] || zusatz[0];
+    return {start,gehe};
+
+    function gehe(id,taste) {
+        if (taste==="Home") return start;
+        if (taste==="End") return zusatz.at(-1) || bild.nodes.at(-1)?.id;
+        if (!boxen.has(id)) return start;
+        if (taste==="ArrowDown") return besuche(id,kinder.get(id)[0]) || id;
+        const eltern = elternVon(id);
+        if (taste==="ArrowUp") return eltern || id;
+        const reihe = geschwister(id,eltern);
+        const index = reihe.indexOf(id);
+        if (taste==="ArrowLeft") return besuche(eltern,reihe[index-1]) || id;
+        if (taste==="ArrowRight") return besuche(eltern,reihe[index+1]) || id;
+        return id;
+    }
+
+    function geschwister(id,eltern) {
+        if (eltern) return kinder.get(eltern);
+        if (istErgaenzung(boxen.get(id))) return zusatz;
+        return wurzeln;
+    }
+
+    // Eine geteilte Ursache gehört beim Rückweg zum gerade besuchten Ast.
+    function besuche(eltern,kind) {
+        if (ziele.get(kind)?.length>1) herkunft.set(kind,eltern);
+        return kind;
+    }
+
+    function elternVon(id) {
+        const moeglich = ziele.get(id);
+        const zuletzt = herkunft.get(id);
+        if (moeglich?.includes(zuletzt)) return zuletzt;
+        return moeglich?.[0];
+    }
+}
+
+function navigationsstruktur(bild) {
+    if (istNetz(bild)) {
+        const {kinder,ziele,spitzen} = wirkungsnetz(bild);
+        // Mehrere Pfeile zwischen denselben Boxen sind nur ein Navigationsziel.
+        for (const [id,ids] of kinder) {
+            if (ids.length>1) kinder.set(id,[...new Set(ids)]);
+        }
+        const oben = new Set(spitzen);
+        const wurzeln = bild.nodes.filter(n=>oben.has(n.id) && !istErgaenzung(n)).map(n=>n.id);
+        return {kinder,ziele,wurzeln};
+    }
+    const edges = bild.edges.filter(k=>k.role!=="feedback");
+    const {kinder,eltern,wurzeln} = struktur({...bild,edges});
+    const ziele = new Map([...eltern].map(([id,ziel])=>[id,[ziel]]));
+    return {kinder,ziele,wurzeln};
+}
+
+function mitteX(box) {
+    return box.x+box.width/2;
+}
+
+function mitteY(box) {
+    return box.y+box.height/2;
+}
+
 export function nachbarAnfuegen(board,id,daten) {
     const elternId = eindeutigeEltern(board).get(id);
     if (!elternId) throw Error("Ein Nachbar braucht einen eindeutigen Elternknoten.");

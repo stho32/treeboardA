@@ -3,6 +3,7 @@ import {zeichne} from "./zeichnung.mjs";
 import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
 import {struktur} from "./baum.mjs";
 import {autoLayout,baumdaten} from "./board/dokument.mjs";
+import {baumnavigation} from "./board/ast.mjs";
 import {istNetz,istZielbaum,istZielknoten} from "./board/profile.mjs";
 import {wirkungsnetz,netzausschnitt} from "./layout/netz.mjs";
 import {istErgaenzung} from "./platz.mjs";
@@ -41,6 +42,8 @@ let bildschirm = false;
 let betrachter = true;
 let vergleich;
 let sichtbar;
+let navigation;
+const herkunft = new Map();
 const offeneNoten = [];
 let notenspeicherung;
 const eingeklappt = new Map();
@@ -118,6 +121,7 @@ function oeffneAnsicht() {
     if (register==="lagebild" && !istZielbaum(vorschau?.board || board)) register = "";
     waehleRegister(register);
     eingeklappt.clear();
+    herkunft.clear();
     schrittweise = false;
     const hierarchie = location.hash==="#hierarchie";
     const gruppe = new URLSearchParams(location.hash.slice(1)).get("gruppe");
@@ -152,7 +156,7 @@ function zeigeSuchtreffer(id) {
     const knotenDomElement = gezeichnetesTeil(id);
     if (!knotenDomElement.hasAttribute("tabindex")) knotenDomElement.setAttribute("tabindex","-1");
     knotenDomElement.focus({preventScroll:true});
-    zentriere([knotenDomElement.getBBox()]);
+    zentriere([sichtbar.nodes.find(n=>n.id===id)]);
 }
 
 function macheSichtbar(id) {
@@ -172,12 +176,20 @@ function zentriereEdit(id) {
     if (!id) id = sichtbar.nodes[0]?.id;
     if (!id) return;
     macheSichtbar(id);
+    gezeichnetesTeil(id)?.focus({preventScroll:true});
+    zentriereKnoten(id);
+}
+
+function zentriereTastaturfokus(ereignis) {
+    if (ereignis.target.matches(":focus-visible")) zentriereKnoten(ereignis.target.dataset.id);
+}
+
+function zentriereKnoten(id) {
     const box = sichtbar.nodes.find(n=>n.id===id);
     if (!box) return;
-    gezeichnetesTeil(id).focus({preventScroll:true});
     ansicht.x = innerWidth/2-(box.x+box.width/2)*ansicht.zoom;
     ansicht.y = innerHeight/2-(box.y+box.height/2)*ansicht.zoom;
-    zeigeAnsicht();
+    zeigeAnsicht({fokusfahrt:true});
 }
 
 function fokussiereZiel(id) {
@@ -214,7 +226,7 @@ function zentriere(teile) {
     ansicht.zoom = Math.min(1.35,breite/(width+110),Math.max(100,innerHeight-280)/(height+40));
     ansicht.x = breite/2-(x+width/2)*ansicht.zoom;
     ansicht.y = innerHeight/2-(y+height/2)*ansicht.zoom;
-    zeigeAnsicht();
+    zeigeAnsicht({fokusfahrt:betrachter});
 }
 
 function zeigeFamilie(id) {
@@ -428,7 +440,10 @@ function aktualisiere() {
     feld("querwahl").hidden = !original.edges.some(k=>k.role==="secondary");
     const lage = betrachter && lageauswahl(original);
     sichtbar = ansichtsLayout(original,lage.gruende);
-    if (betrachter) sichtbar.markierungen = zeigeEbenen(original,sichtbar,!!vorschau,lage);
+    if (betrachter) {
+        navigation = baumnavigation(sichtbar,herkunft);
+        sichtbar.markierungen = zeigeEbenen(original,sichtbar,!!vorschau,lage);
+    }
     document.body.classList.toggle("editieren",!!sichtbar.editieren);
     feld("alleZu").hidden = !betrachter || !original.edges.length;
     feld("alleZu").disabled = schrittweise && !sichtbar.edges.some(k=>k.role!=="secondary");
@@ -436,10 +451,14 @@ function aktualisiere() {
     feld("alleAuf").hidden = !eingeklappt.size;
     const fokus = document.querySelector("#zeichnung [data-knoten]:focus")?.dataset.id;
     const anzahl = zeichne(sichtbar,auswahl);
-    if (sichtbar.bewerten && fokus) gezeichnetesTeil(fokus)?.focus({preventScroll:true});
     if (!sichtbar.bewerten) feld("notenFehler").hidden = true;
     for (const teilDomElement of document.querySelectorAll("#zeichnung [data-id]")) {
         const id = teilDomElement.dataset.id;
+        if (betrachter && teilDomElement.hasAttribute("data-knoten")) {
+            // Beim Neuzeichnen bleibt der Fokus am selben Knoten. Erst danach die Ansicht nachführen.
+            if (id===fokus) teilDomElement.focus({preventScroll:true});
+            teilDomElement.onfocus = zentriereTastaturfokus;
+        }
         teilDomElement.classList.toggle("markiert",markierung.includes(id) && id!==auswahl);
         if (vorschau) markiereVorschlag(teilDomElement,id,vorschau.board);
     }
@@ -456,6 +475,7 @@ function aktualisiere() {
     } else if (auswahl) hinweis = "Doppelklick: Text · Umschalt + Klick: Mehrfachauswahl";
     if (anzahl) hinweis = `${anzahl} Konflikte · Rot markiert`;
     if (bildschirm) hinweis = "Klick: Nachfolger ein-/ausklappen · Ziehen: Ansicht verschieben";
+    if (betrachter) hinweis = "Links/rechts: Geschwister · Oben: Elternknoten · Unten: erstes Kind · Mittelklick: Fokus";
     if (schrittweise) hinweis = `${sichtbar.nodes.length} von ${original.nodes.length} Knoten sichtbar`;
     if (sichtbar.routed) {
         const ruecklaeufe = sichtbar.edges.filter(ruecklauf).length;
@@ -557,9 +577,9 @@ function taste(ereignis) {
         return feld("suchen").click();
     }
     if (bildschirm) {
-        if (sichtbar?.editieren && ereignis.target.closest("[popover]")) return;
+        if (ereignis.target.closest("[popover]")) return;
         if (mitSteuerung && bearbeitbaresBoard()) return verlaufstaste(ereignis,name);
-        if (sichtbar?.bewerten || sichtbar?.editieren) navigiereBaum(ereignis);
+        if (betrachter && !zug && !vorschau) navigiereBaum(ereignis);
         if (!betrachter && ereignis.key==="Escape") bildschirmmodus(false);
         return;
     }
@@ -599,6 +619,7 @@ function wechsle(neu,id) {
 }
 
 function beginne(ereignis) {
+    halteFokusfahrtAn();
     if (ereignis.target.closest("[data-ebene],[data-aktion]")) return;
     if (zug || entscheidet || ereignis.button>1) return;
     const {clientX,clientY,target} = ereignis;
@@ -631,7 +652,12 @@ function beginne(ereignis) {
     if (!hand && !griff && !ausgewaehlt()?.points) return;
     flaecheDomElement.setPointerCapture(ereignis.pointerId);
     zug = {hand,griff,clientX,clientY,ansicht:{...ansicht},vorher:structuredClone(board),box:{...ausgewaehlt()}};
-    if (betrachter && ereignis.button===0 && target.closest("[data-knoten][role=button]")) zug.knotenziel = id;
+    if (!betrachter) return;
+    if (ereignis.button===1) {
+        ereignis.preventDefault();
+        zug.nurFokus = true;
+        if (target.closest("[data-knoten]")) zug.knotenziel = id;
+    } else if (target.closest("[data-knoten][role=button]")) zug.knotenziel = id;
 }
 
 // Das Neuzeichnen der Auswahl ersetzt das ursprüngliche SVG-Klickziel.
@@ -673,9 +699,12 @@ function ziehe(ereignis) {
 
 function beende(abbruch) {
     if (!zug) return;
-    const {hand,vorher,box,strich,knotenziel} = zug;
+    const {hand,vorher,box,strich,knotenziel,nurFokus} = zug;
     zug = undefined;
-    if (!abbruch && knotenziel) aktiviereKnoten(knotenziel);
+    if (!abbruch && knotenziel) {
+        if (nurFokus) gezeichnetesTeil(knotenziel)?.focus({preventScroll:true});
+        else aktiviereKnoten(knotenziel);
+    }
     if (hand) return verarbeiteWartendes();
     if (abbruch) {
         board = {...vorher,revision:board.revision};
@@ -948,60 +977,20 @@ function navigiereBaum(ereignis) {
     if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(ereignis.key)) return;
     ereignis.preventDefault();
     const id = ereignis.target.closest("[data-knoten]")?.dataset.id;
-    fokussiereKnoten(navigationsziel(id,ereignis.key));
+    geheImBaum(id,ereignis.key);
 }
 
-function navigationsziel(id,taste) {
-    const boxen = sichtbar.nodes;
-    if (!boxen.length) return;
-    const start = boxen.find(n=>n.id===id) || boxen[0];
-    if (taste==="Home") return boxen[0].id;
-    if (taste==="End") return boxen.at(-1).id;
-    const richtungen = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
-    if (!Object.hasOwn(richtungen,taste)) return start.id;
-    const [x,y] = richtungen[taste];
-    if (sichtbar.editieren) {
-        let richtung = y;
-        if (sichtbar.columns) richtung = x;
-        const verwandt = direktVerbunden(start.id,richtung);
-        if (verwandt) return verwandt;
+function geheImBaum(id,taste) {
+    const start = id || navigation.start;
+    if (taste==="ArrowDown" && eingeklappt.has(start)) {
+        // Erst nach der Neuanordnung steht fest, welches Kind ganz links liegt.
+        eingeklappt.delete(start);
+        if (!eingeklappt.size) schrittweise = false;
+        aktualisiere();
     }
-    let ziel = start;
-    let abstand = Infinity;
-    for (const box of boxen) {
-        const dx = box.x-start.x+(box.width-start.width)/2;
-        const dy = box.y-start.y+(box.height-start.height)/2;
-        // Ein leicht versetzter Nachbar rechts gehört nicht zur Richtung „unten“.
-        const vorwaerts = dx*x+dy*y;
-        if (vorwaerts<=0 || Math.abs(dx*y-dy*x)>vorwaerts) continue;
-        const entfernung = Math.hypot(dx,dy);
-        if (entfernung>=abstand) continue;
-        ziel = box;
-        abstand = entfernung;
-    }
-    return ziel.id;
-}
-
-function direktVerbunden(id,richtung) {
-    if (!richtung) return;
-    // Bei breiten Ästen liegt selbst der direkte Elternknoten außerhalb des 45°-Suchbereichs.
-    const pfeile = sichtbar.edges.filter(k=>k.role!=="feedback" && k.role!=="secondary");
-    if (richtung<0) return pfeile.find(k=>k.from===id)?.to;
-    return pfeile.find(k=>k.to===id && k.role!=="reference")?.from;
-}
-
-function fokussiereKnoten(id) {
-    if (!id) return;
-    const knotenDomElement = [...feld("zeichnung").querySelectorAll("[data-knoten]")].find(g=>g.dataset.id===id);
-    if (!knotenDomElement) return;
-    knotenDomElement.focus({preventScroll:true});
-    const boxRect = knotenDomElement.getBoundingClientRect();
-    const oben = feld("lagetitel").getBoundingClientRect().bottom+18;
-    const unten = innerHeight-125;
-    const breite = innerWidth;
-    if (boxRect.left<20 || boxRect.right>breite-20) ansicht.x += (breite-boxRect.left-boxRect.right)/2;
-    if (boxRect.top<oben || boxRect.bottom>unten) ansicht.y += (oben+unten-boxRect.top-boxRect.bottom)/2;
-    zeigeAnsicht();
+    const ziel = navigation.gehe(start,taste);
+    if (ziel) gezeichnetesTeil(ziel)?.focus({preventScroll:true});
+    return ziel;
 }
 
 function benoteDirekt(id,taste) {
@@ -1045,9 +1034,8 @@ function weiterNachBewertung(id,richtung,gespeichert) {
         uebernimmBewertung(gespeichert);
     }
     if (!sichtbar.bewerten || !board.nodes.some(n=>n.id===id)) return;
-    const weiter = navigationsziel(id,richtung);
-    fokussiereKnoten(weiter);
-    if (richtung && weiter!==id) waehleBewertung(weiter);
+    const weiter = geheImBaum(id,richtung);
+    if (richtung && weiter && weiter!==id) waehleBewertung(weiter);
 }
 
 function uebernimmBewertung(gespeichert) {
@@ -1063,11 +1051,7 @@ function bindeAnsicht() {
         const knotenDomElement = ereignis.target.closest("[data-knoten][role=button]");
         if (!knotenDomElement || ereignis.repeat) return;
         ereignis.preventDefault();
-        const id = knotenDomElement.dataset.id;
-        aktiviereKnoten(id);
-        if (feld("bewertung").open) return;
-        for (const teilDomElement of feld("zeichnung").querySelectorAll("[data-knoten]"))
-            if (teilDomElement.dataset.id===id) teilDomElement.focus({preventScroll:true});
+        aktiviereKnoten(knotenDomElement.dataset.id);
     });
     feld("zeichnung").addEventListener("pointerover",ereignis=>{
         if (zug) return;
@@ -1092,6 +1076,7 @@ function bindeAnsicht() {
     feld("zoom").onclick = ()=>zoome(1);
     flaecheDomElement.addEventListener("wheel",ereignis=>{
         ereignis.preventDefault();
+        halteFokusfahrtAn();
         if (bildschirm && !ereignis.ctrlKey) {
             ansicht.x -= ereignis.deltaX;
             ansicht.y -= ereignis.deltaY;
@@ -1123,9 +1108,20 @@ function einpassen() {
     zeigeAnsicht();
 }
 
-function zeigeAnsicht() {
+function halteFokusfahrtAn() {
+    if (!flaecheDomElement.classList.contains("fokusfahrt")) return;
+    const zeichnungDomElement = feld("zeichnung");
+    if (!zeichnungDomElement.getAnimations().length) return;
+    // Die Maus übernimmt den sichtbaren Zwischenstand, während ansicht bereits das Ziel enthält.
+    const {a,e,f} = zeichnungDomElement.getCTM();
+    Object.assign(ansicht,{x:e,y:f,zoom:a});
+    zeigeAnsicht();
+}
+
+function zeigeAnsicht({fokusfahrt=false}={}) {
     const {x,y,zoom} = ansicht;
     const transformation = `translate(${x} ${y}) scale(${zoom})`;
+    flaecheDomElement.classList.toggle("fokusfahrt",fokusfahrt);
     feld("zeichnung").setAttribute("transform",transformation);
     feld("raster").setAttribute("patternTransform",transformation);
     feld("zoom").textContent = Math.round(zoom*100)+" %";

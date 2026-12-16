@@ -21,6 +21,16 @@ const lesen = ()=>JSON.parse(readFileSync(pfad,"utf8"));
 const gespeichert = ()=>seite.locator("#status").filter({hasText:/^Gespeichert$/}).waitFor({state:"attached"});
 const fokussierterKnoten = seite.locator("#zeichnung [data-knoten]:focus");
 const fokus = ()=>fokussierterKnoten.getAttribute("data-id");
+
+async function erwarteBoxInMitte(knoten) {
+    await seite.waitForFunction(()=>!document.querySelector("#zeichnung").getAnimations().length);
+    const boxRect = await knoten.locator(":scope > :first-child").boundingBox();
+    const {width,height} = seite.viewportSize();
+    const dx = boxRect.x+boxRect.width/2-width/2;
+    const dy = boxRect.y+boxRect.height/2-height/2;
+    assert(Math.abs(dx)<1 && Math.abs(dy)<1,`Abstand der Boxmitte zur Fenstermitte: ${dx} px, ${dy} px`);
+}
+
 async function druckansicht() {
     await seite.click("#hauptmenue");
     await seite.click("#druckansicht");
@@ -344,6 +354,14 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
         }
         await seite.goto(url+"/");
         await seite.locator("#quer:checked").waitFor({state:"attached"});
+        const ersterAst = seite.locator('#zeichnung [data-knoten][data-id="CSF #1"]');
+        const zoomVorAbstieg = await seite.textContent("#zoom");
+        assert((await ersterAst.boundingBox()).x<0);
+        await seite.keyboard.press("Home");
+        await seite.keyboard.press("ArrowDown");
+        assert.equal(await fokus(),"CSF #1");
+        await erwarteBoxInMitte(ersterAst);
+        assert.equal(await seite.textContent("#zoom"),zoomVorAbstieg);
         assert(!await seite.isVisible("#quer"));
         assert(!await seite.isVisible("#zoom"));
         await seite.click("#hauptmenue");
@@ -370,11 +388,11 @@ async function pruefeGraph(name,operations,anzahl,kanten) {
         const rahmen = gruppe=>gruppe.first().evaluate(g=>getComputedStyle(g.firstElementChild).stroke);
         assert.equal(await rahmen(vorgaenger),await farbe(ausgang));
         assert.equal(await rahmen(nachfolger),await farbe(eingang));
-        const fokus = await rahmen(knoten);
-        assert.notEqual(fokus,await rahmen(vorgaenger));
-        assert.notEqual(fokus,await rahmen(nachfolger));
+        const fokusfarbe = await rahmen(knoten);
+        assert.notEqual(fokusfarbe,await rahmen(vorgaenger));
+        assert.notEqual(fokusfarbe,await rahmen(nachfolger));
         await knoten.dispatchEvent("pointerout");
-        assert.notEqual(await rahmen(knoten),fokus);
+        assert.notEqual(await rahmen(knoten),fokusfarbe);
         assert.equal(await eingang.count()+await ausgang.count(),0);
         assert.equal(await vorgaenger.count()+await nachfolger.count(),0);
         await menueaktion("#quer");
@@ -651,22 +669,25 @@ async function informationsebenen() {
     await seite.keyboard.press("ArrowUp");
     assert.equal(await fokus(),"GOAL");
     await menueaktion("#alleZu");
-    await seite.keyboard.press("ArrowDown");
-    assert.equal(await fokus(),"GOAL");
     assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),1);
-    await menueaktion("#alleAuf");
     await seite.keyboard.press("Home");
+    assert.equal(await fokus(),"GOAL");
     await seite.keyboard.press("ArrowDown");
     assert.equal(await fokus(),"a");
+    assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),2);
+    assert(!await seite.isVisible("#bewertung"));
     await seite.keyboard.press("ArrowRight");
     assert.equal(await fokus(),"a");
     await seite.keyboard.press("ArrowUp");
     assert.equal(await fokus(),"GOAL");
+    await menueaktion("#alleZu");
+    await seite.keyboard.press("Home");
     await seite.keyboard.press("Enter");
     await seite.fill("#wert","4.1");
     await seite.fill("#warum","Teilweise erreicht");
     await seite.keyboard.press("Control+ArrowDown");
     await seite.locator("#bewertung:modal #bewertungKennung").filter({hasText:"a · Note 2,3"}).waitFor();
+    await erwarteBoxInMitte(knoten);
     assert.equal(await seite.inputValue("#wert"),"2.3");
     await seite.keyboard.press("Escape");
     await seite.locator("#bewertung").waitFor({state:"hidden"});
@@ -847,10 +868,14 @@ async function knotensuche() {
     await seite.keyboard.press("Enter");
     assert.equal(await fokus(),"team:condition1");
     assert.equal(await knoten.count(),4,"Der zweite Ast bleibt eingeklappt");
-    const boxRect = await fokussierterKnoten.boundingBox();
-    const {width,height} = seite.viewportSize();
-    assert(Math.abs(boxRect.x+boxRect.width/2-width/2)<2);
-    assert(Math.abs(boxRect.y+boxRect.height/2-height/2)<2);
+    await erwarteBoxInMitte(fokussierterKnoten);
+
+    await seite.keyboard.press("Control+f");
+    await eingabe.fill("team:factor2");
+    await eingabe.press("Enter");
+    assert.equal(await fokus(),"team:factor2");
+    assert.equal(await fokussierterKnoten.getAttribute("aria-expanded"),"false");
+    await erwarteBoxInMitte(fokussierterKnoten);
 
     await seite.keyboard.press("Control+f");
     await eingabe.fill("Bedingung");
@@ -901,10 +926,7 @@ async function editmodus() {
     const zoom = ()=>seite.textContent("#zoom");
     async function erwarteMitte(id) {
         assert.equal(await fokus(),id);
-        const boxRect = await knoten(id).locator(":scope > :first-child").boundingBox();
-        const {width,height} = seite.viewportSize();
-        assert(Math.abs(boxRect.x+boxRect.width/2-width/2)<1);
-        assert(Math.abs(boxRect.y+boxRect.height/2-height/2)<1);
+        await erwarteBoxInMitte(knoten(id));
         assert.equal(await zoom(),massstab);
     }
 
@@ -922,7 +944,7 @@ async function editmodus() {
     assert.equal(await fokus(),"t:factor1");
     assert.equal(await knoten("t:condition1").count(),0);
     await seite.keyboard.press("ArrowUp");
-    assert.equal(await fokus(),"t:goal");
+    await erwarteMitte("t:goal");
     await seite.keyboard.press("e");
     await eingabe.fill("Verwerfen");
     await eingabe.press("Escape");
@@ -1234,21 +1256,123 @@ async function ergaenzungsbereich() {
     assert.deepEqual(lesen(),baumdaten(bild));
 }
 
-async function raeumlicheNavigation() {
-    await starte("Raum");
-    const operations = ["mitte","fern","links","oben","rechts","unten"].map(id=>({op:"addNode",id,text:"Box"}));
+async function halbiereNaechsteFokusfahrt() {
+    // Noch im Tastendruck anhalten, damit auch ein langsamer Testrechner den Zwischenstand sieht.
+    await seite.evaluate(()=>{
+        window.addEventListener("keydown",()=>{
+            for (const fahrt of document.querySelector("#flaeche").getAnimations({subtree:true})) {
+                fahrt.pause();
+                fahrt.currentTime = fahrt.effect.getComputedTiming().duration/2;
+            }
+        },{once:true});
+    });
+}
+
+async function baumnavigation() {
+    await starte("Baumnavigation");
+    await seite.emulateMedia({reducedMotion:"no-preference"});
+    const operations = ["mitte","fern","links","oben","rechts","unten","blatt"].map(id=>({op:"addNode",id,text:id}));
     operations.push({op:"setTreeType",treeType:"goalTree"},
         ...["links","mitte","rechts","fern"].map(from=>({op:"addEdge",id:from+"-oben",from,to:"oben"})),
         {op:"addEdge",id:"unten-mitte",from:"unten",to:"mitte"},
+        {op:"addEdge",id:"blatt-links",from:"blatt",to:"links"},
         {op:"addAssessment",id:"lage",date:"2026-12-15",scale:"schulnoten",entries:[]});
     await post("changes",{baseRevision:0,operations});
-    await seite.goto(url+"/#bildschirm");
+    const vorher = lesen();
+    await seite.goto(url+"/#schrittweise");
+    const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="${id}"]`);
+    const ausschnitt = ()=>seite.locator("#zeichnung").getAttribute("transform");
+    const schritt = async(taste,ziel)=>{
+        const zoom = await seite.textContent("#zoom");
+        await seite.keyboard.press(taste);
+        assert.equal(await seite.evaluate(()=>document.activeElement.dataset.id),ziel,taste);
+        await erwarteBoxInMitte(fokussierterKnoten);
+        assert.equal(await seite.textContent("#zoom"),zoom,taste);
+    };
+    await knoten("oben").locator(".faltzeichen").waitFor();
+    await schritt("Home","oben");
+    await schritt("ArrowRight","oben");
+    await schritt("ArrowDown","links");
+    assert.equal(await knoten("blatt").count(),0);
+    await schritt("Tab","oben");
+    await schritt("Shift+Tab","links");
+    await schritt("ArrowRight","mitte");
+    await schritt("ArrowDown","unten");
+    assert.equal(await knoten("blatt").count(),0,"Der andere Ast bleibt geschlossen");
+    await schritt("ArrowUp","mitte");
+
+    const zielmitte = ()=>knoten("rechts").evaluate(g=>{
+        const {x,width} = g.firstElementChild.getBoundingClientRect();
+        return x+width/2;
+    });
+    const vorFahrt = await zielmitte();
+    await halbiereNaechsteFokusfahrt();
+    await seite.keyboard.press("ArrowRight");
+    assert.equal(await fokus(),"rechts");
+    const unterwegs = await zielmitte();
+    assert(unterwegs>seite.viewportSize().width/2 && unterwegs<vorFahrt,"Der Knoten bewegt sich sichtbar zur Mitte");
+    assert(await seite.evaluate(()=>getComputedStyle(document.querySelector("#zeichnung")).transform===
+        getComputedStyle(document.querySelector("#raster")).transform));
+    await schritt("ArrowRight","fern");
+    await schritt("ArrowRight","fern");
+    await seite.emulateMedia({reducedMotion:"reduce"});
+    await seite.keyboard.press("ArrowLeft");
+    assert.equal(await fokus(),"rechts");
+    assert.equal(await seite.locator("#zeichnung").evaluate(g=>g.getAnimations().length),0);
+    await erwarteBoxInMitte(fokussierterKnoten);
+    await seite.emulateMedia({reducedMotion:"no-preference"});
+    await schritt("ArrowDown","rechts");
+
+    const vorMausklick = await ausschnitt();
+    await knoten("unten").click({button:"right"});
+    assert.equal(await fokus(),"unten");
+    assert.equal(await ausschnitt(),vorMausklick);
+    assert(!await seite.isVisible("#knotenmenue"));
+    await knoten("links").click({button:"middle"});
+    assert.equal(await fokus(),"links");
+    assert.equal(await ausschnitt(),vorMausklick);
+    assert.equal(await knoten("blatt").count(),0);
+    await menueaktion("#edit");
+    await knoten("links").click({button:"right"});
+    const menue = seite.locator("#knotenmenue");
+    assert(await menue.isVisible());
+    const rahmen = id=>knoten(id).evaluate(g=>getComputedStyle(g).outlineStyle);
+    assert.equal(await rahmen("links"),"solid");
+    await seite.keyboard.press("ArrowDown");
+    assert(await menue.getByText("Kind hinzufügen").evaluate(t=>t.matches(":focus")));
+    await schritt("Escape","links");
+    assert(!await menue.isVisible());
+    await schritt("ArrowDown","blatt");
+    assert(!await seite.isVisible("#knotenDialog"));
+    assert.equal(await rahmen("links"),"none");
+    await schritt("ArrowRight","blatt");
+    await schritt("ArrowUp","links");
+    await schritt("ArrowLeft","links");
+    await schritt("End","blatt");
+
     await menueaktion("#ebenenleiste input");
-    const mitte = seite.locator('#zeichnung [data-knoten][data-id="mitte"]');
-    for (const [taste,ziel] of [["ArrowRight","rechts"],["ArrowLeft","links"],["ArrowUp","oben"],["ArrowDown","unten"]]) {
-        await mitte.press(taste);
-        assert.equal(await seite.evaluate(()=>document.activeElement.dataset.id),ziel);
-    }
+    await knoten("mitte").click({button:"middle"});
+    assert.equal(await fokus(),"mitte");
+    assert(!await seite.isVisible("#bewertung"));
+    await schritt("ArrowDown","unten");
+    await schritt("ArrowLeft","unten");
+    await halbiereNaechsteFokusfahrt();
+    await seite.keyboard.press("ArrowUp");
+    assert.equal(await fokus(),"mitte");
+    const anfang = await ausschnitt();
+    const {x,y,width,height} = await knoten("links").boundingBox();
+    await seite.mouse.move(x+width/2,y+height/2);
+    await seite.mouse.down({button:"middle"});
+    await seite.mouse.move(x+width/2+60,y+height/2+40,{steps:5});
+    await seite.mouse.up({button:"middle"});
+    assert.notEqual(await ausschnitt(),anfang);
+    const verschoben = await knoten("links").boundingBox();
+    const dx = verschoben.x+verschoben.width/2-(x+width/2);
+    const dy = verschoben.y+verschoben.height/2-(y+height/2);
+    assert(Math.abs(dx-60)<1 && Math.abs(dy-40)<1,`Ziehen ab Zwischenstand: ${dx} px, ${dy} px statt 60 px, 40 px`);
+    assert.equal(await fokus(),"mitte","Verschieben setzt keinen neuen Fokus");
+    assert.deepEqual(lesen(),vorher);
+    console.log("Baumnavigation: Astgrenzen, Aufklappen, Menüfokus und Mitteltaste in allen drei Modi bestanden.");
 }
 
 async function faltlayout() {
@@ -1286,6 +1410,12 @@ async function faltlayout() {
     await links.locator(".faltzeichen").click();
     assert.equal(await abstand(),vorher);
     assert.equal(await pfeil.getAttribute("d"),verlauf);
+    await seite.keyboard.press("Home");
+    await seite.keyboard.press("ArrowDown");
+    assert.equal(await fokus(),"links");
+    await seite.keyboard.press("Enter");
+    assert.equal(await seite.locator("[data-knoten]").count(),4);
+    await erwarteBoxInMitte(links);
     assert.deepEqual(lesen(),baumdaten(original));
 }
 
@@ -1368,6 +1498,7 @@ async function baumprofile() {
 }
 
 try {
+    await baumnavigation();
     await direktnoten();
     await nachbarnUndKennungen();
     await editmodus();
@@ -1378,7 +1509,6 @@ try {
     await knotensuche();
     await baumprofile();
     await ergaenzungsbereich();
-    await raeumlicheNavigation();
     await informationsebenen();
     await faltlayout();
     await queransicht();
