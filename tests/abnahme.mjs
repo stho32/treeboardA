@@ -985,6 +985,49 @@ async function informationsebenen() {
     assert.equal(await seite.locator("#zeichnung .grundtext").count(),0);
 }
 
+async function bewertenUnterMauszeiger() {
+    const vorher = await oeffneZielbaumMitLagebild("Bewerten ohne Knotenfokus");
+    const links = seite.locator('#zeichnung [data-knoten][data-id="t:condition1"]');
+    const marke = id=>seite.locator(`#zeichnung [data-ebene][data-ziel="t:${id}"]`);
+    const erwarteWert = (id,wert)=>marke(id).locator("text").filter({hasText:wert}).waitFor({timeout:3000});
+    const ausschnitt = ()=>seite.locator("#zeichnung").getAttribute("transform");
+    await menueaktion("#lagebild");
+    const ansicht = await ausschnitt();
+
+    await links.hover();
+    await seite.mouse.move(15,400);
+    await seite.keyboard.press("5");
+    await seite.locator('#zeichnung [data-kante][data-id="t:edge2"]').hover();
+    await seite.keyboard.press("1");
+    await links.hover();
+    await seite.keyboard.press("4");
+    await marke("condition2").hover();
+    await seite.keyboard.press("6");
+    await erwarteWert("condition2","6,0");
+    await erwarteWert("condition1","4,0");
+    assert.equal(lesen().revision,vorher.revision+2,"Freie Fläche und Pfeil sind keine Bewertungsziele");
+    assert.equal(await fokussierterKnoten.count(),0);
+    assert.equal(await ausschnitt(),ansicht);
+    assert(!await seite.isVisible("#bewertung"));
+
+    // Nach dem Neuzeichnen steht die Maus noch auf der Note des zweiten Knotens.
+    await seite.keyboard.press("0");
+    await erwarteWert("condition2","–");
+    await seite.keyboard.press("Alt+p");
+    await links.hover();
+    await seite.keyboard.press("2");
+    await erwarteWert("condition1","?");
+    await marke("condition1").hover();
+    await seite.locator("body").dispatchEvent("keydown",{key:"0",code:"Numpad0",location:3});
+    await erwarteWert("condition1","–");
+    assert.equal(await fokussierterKnoten.count(),0);
+    const nachher = lesen();
+    assert.deepEqual(nachher.checks,[{targetId:"t:condition1",status:"unchecked"}]);
+    assert.equal(nachher.revision,vorher.revision+5);
+    assert.equal(nachher.assessments[0].entries.find(e=>e.targetId==="t:condition1").value,4);
+    assert.equal(nachher.assessments[0].entries.find(e=>e.targetId==="t:condition2").value,undefined);
+}
+
 async function mehrfachauswahl() {
     await starte("Mehrfachauswahl");
     const eintrag = {targetId:"b",value:2.3,note:"Nachweis vorhanden",evidence:"Protokoll",due:"2027-01-15"};
@@ -1005,9 +1048,11 @@ async function mehrfachauswahl() {
     await markiere("c","Control");
     assert.equal(await anzahl(),2);
     assert.equal(lesen().revision,vorher.revision);
+    await knoten("a").hover();
     await seite.keyboard.press("5");
     await note("b").filter({hasText:"5,0"}).waitFor();
     assert.equal(await note("GOAL").textContent(),"5,0");
+    assert.equal(await note("a").textContent(),"–");
     assert.equal(await note("c").textContent(),"3,0");
     assert.equal(await anzahl(),2);
     assert.equal(lesen().revision,vorher.revision+1);
@@ -1055,6 +1100,10 @@ async function pruefmodus() {
     assert.equal(await knoten("condition1").locator(".grundtext").textContent(),hinweis);
     // Das Live-Update kann vor der Antwort des Speicherdialogs eintreffen.
     assert.equal(await fokus(),"t:condition1");
+    await knoten("condition2").hover();
+    await seite.keyboard.press("0");
+    await titel.filter({hasText:"0 von 5 geprüft · 1 zur Klärung"}).waitFor();
+    assert.deepEqual(lesen().checks.find(e=>e.targetId===lage.targetId),{targetId:lage.targetId,status:"unchecked",note:hinweis});
     await seite.keyboard.press("1");
     await titel.filter({hasText:"1 von 5 geprüft · 1 zur Klärung"}).waitFor();
     await seite.keyboard.press("3");
@@ -1108,6 +1157,7 @@ async function direktnoten() {
     await seite.goto(url+"/#lagebild");
     await note("a").filter({hasText:"2,3"}).waitFor();
     const vorher = lesen();
+    await seite.mouse.move(15,400);
     await seite.keyboard.press("2");
     await seite.keyboard.press("Home");
     await seite.keyboard.press("0");
@@ -1951,6 +2001,7 @@ try {
     await arbeitsmodus();
     await beenden();
     await minimap();
+    await bewertenUnterMauszeiger();
     await mehrfachauswahl();
     await pruefmodus();
     await baumnavigation();

@@ -100,8 +100,8 @@ Unter **Hauptmenü → Arbeitsmodus** wählst du einen der vier Modi. Mit den Ta
 - **Navigation:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Im Hauptmenü findest du unter **Navigation** die Suche und den Zoom, unter **Darstellung** die Minimap und Querverbindungen und unter **Baumstruktur** das schrittweise Aufdecken.
 - **Minimap:** Ist die Zeichnung bei 100 % größer als das Fenster, erscheint unten rechts eine Übersicht. Klicke darin auf das gewünschte Ziel oder ziehe den violetten Ausschnitt. Der Zoom bleibt erhalten. Die Karte folgt Faltungen, Änderungen und Ebenenfarben. Im Menü kannst du sie für diese Ansicht ein- oder ausschalten.
 - **Knoten suchen:** Strg+F (Mac: Cmd+F) öffnet die Suche. Sie ist auch im Hauptmenü und im Editor über die Lupe erreichbar. ID, Kennung oder Text eingeben, etwa `NC #205`, `nc205` oder `psychologische Sicherheit`. Treffer anklicken oder mit den Pfeiltasten auswählen und mit Enter bestätigen. Treeboard öffnet bei Bedarf den Ast und zentriert den Knoten. Esc bricht die Suche ab.
-- **Lagebild (nur Goal Tree):** Mit dem Stift neben „Lagebild“ den Stichtag anlegen. Danach ist der Modus verfügbar. Mit den Pfeiltasten einen Knoten auswählen und `1` bis `6` drücken. Treeboard speichert die Schulnote sofort und behält den Fokus am Knoten. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
-- **Prüfmodus:** In allen Baumtypen im Hauptmenü oder über `/#pruefmodus` öffnen. `1` markiert einen Knoten als geprüft, `2` zur Klärung mit der KI und `3` als ungeprüft.
+- **Lagebild (nur Goal Tree):** Mit dem Stift neben „Lagebild“ den Stichtag anlegen. Danach ist der Modus verfügbar. `1` bis `6` speichern die Schulnote sofort, `0` setzt sie zurück. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
+- **Prüfmodus:** In allen Baumtypen im Hauptmenü oder über `/#pruefmodus` öffnen. `1` markiert einen Knoten als geprüft, `2` zur Klärung mit der KI und `0` oder `3` als ungeprüft.
 - **Zeichenwerkzeuge:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
 - **Automatisieren:** Unter **Schnittstelle** die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.
 
@@ -119,6 +119,12 @@ In allen vier Modi gilt dieselbe Steuerung. Mit `Pos1` beginnst du an der Wurzel
 | Rechtsklick | Fokus setzen und das Knotenmenü öffnen, wenn Aktionen verfügbar sind. |
 
 Geschwister folgen ihrer sichtbaren Reihenfolge von links nach rechts, auch wenn sie in der Höhe versetzt sind. Bei „Ziel links“ zählt im Hauptbaum die Reihenfolge von oben nach unten. Querverbindungen ändern die Zugehörigkeit zum Ast nicht. Die Wurzeln der Ergänzungsbäume bilden eine eigene Reihe.
+
+### Mit Ziffern bewerten
+
+Im **Lagebild** und im **Prüfmodus** kannst du den Mauszeiger auf einen Knoten oder seine Bewertungsmarke bewegen und direkt eine Ziffer drücken. So kannst du ohne Klick von Knoten zu Knoten gehen. Der Bildausschnitt bleibt dabei stehen.
+
+Die Ziffer gilt zuerst für alle markierten Knoten. Ohne Markierung hat der Knoten mit Tastaturfokus Vorrang. Erst wenn auch kein Knoten den Fokus hat, zählt der Knoten unter dem Mauszeiger. Über einer freien Stelle oder einem Pfeil hat die Ziffer dann keine Wirkung.
 
 ### Mehrere Knoten auswählen
 
@@ -143,7 +149,7 @@ Eine eigene Note am Elternknoten ersetzt dort die automatisch berechnete Note. D
 |---|---|---|
 | `1` | Grün | Geprüft |
 | `2` | Gelb | Mit der KI klären |
-| `3` | Rot | Nicht geprüft (Ausgangszustand) |
+| `0` oder `3` | Rot | Nicht geprüft (Ausgangszustand) |
 
 Klick oder `Enter` öffnet den Prüfhinweis. `Strg+Enter` speichert ihn. Die Zifferntasten ändern nur den Status. Jeder Knoten hat einen eigenen Prüfstand, auch Eltern und Ergänzungen. Die Fortschrittsanzeige zählt den gesamten Baum einschließlich eingeklappter Äste. Prüfhinweise erscheinen nur im Prüfmodus und in dessen Druckansicht.
 

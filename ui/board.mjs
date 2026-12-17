@@ -526,8 +526,7 @@ function aktualisiere() {
         if (ruecklaeufe===1) hinweis = "Eine Querverbindung mit Rücklauf";
         if (ruecklaeufe>1) hinweis = `${ruecklaeufe} Querverbindungen mit Rücklauf`;
     }
-    if (sichtbar.bewerten==="lagebild") hinweis = "Strg/Cmd oder Umschalt + Klick: auswählen · 1–6: Note · 0: zurücksetzen · Enter oder Klick: Details";
-    if (sichtbar.bewerten==="pruefmodus") hinweis = "Strg/Cmd oder Umschalt + Klick: auswählen · 1: geprüft · 2: mit KI klären · 3: nicht geprüft · Enter: Hinweis";
+    if (sichtbar.bewerten) hinweis = feld(sichtbar.bewerten).labels[0].title;
     if (sichtbar.editieren) hinweis = "E: Bearbeiten · C: Kind · N: Nachbar · Entf: Ast löschen · Rechtsklick: Menü";
     feld("hinweis").textContent = hinweis;
 }
@@ -1068,13 +1067,8 @@ function navigiereBaum(ereignis) {
     if (ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey || ereignis.isComposing) return;
     if (ereignis.target.closest("input:not([type=checkbox]),textarea,select,[contenteditable]")) return;
     if (ereignis.key==="Escape") return loeseBewertungsauswahl();
-    const hatZiel = bewertungsauswahl.size || ereignis.target.matches("#zeichnung [data-knoten]:focus");
     const bewertung = direktbewertung(sichtbar.bewerten,ereignis.key);
-    if (bewertung && hatZiel) {
-        ereignis.preventDefault();
-        if (!ereignis.repeat) bewerteDirekt(ereignis.target.dataset.id,bewertung);
-        return;
-    }
+    if (bewertung) return bewerteDirekt(ereignis,bewertung);
     if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(ereignis.key)) return;
     ereignis.preventDefault();
     const id = ereignis.target.closest("[data-knoten]")?.dataset.id;
@@ -1095,18 +1089,29 @@ function geheImBaum(id,taste) {
 }
 
 function direktbewertung(modus,taste) {
-    if (modus==="pruefmodus" && /^[123]$/.test(taste))
-        return {status:{1:"checked",2:"discuss",3:"unchecked"}[taste]};
+    if (modus==="pruefmodus" && /^[0-3]$/.test(taste))
+        return {status:{0:"unchecked",1:"checked",2:"discuss",3:"unchecked"}[taste]};
     if (modus!=="lagebild" || !/^[0-6]$/.test(taste)) return;
     if (taste==="0") return {value:undefined};
     return {value:Number(taste)};
 }
 
-function bewerteDirekt(id,bewertung) {
-    let ids = [id];
-    if (bewertungsauswahl.size) ids = [...bewertungsauswahl];
+function bewerteDirekt(ereignis,bewertung) {
+    const ids = bewertungsziele(ereignis.target);
+    if (!ids.length) return;
+    ereignis.preventDefault();
+    if (ereignis.repeat) return;
     offeneBewertungen.push({ids,bewertung});
     if (!bewertungsspeicherung) bewertungsspeicherung = speichereDirekt().finally(()=>{bewertungsspeicherung = undefined;});
+}
+
+function bewertungsziele(zielDomElement) {
+    if (bewertungsauswahl.size) return [...bewertungsauswahl];
+    if (zielDomElement.matches("#zeichnung [data-knoten]:focus")) return [zielDomElement.dataset.id];
+    if (document.querySelector(":popover-open")) return [];
+    const unterMausDomElement = feld("zeichnung").querySelector(`[data-knoten]:hover,[data-ebene="${sichtbar.bewerten}"]:hover`);
+    if (!unterMausDomElement) return [];
+    return [unterMausDomElement.dataset.id || unterMausDomElement.dataset.ziel];
 }
 
 async function speichereDirekt() {

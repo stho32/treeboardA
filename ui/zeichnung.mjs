@@ -53,7 +53,7 @@ function aktiviereBox(knotenDomElement,box,editieren,eltern,modus) {
         knotenDomElement.setAttribute("aria-keyshortcuts",tasten);
     } else if (modus==="pruefmodus") {
         aktion = "Prüfstatus und Hinweis bearbeiten";
-        knotenDomElement.setAttribute("aria-keyshortcuts","1 2 3 Enter Space");
+        knotenDomElement.setAttribute("aria-keyshortcuts","0 1 2 3 Enter Space");
     } else knotenDomElement.setAttribute("aria-keyshortcuts","0 1 2 3 4 5 6 Enter Space");
     knotenDomElement.setAttribute("aria-label",`${box.label || box.text}: ${aktion}`);
 }

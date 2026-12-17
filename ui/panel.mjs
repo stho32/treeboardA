@@ -59,9 +59,11 @@ function zeigeModuswahl(modus,vorschau,stand) {
         wahlDomElement.disabled = vorschau || (wahlDomElement.value==="lagebild" && !stand);
         wahlDomElement.checked = wahlDomElement.value===modus;
     }
+    const zielhinweis = "Strg/Cmd oder Umschalt + Klick: auswählen · Ohne Auswahl und Knotenfokus zählt der Knoten unter der Maus.";
+    feld("pruefmodus").labels[0].title = `1: geprüft · 2: mit KI klären · 0 oder 3: nicht geprüft · Klick oder Enter: Hinweis · ${zielhinweis}`;
     const lagebildDomElement = feld("lagebild").labels[0];
     lagebildDomElement.title = "Mit dem Stift zuerst ein Lagebild anlegen.";
-    if (stand) lagebildDomElement.title = "Strg/Cmd oder Umschalt + Klick: Mehrfachauswahl · 1–6: Note setzen · 0: Note zurücksetzen · Klick oder Enter: Details";
+    if (stand) lagebildDomElement.title = `1–6: Note setzen · 0: Note zurücksetzen · Klick oder Enter: Details · ${zielhinweis}`;
 }
 
 function aktiviereMarke(ereignis) {
