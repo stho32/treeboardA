@@ -132,7 +132,7 @@ async function arbeitsmodus() {
     await links.click({button:"middle"});
     const ausschnitt = ()=>seite.locator("#zeichnung").getAttribute("transform");
     const vorher = await ausschnitt();
-    const kuerzel = {normal:"a",edit:"b",pruefmodus:"p",lagebild:"l"};
+    const kuerzel = {normal:"a",edit:"b",pruefmodus:"p",lagebild:"z"};
     for (const von of Object.keys(kuerzel)) {
         for (const nach of Object.keys(kuerzel)) {
             if (von===nach) continue;
@@ -159,8 +159,10 @@ async function arbeitsmodus() {
     assert.equal(await modus(),"edit");
     assert.equal(await seite.inputValue("#knotenText"),"Noch nicht gespeichert");
     await seite.keyboard.press("Escape");
+    await seite.keyboard.press("Alt+l");
+    assert.equal(await modus(),"edit","Alt+L bleibt dem Browser überlassen");
     await seite.keyboard.press("Control+Alt+p");
-    await seite.keyboard.press("Alt+Shift+l");
+    await seite.keyboard.press("Alt+Shift+z");
     await links.dispatchEvent("keydown",{key:"a",altKey:true,repeat:true});
     assert.equal(await modus(),"edit");
     await druckansicht();
@@ -191,8 +193,11 @@ async function pruefeMenuesImKleinenFenster(links) {
     await menue.getByRole("group",{name:"Baumstruktur"}).getByText("Alle ausklappen").click();
     assert(!await links.locator(".faltzeichen").isVisible());
     assert(await menue.isVisible());
-    await menue.getByRole("radio",{name:"Edit-Modus"}).check();
+    await menue.getByRole("radio",{name:"Bearbeiten-Modus"}).check();
     await seite.keyboard.press("Escape");
+    const kopfRect = await seite.locator("header").boundingBox();
+    const menueRect = await seite.locator("#hauptmenue").boundingBox();
+    assert(kopfRect.x+kopfRect.width<=menueRect.x,"Die Kopfzeile des Bearbeiten-Modus überlappt das Hauptmenü nicht");
     await seite.keyboard.press("Home");
     await erwarteBoxInMitte(fokussierterKnoten);
     await fokussierterKnoten.click({button:"right"});
@@ -912,7 +917,7 @@ async function informationsebenen() {
     await post("changes",{baseRevision:0,operations:operations.slice(0,3)});
     await seite.goto(url+"/");
     await gespeichert();
-    await seite.keyboard.press("Alt+l");
+    await seite.keyboard.press("Alt+z");
     assert(await seite.isChecked("#normal"));
     assert(!await seite.isVisible("#ebenen"));
     await oeffneLagebildDialog();
@@ -1345,7 +1350,7 @@ async function knotensuche() {
 }
 
 async function editmodus() {
-    await starte("Edit-Modus");
+    await starte("Bearbeiten-Modus");
     const anfang = await post("changes",{baseRevision:0,operations:[
         {op:"insertTemplate",template:"goalTree",id:"t"},
         {op:"addAssessment",id:"lage",date:"2026-12-16",scale:"schulnoten",
@@ -1466,7 +1471,7 @@ async function editmodus() {
     assert.equal(await seite.locator("#zeichnung [data-knoten]").count(),3);
     assert.deepEqual(lesen().nodes.map(n=>n.id),["t:goal","t:factor2","t:condition2"]);
     assert.deepEqual(lesen().assessments[0].entries,[]);
-    console.log("Edit-Modus: Moduswechsel, Knotentasten, Tastatur, Lösungen, ganzer Ast und Rückgängig bestanden.");
+    console.log("Bearbeiten-Modus: Moduswechsel, Knotentasten, Tastatur, Lösungen, ganzer Ast und Rückgängig bestanden.");
 }
 
 async function nachbarnUndKennungen() {
@@ -1597,7 +1602,7 @@ async function nachbarnUndKennungen() {
     await speichern.click();
     await gespeichert();
     assert.equal(lesen().nodes.find(n=>n.id===mitSuffix).label,"NC #313b");
-    console.log("Edit-Modus: Nachbarn, Nummernvorschläge, Konflikte, Typ- und Kreiswechsel bestanden.");
+    console.log("Bearbeiten-Modus: Nachbarn, Nummernvorschläge, Konflikte, Typ- und Kreiswechsel bestanden.");
 }
 
 async function zielErsetzen() {
@@ -1630,7 +1635,7 @@ async function zielErsetzen() {
 }
 
 async function editmodusMitLiveAenderungen() {
-    await starte("Edit-Modus im Netz");
+    await starte("Bearbeiten-Modus im Netz");
     const basis = await post("changes",{baseRevision:0,operations:[
         {op:"insertTemplate",template:"prerequisiteTree",id:"t"}
     ]});

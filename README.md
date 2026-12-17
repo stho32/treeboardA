@@ -21,7 +21,7 @@ Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt d
 2. **Link kopieren** und auf dem zweiten Rechner öffnen. Alle Geräte im gewählten IPv4-Subnetz können das Board bearbeiten. Änderungen und Vorschauen erscheinen auf beiden Rechnern live.
 3. **Freigabe beenden** trennt die LAN-Verbindungen. Das geht von beiden Rechnern aus. Die lokale Sitzung läuft weiter.
 
-Im Hauptmenü schaltet **Edit-Modus** die direkte Bearbeitung des Baums ein. Im Goal Tree öffnet der **Stift neben Lagebild** den Dialog für den Stichtag. Die Datei liegt weiterhin auf dem Rechner, auf dem Treeboard läuft.
+Im Hauptmenü schaltet **Bearbeiten-Modus** die direkte Bearbeitung des Baums ein. Im Goal Tree öffnet der **Stift neben Lagebild** den Dialog für den Stichtag. Die Datei liegt weiterhin auf dem Rechner, auf dem Treeboard läuft.
 
 Die Freigabe gilt für den laufenden Prozess. Für einen Neustart mit derselben Adresse die private IPv4-Adresse des Rechners und den Port angeben, zum Beispiel:
 
@@ -91,11 +91,11 @@ Unter **Hauptmenü → Arbeitsmodus** wählst du einen der vier Modi. Mit den Ta
 | Modus | Kürzel | Linksklick auf einen Knoten |
 |---|---|---|
 | Ansicht | `Alt+A` | Ast ein- oder ausklappen, wenn der Knoten Kinder hat |
-| Edit-Modus | `Alt+B` | Knoten zum Bearbeiten auswählen |
+| Bearbeiten-Modus | `Alt+B` | Knoten zum Bearbeiten auswählen |
 | Prüfmodus | `Alt+P` | Prüfstatus und Hinweis öffnen |
-| Lagebild | `Alt+L` | Note und Begründung öffnen |
+| Lagebild | `Alt+Z` (Zustand) | Note und Begründung öffnen |
 
-**Rechtsklick** auf einen Elternknoten öffnet in jedem Modus das Knotenmenü. Lass die Maustaste los und wähle unter **Ansicht** den Eintrag **Ast einklappen** oder **Ast ausklappen**. Im Edit-Modus gibt es auch für Blätter ein Menü mit Bearbeitungsaktionen. Mit `↑` und `↓` wählst du einen Eintrag, mit `Enter` führst du ihn aus. `Esc` bringt den Fokus zum Knoten zurück. Ein Klick außerhalb schließt das Menü.
+**Rechtsklick** auf einen Elternknoten öffnet in jedem Modus das Knotenmenü. Lass die Maustaste los und wähle unter **Ansicht** den Eintrag **Ast einklappen** oder **Ast ausklappen**. Im Bearbeiten-Modus gibt es auch für Blätter ein Menü mit Bearbeitungsaktionen. Mit `↑` und `↓` wählst du einen Eintrag, mit `Enter` führst du ihn aus. `Esc` bringt den Fokus zum Knoten zurück. Ein Klick außerhalb schließt das Menü.
 
 - **Navigation:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Im Hauptmenü findest du unter **Navigation** die Suche und den Zoom, unter **Darstellung** die Minimap und Querverbindungen und unter **Baumstruktur** das schrittweise Aufdecken.
 - **Minimap:** Ist die Zeichnung bei 100 % größer als das Fenster, erscheint unten rechts eine Übersicht. Klicke darin auf das gewünschte Ziel oder ziehe den violetten Ausschnitt. Der Zoom bleibt erhalten. Die Karte folgt Faltungen, Änderungen und Ebenenfarben. Im Menü kannst du sie für diese Ansicht ein- oder ausschalten.
@@ -155,7 +155,7 @@ Klick oder `Enter` öffnet den Prüfhinweis. `Strg+Enter` speichert ihn. Die Zif
 
 Für eine Besprechung markierst du die Knoten gelb und gibst der KI über **API-Adresse kopieren** die Adresse. Beispielauftrag: „Lies `GET /api/checks?status=discuss` und hinterfrage mit mir die markierten Aussagen anhand der Prüfhinweise. Stelle jeweils eine Frage.“ Die [Prüfabfrage](Dokumentation/API.md#manueller-prüfmodus) liefert auch die direkten Beziehungen. Du entscheidest, wann ein Punkt geklärt ist.
 
-### Knoten im Edit-Modus bearbeiten
+### Knoten im Bearbeiten-Modus
 
 Knoten anklicken oder mit den Pfeiltasten auswählen. Rechtsklick öffnet das Knotenmenü.
 

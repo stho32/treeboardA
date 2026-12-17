@@ -25,7 +25,7 @@
 </div>
 <header class="leiste">
  <img class="logo" src="/favicon.ico" alt="Treeboard">
- <div><strong id="name">Treeboard</strong><strong id="editTitel">Edit-Modus</strong><small id="status" role="status">Laden …</small></div>
+ <div><strong id="name">Treeboard</strong><strong id="editTitel">Bearbeiten-Modus</strong><small id="status" role="status">Laden …</small></div>
  <button type="button" id="zurueck" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12M9 5l-5 5 5 5"/></svg></button>
  <button type="button" id="vor" title="Wiederholen (Strg+Y)" aria-label="Wiederholen" disabled><svg viewBox="0 0 24 24"><path d="M20 10H10a6 6 0 0 0 0 12M15 5l5 5-5 5"/></svg></button>
 </header>
@@ -37,10 +37,10 @@
  <div class="menuegruppe" id="arbeitsmodus" role="radiogroup" aria-labelledby="gruppeModus">
   <h3 id="gruppeModus">Arbeitsmodus</h3>
   <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="normal" value="normal" aria-keyshortcuts="Alt+A" checked>Ansicht</label>
-  <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="edit" value="edit" aria-keyshortcuts="Alt+B" disabled>Edit-Modus</label>
+  <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="edit" value="edit" aria-keyshortcuts="Alt+B" disabled>Bearbeiten-Modus</label>
   <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="pruefmodus" value="pruefmodus" aria-keyshortcuts="Alt+P" disabled>Prüfmodus</label>
   <div id="ebenenleiste">
-   <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="lagebild" value="lagebild" aria-keyshortcuts="Alt+L" disabled>Lagebild</label>
+   <label class="moduswahl"><input type="radio" name="arbeitsmodus" id="lagebild" value="lagebild" aria-keyshortcuts="Alt+Z" disabled>Lagebild</label>
    <button type="button" data-register="lagebild" aria-haspopup="dialog" aria-controls="ebenen" aria-label="Lagebild bearbeiten" title="Lagebild bearbeiten" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L9 19zM14 6l4 4"/></svg>
    </button>
@@ -250,7 +250,7 @@
 </section>
 <section id="leer" hidden>
  <h1>Dein Treeboard ist leer</h1>
-  <p>Im Hauptmenü oben rechts kannst du den Edit-Modus einschalten oder die API-Adresse kopieren.</p>
+  <p>Im Hauptmenü oben rechts kannst du den Bearbeiten-Modus einschalten oder die API-Adresse kopieren.</p>
  <button type="button" id="anfang">Erste Aussage erstellen</button>
 </section>
 <aside class="leiste" hidden>

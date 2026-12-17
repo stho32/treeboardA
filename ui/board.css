@@ -152,6 +152,7 @@ body:has(#druck:not([hidden])) :is(#lagetitel,#prueftitel,#auswahlzahl,#uebersic
 #api .moduswahl:has(:disabled){color:#788399;cursor:default}
 body:not(.editieren) #editTitel,body.editieren #name,body:not(.betrachter) #leer p,body.editieren #leer p{display:none}
 body.editieren header div{max-width:none}
+@media(max-width:380px){body.editieren header .logo{display:none}}
 #editTitel{color:#5141c7}
 #zeichnung [data-aktion]{cursor:pointer;color:#5141c7;outline:none}
 #zeichnung [data-aktion=loeschen],#knotenmenue [data-aktion=loeschen],#knotenFehler{color:#b03141}
