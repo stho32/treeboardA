@@ -33,6 +33,21 @@ async function start(t) {
     return {hole,sende,pfad,url,lesen:()=>JSON.parse(readFileSync(pfad,"utf8"))};
 }
 
+test("Markdown-Module werden auch mit Versionsparameter als JavaScript ausgeliefert",async t=>{
+    const {url,hole} = await start(t);
+    for (const pfad of ["/markdown.mjs","/markdown-it.min.js"]) {
+        const original = await fetch(url+pfad);
+        assert.equal(original.status,200);
+        assert.match(original.headers.get("content-type"),/^text\/javascript\b/);
+        const versioniert = await fetch(url+pfad+"?v=1");
+        assert.equal(versioniert.status,200);
+        assert.equal(versioniert.headers.get("content-type"),original.headers.get("content-type"));
+        assert.equal(versioniert.headers.get("x-content-type-options"),"nosniff");
+        assert.equal(await versioniert.text(),await original.text());
+    }
+    await hole("/unbekannt.js?v=1",404);
+});
+
 test("Von der kopierten Adresse über OpenAPI zur Vorschau, Verwerfen, Übernahme und Konflikt",async t=>{
     const {hole,sende,lesen} = await start(t);
     const api = await hole("/api");

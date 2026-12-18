@@ -1,8 +1,13 @@
 "use strict";
-import "./markdown-it.min.js";
 
-const parser = window.markdownit({html:false,linkify:false});
-parser.validateLink = href=>/^https?:\/\//i.test(href) && URL.canParse(href);
+let parser;
+try {
+    await import("./markdown-it.min.js");
+    parser = window.markdownit({html:false,linkify:false});
+    parser.validateLink = href=>/^https?:\/\//i.test(href) && URL.canParse(href);
+} catch (fehler) {
+    console.warn("Markdown-Vorschau nicht verfügbar. Beschreibungen erscheinen als Quelltext.",fehler);
+}
 const elemente = new Set(["p","strong","em","s","a","ul","ol","li","blockquote","h1","h2","h3","h4","h5","h6",
     "table","thead","tbody","tr","th","td"]);
 
@@ -13,7 +18,12 @@ export function formatiere(ziel,quelle) {
         ziel.textContent = "Noch keine Beschreibung.";
         return;
     }
-    zeichne(ziel,parser.parse(quelle,{}));
+    if (parser) zeichne(ziel,parser.parse(quelle,{}));
+    else {
+        const text = document.createElement("pre");
+        text.textContent = quelle;
+        ziel.append(text);
+    }
 }
 
 function zeichne(eltern,token) {
@@ -52,6 +62,11 @@ export function beschreibung(bereich,quelle="") {
     const ansicht = bereich.querySelector(".markdown");
     const eingabe = bereich.querySelector("textarea");
     const stift = bereich.querySelector("button");
+    if (!parser) {
+        const hinweis = document.createElement("p");
+        hinweis.textContent = "Markdown-Vorschau nicht verfügbar. Auf dem Rechner mit dem Board im Projektordner „npm ci“ ausführen und Treeboard neu starten.";
+        ansicht.before(hinweis);
+    }
     formatiere(ansicht,quelle);
     eingabe.value = quelle;
     stift.onclick = ()=>{

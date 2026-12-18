@@ -17,6 +17,8 @@ import {maxAnfrage} from "../board/grenzen.mjs";
 import {tagTreffer,verwendung} from "../board/tags.mjs";
 import {findeKnoten} from "../board/klassen.mjs";
 
+const projekt = new URL("../",import.meta.url);
+
 export const routen = {
     "GET /api":()=>einstieg,
     "GET /api/":()=>einstieg,
@@ -118,7 +120,7 @@ async function beantworte(anfrage,antwort,dienst) {
     const [pfad,suche] = url.split(/\?(.*)/s);
     if (pfad==="/api/shutdown" && !lokal) return sende(antwort,403,{error:"Beenden ist nur lokal möglich."});
     const route = routen[`${lesen?"GET":method} ${pfad}`];
-    if (!route && lesen) return liefere(url,antwort);
+    if (!route && lesen) return liefere(pfad,antwort);
     if (!route) return sende(antwort,404,{error:"Unbekannte Operation."});
     if (!lesen && headers["content-type"]?.split(";")[0]!=="application/json")
         return sende(antwort,415,{error:"JSON erwartet."});
@@ -134,6 +136,14 @@ function bericht(daten) {
 }
 
 function liefere(url,antwort) {
+    if (url==="/markdown-it.min.js") {
+        try {
+            return dateiSenden(antwort,import.meta.resolve("markdown-it/dist/markdown-it.min.js"),"text/javascript");
+        } catch (fehler) {
+            if (!["ERR_MODULE_NOT_FOUND","ENOENT"].includes(fehler.code)) throw fehler;
+            return sende(antwort,503,{error:"markdown-it fehlt. Im Projektordner npm ci ausführen und Treeboard neu starten."});
+        }
+    }
     if (url==="/schrift.mjs" || url==="/layout/schrift.mjs") {
         antwort.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});
         antwort.end(`export const masse = ${JSON.stringify(masse)};`);
@@ -148,7 +158,6 @@ function liefere(url,antwort) {
         ["/markdown.mjs",["ui/markdown.mjs","text/javascript"]],
         ["/tags.mjs",["ui/tags.mjs","text/javascript"]],
         ["/vorschau.mjs",["ui/vorschau.mjs","text/javascript"]],
-        ["/markdown-it.min.js",["node_modules/markdown-it/dist/markdown-it.min.js","text/javascript"]],
         ["/minimap.mjs",["ui/minimap.mjs","text/javascript"]],
         ["/browser.mjs",["ui/browser.mjs","text/javascript"]],
         ["/ebenen.mjs",["board/ebenen.mjs","text/javascript"]],
@@ -177,7 +186,7 @@ function liefere(url,antwort) {
 }
 
 function dateiSenden(antwort,pfad,typ) {
-    const inhalt = readFileSync(new URL("../"+pfad,import.meta.url));
+    const inhalt = readFileSync(new URL(pfad,projekt));
     antwort.writeHead(200,{"Content-Type":typ+"; charset=utf-8"});
     antwort.end(inhalt);
 }

@@ -13,6 +13,8 @@ npm start -- MeinBoard.json
 
 Eine fehlende Datei wird angelegt. Der Server lauscht auf `127.0.0.1` und gibt die Adresse aus. Mit `node bin/treeboard.mjs MeinBoard.json --no-browser` startet er ohne Browserfenster. `TREEBOARD_PORT` legt optional den Port fest.
 
+**Nach einem Update:** Wenn sich `package-lock.json` geändert hat, Treeboard beenden, im Projektordner erneut `npm ci` ausführen und Treeboard mit derselben Board-Datei starten. Fehlt `markdown-it`, kann der Browser beim Laden von `/markdown-it.min.js` einen MIME-Typ-Fehler melden. Beschreibungen lassen sich dann weiterhin als Quelltext lesen und bearbeiten.
+
 **Hauptmenü → Sitzung → Beenden** ist über die lokale Adresse verfügbar. Alle verbundenen Treeboard-Browser speichern ausstehende Änderungen. Bei einem Fehler, einem offenen Bearbeitungsdialog oder einer fehlenden Rückmeldung bleibt die Sitzung offen. Nach erfolgreichem Speichern beendet Treeboard die LAN-Freigabe und den Server. Lässt der Browser das Schließen des Tabs nicht zu, erscheint „Treeboard beendet“. `Strg+C` im Terminal stoppt den Prozess direkt.
 
 ## Im LAN freigeben

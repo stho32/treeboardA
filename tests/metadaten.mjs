@@ -87,6 +87,30 @@ export async function pruefeMarkdown({seite,lesen,gespeichert,url}) {
         await seite.click("#knotenSpeichern");
         await gespeichert();
         assert.equal(lesen().nodes.find(n=>n.id===vorher.id).description,"  Geändert\n");
+
+        // Ein falscher MIME-Typ für den Parser darf den Start des Boards nicht verhindern.
+        await seite.route("**/markdown-it.min.js",anfrage=>anfrage.fulfill({json:{error:"Paket fehlt"}}),{times:1});
+        await seite.reload();
+        await knoten.waitFor();
+        await seite.keyboard.press("Alt+b");
+        await knoten.press("e");
+        assert.match(await dialog.textContent(),/npm ci/);
+        assert.equal(await format.locator("pre").textContent(),"  Geändert\n");
+        await stift.click();
+        const roh = "**Hinweis**\n\n<img src=x onerror=alert(1)>";
+        await feld.fill(roh);
+        await dialog.getByRole("button",{name:"Beschreibung anzeigen"}).click();
+        assert.equal(await format.locator("pre").textContent(),roh);
+        assert.equal(await format.locator("img").count(),0);
+        await seite.click("#knotenSpeichern");
+        await gespeichert();
+        assert.equal(lesen().nodes.find(n=>n.id===vorher.id).description,roh);
+        await seite.reload();
+        await knoten.waitFor();
+        await seite.keyboard.press("Alt+b");
+        await knoten.press("e");
+        assert.equal(await format.locator("strong").textContent(),"Hinweis");
+        await seite.keyboard.press("Escape");
     } finally {
         seite.off("request",protokoll);
         await seite.setViewportSize({width:1440,height:900});
