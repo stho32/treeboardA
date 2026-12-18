@@ -4,9 +4,12 @@ import {klassenangebot,nummernvorgabe,naechsteNummer,editKennung,liesNummer,numm
 import {istZielbaum} from "./board/profile.mjs";
 import {istErgaenzung} from "./platz.mjs";
 import {neueId} from "./browser.mjs";
+import {waehleLoesung} from "./panel.mjs";
 
 const feld = id=>document.getElementById(id);
 const menueDomElement = feld("knotenmenue");
+const loesungstasteDomElement = feld("loesungHinzufuegen");
+const untermenueDomElement = feld("loesungsmenue");
 const dialogDomElement = feld("knotenDialog");
 let zugriff;
 
@@ -55,29 +58,31 @@ function zeigeMenue(ereignis) {
     knotenDomElement.focus({preventScroll:true});
     const id = knotenDomElement.dataset.id;
     zeigeMenuegruppen(id,zugriff.lesen(),zugriff.faltzustand(id));
-    const tasten = [...menueDomElement.querySelectorAll("button:enabled")].filter(tasteDomElement=>!tasteDomElement.closest("[hidden]"));
-    if (!tasten.length) return;
+    const ersteTasteDomElement = menuetasten()[0];
+    if (!ersteTasteDomElement) return;
     ereignis.preventDefault();
     menueDomElement.onbeforetoggle = ereignis=>{
         knotenDomElement.classList.toggle("menueziel",ereignis.newState==="open");
     };
     menueDomElement.onkeydown = ereignis=>{
-        if (ereignis.key!=="Escape") return navigiereMenue(ereignis,tasten);
+        if (ereignis.key!=="Escape") return navigiereMenue(ereignis);
         ereignis.preventDefault();
         ereignis.stopPropagation();
+        if (!untermenueDomElement.hidden) return klappeLoesungsmenue(false);
         zurueckZumKnoten();
     };
     menueDomElement.onclick = ereignis=>{
         if (ereignis.button!==0) return;
         const tasteDomElement = ereignis.target.closest("button");
         if (!tasteDomElement) return;
+        if (tasteDomElement===loesungstasteDomElement) return klappeLoesungsmenue(untermenueDomElement.hidden);
         zurueckZumKnoten();
         knotenaktion(tasteDomElement.dataset.aktion,id);
     };
     positioniereMenue(ereignis);
     menueDomElement.showPopover();
     menueDomElement.scrollTop = 0;
-    tasten[0].focus({preventScroll:true});
+    ersteTasteDomElement.focus({preventScroll:true});
 
     function zurueckZumKnoten() {
         menueDomElement.hidePopover();
@@ -90,6 +95,8 @@ function schliesseBeiVerlassen(ereignis) {
 }
 
 function zeigeMenuegruppen(id,board,{faltbar,eingeklappt}) {
+    untermenueDomElement.hidden = true;
+    loesungstasteDomElement.setAttribute("aria-expanded","false");
     feld("astansicht").hidden = !faltbar;
     const klappenDomElement = menueDomElement.querySelector("[data-aktion=klappen]");
     klappenDomElement.setAttribute("aria-expanded",String(!eingeklappt));
@@ -100,7 +107,14 @@ function zeigeMenuegruppen(id,board,{faltbar,eingeklappt}) {
     if (!board) return;
     const box = board.nodes.find(n=>n.id===id);
     menueDomElement.querySelector("[data-aktion=nachbar]").hidden = !eindeutigeEltern(board).has(id);
-    menueDomElement.querySelector("[data-aktion=loesung]").hidden = !istErgaenzung(box) && !istZielbaum(board);
+    loesungstasteDomElement.hidden = !istErgaenzung(box) && !istZielbaum(board);
+}
+
+function klappeLoesungsmenue(oeffnen) {
+    untermenueDomElement.hidden = !oeffnen;
+    loesungstasteDomElement.setAttribute("aria-expanded",String(oeffnen));
+    if (oeffnen) untermenueDomElement.querySelector("button").focus();
+    else loesungstasteDomElement.focus();
 }
 
 function positioniereMenue({clientX,clientY}) {
@@ -108,9 +122,22 @@ function positioniereMenue({clientX,clientY}) {
     menueDomElement.style.setProperty("--klick-y",clientY+"px");
 }
 
-function navigiereMenue(ereignis,tasten) {
+function menuetasten() {
+    return [...menueDomElement.querySelectorAll("button:enabled")].filter(tasteDomElement=>!tasteDomElement.closest("[hidden]"));
+}
+
+function navigiereMenue(ereignis) {
+    if (ereignis.key==="ArrowRight" && ereignis.target===loesungstasteDomElement) {
+        ereignis.preventDefault();
+        return klappeLoesungsmenue(true);
+    }
+    if (ereignis.key==="ArrowLeft" && !untermenueDomElement.hidden) {
+        ereignis.preventDefault();
+        return klappeLoesungsmenue(false);
+    }
     if (!["ArrowUp","ArrowDown","Home","End"].includes(ereignis.key)) return;
     ereignis.preventDefault();
+    const tasten = menuetasten();
     if (ereignis.key==="Home") return tasten[0].focus();
     if (ereignis.key==="End") return tasten.at(-1).focus();
     let schritt = 1;
@@ -124,6 +151,7 @@ export function knotenaktion(aktion,id) {
     if (!board) return;
     const box = board.nodes.find(n=>n.id===id);
     if (!box && aktion!=="anfang") return;
+    if (aktion==="verknuepfen") return verknuepfeLoesung(board,box);
     if (aktion==="loeschen") {
         try {
             const {operations,elternId} = astLoeschen(board,id);
@@ -142,9 +170,17 @@ export function knotenaktion(aktion,id) {
     oeffneDialog(aktion,board,box,eltern);
 }
 
+function verknuepfeLoesung(board,box) {
+    waehleLoesung(board,box,(id,suchdialogDomElement)=>{
+        if (board!==zugriff.lesen()) throw Error("Board geändert. Dialog neu öffnen.");
+        const bezug = {op:"addEdge",id:neueId(),from:id,to:box.id,role:"reference"};
+        uebernehme([bezug],box.id,id,suchdialogDomElement);
+    });
+}
+
 function oeffneDialog(aktion,board,box,eltern) {
     const titel = {anfang:"Erste Aussage erstellen",bearbeiten:"Knoten bearbeiten",kind:"Kind hinzufügen",
-        nachbar:"Nachbarn hinzufügen",loesung:"Lösung hinzufügen"};
+        nachbar:"Nachbarn hinzufügen",loesung:"Neue Lösung"};
     feld("knotenTitel").textContent = titel[aktion];
     feld("knotenFehler").textContent = "";
     feld("knotenBezug").textContent = "";
@@ -255,8 +291,8 @@ function aenderung(aktion,board,box,eltern,text,eingabe) {
     return {operations:kindAnfuegen(board,box.id,daten),fokus:id};
 }
 
-function uebernehme(operations,vorher,nachher) {
+function uebernehme(operations,vorher,nachher,abschlussDomElement=dialogDomElement) {
     zugriff.anwenden(operations,{vorher,nachher});
-    dialogDomElement.close();
+    abschlussDomElement.close();
     zugriff.zentriere(nachher);
 }

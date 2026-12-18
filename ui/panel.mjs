@@ -193,42 +193,93 @@ function springe(id) {
     inhaltDomElement.scrollTop = 0;
 }
 
+let loesungsauswahl;
+
 export function bindeSuche(leseKnoten,zeigeKnoten) {
     const dialogDomElement = feld("knotensuche");
     const eingabeDomElement = feld("suchbegriff");
     feld("suchen").onclick = ()=>{
         const menueDomElement = feld("api");
         if (menueDomElement.matches(":popover-open")) menueDomElement.hidePopover();
-        dialogDomElement.showModal();
-        aktualisiereSuche(leseKnoten());
+        oeffneSuche(leseKnoten(),"Knoten suchen","ID, Kennung oder Text");
         eingabeDomElement.select();
     };
-    feld("sucheZu").onclick = ()=>dialogDomElement.close();
+    dialogDomElement.onclose = ()=>{
+        if (!loesungsauswahl) return;
+        const {ziel,vorherigerBegriff} = loesungsauswahl;
+        loesungsauswahl = undefined;
+        eingabeDomElement.value = vorherigerBegriff;
+        // Nach einer Live-Änderung existiert das beim Öffnen fokussierte SVG-Element nicht mehr.
+        if (document.activeElement===document.body || dialogDomElement.contains(document.activeElement))
+            feld("zeichnung").querySelector(`[data-knoten][data-id="${CSS.escape(ziel)}"]`)?.focus({preventScroll:true});
+    };
+    feld("sucheZu").onclick = feld("sucheAbbrechen").onclick = ()=>dialogDomElement.close();
     eingabeDomElement.oninput = ()=>aktualisiereSuche(leseKnoten());
     eingabeDomElement.onkeydown = navigiereTreffer;
     feld("suchtreffer").onclick = ereignis=>{
-        const trefferDomElement = ereignis.target.closest("[role=option]");
+        const trefferDomElement = ereignis.target.closest("[role=option]:not([aria-disabled=true])");
         if (!trefferDomElement) return;
+        const id = trefferDomElement.dataset.ziel;
+        if (loesungsauswahl) {
+            try {
+                loesungsauswahl.verknuepfe(id,dialogDomElement);
+            } catch (fehler) {
+                feld("suchfehler").textContent = fehler.message;
+            }
+            return;
+        }
         dialogDomElement.close();
-        zeigeKnoten(trefferDomElement.dataset.ziel);
+        zeigeKnoten(id);
     };
+}
+
+export function waehleLoesung(board,box,verknuepfe) {
+    const eingabeDomElement = feld("suchbegriff");
+    const verbunden = new Set(board.edges.filter(k=>k.to===box.id).map(k=>k.from));
+    const loesungen = board.nodes.filter(n=>n.classId==="solution");
+    loesungsauswahl = {ziel:box.id,verbunden,loesungen,knoten:board.nodes,verknuepfe,vorherigerBegriff:eingabeDomElement.value};
+    eingabeDomElement.value = "";
+    feld("suchbezug").textContent = "Für: "+[box.label || box.id,box.text].filter(Boolean).join(" · ");
+    oeffneSuche(board.nodes,"Bestehende Lösung auswählen","Lösung suchen …");
+}
+
+function oeffneSuche(knoten,titel,platzhalter) {
+    feld("suchtitel").textContent = titel;
+    feld("suchbegriff").placeholder = platzhalter;
+    feld("suchbezug").hidden = feld("suchabschluss").hidden = !loesungsauswahl;
+    feld("knotensuche").showModal();
+    aktualisiereSuche(knoten);
 }
 
 export function aktualisiereSuche(knoten) {
     if (!feld("knotensuche").open) return;
+    const fehlerDomElement = feld("suchfehler");
+    if (loesungsauswahl && loesungsauswahl.knoten!==knoten) {
+        fehlerDomElement.textContent = "Board geändert. Dialog neu öffnen.";
+        return zeigeTreffer([],"");
+    }
+    fehlerDomElement.textContent = "";
+    const begriff = feld("suchbegriff").value.trim();
+    const angebot = loesungsauswahl?.loesungen || knoten;
+    if (loesungsauswahl && !angebot.length) return zeigeTreffer([],"Keine Lösungen vorhanden");
+    if (!begriff && !loesungsauswahl) return zeigeTreffer([],"Die Suche umfasst auch eingeklappte Äste.");
+    let treffer = angebot;
+    if (begriff) treffer = findeKnoten(angebot,begriff);
+    if (!treffer.length) return zeigeTreffer([],"Keine Treffer");
+    zeigeTreffer(treffer,`${treffer.length} Treffer`);
+}
+
+function zeigeTreffer(treffer,status) {
     const eingabeDomElement = feld("suchbegriff");
     const listeDomElement = feld("suchtreffer");
-    const begriff = eingabeDomElement.value.trim();
-    const treffer = findeKnoten(knoten,begriff);
-    let status = `${treffer.length} Treffer`;
-    if (!begriff) status = "Die Suche umfasst auch eingeklappte Äste.";
-    else if (!treffer.length) status = "Keine Treffer";
     feld("suchstatus").textContent = status;
     listeDomElement.replaceChildren(...treffer.map(trefferzeile));
+    listeDomElement.scrollTop = 0;
     listeDomElement.hidden = !treffer.length;
     eingabeDomElement.setAttribute("aria-expanded",String(!listeDomElement.hidden));
     eingabeDomElement.removeAttribute("aria-activedescendant");
-    if (treffer.length) markiereTreffer(listeDomElement.firstElementChild);
+    const ersterDomElement = listeDomElement.querySelector("[role=option]:not([aria-disabled=true])");
+    if (ersterDomElement) markiereTreffer(ersterDomElement);
 }
 
 function trefferzeile({id,label,text:aussage},index) {
@@ -239,6 +290,12 @@ function trefferzeile({id,label,text:aussage},index) {
     text("strong",label || id,zeileDomElement);
     if (label && label!==id) text("span",`ID: ${id}`,zeileDomElement);
     text("div",aussage,zeileDomElement);
+    if (loesungsauswahl?.ziel===id || loesungsauswahl?.verbunden.has(id)) {
+        zeileDomElement.setAttribute("aria-disabled","true");
+        let grund = "Bereits verknüpft";
+        if (loesungsauswahl.ziel===id) grund = "Dieser Knoten";
+        text("small",grund,zeileDomElement);
+    }
     return zeileDomElement;
 }
 
@@ -250,8 +307,10 @@ function navigiereTreffer(ereignis) {
     const aktivDomElement = feld("suchtreffer").querySelector("[aria-selected=true]");
     if (!aktivDomElement) return;
     if (ereignis.key==="Enter") return aktivDomElement.click();
-    let zielDomElement = aktivDomElement.nextElementSibling;
-    if (ereignis.key==="ArrowUp") zielDomElement = aktivDomElement.previousElementSibling;
+    let richtung = "nextElementSibling";
+    if (ereignis.key==="ArrowUp") richtung = "previousElementSibling";
+    let zielDomElement = aktivDomElement[richtung];
+    while (zielDomElement?.hasAttribute("aria-disabled")) zielDomElement = zielDomElement[richtung];
     if (zielDomElement) markiereTreffer(zielDomElement);
 }
 

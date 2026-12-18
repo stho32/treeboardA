@@ -192,27 +192,36 @@ function verteileAnschluesse(boxen,kanten,zielbaum,staffelziele,querAufwaerts) {
     const anschluesse = new Map();
     for (const k of kanten) {
         const von = boxen.get(k.from),nach = boxen.get(k.to);
-        const aufwaerts = zielbaum || staffelziele.has(k.to) || !!von.astabstand || (querAufwaerts && k.role==="secondary");
+        const internerBezug = k.role==="reference" && istErgaenzung(nach);
+        const aufwaerts = (zielbaum && !internerBezug) || staffelziele.has(k.to) || !!von.astabstand || (querAufwaerts && k.role==="secondary");
         let seite = "oben";
         if (!aufwaerts) seite = ausgangsseite(von,nach);
         anschluesse.set(k.id,{aufwaerts,seite});
     }
     for (const box of boxen.values()) {
-        const aus = kanten.filter(k=>k.from===box.id);
-        const ein = kanten.filter(k=>k.to===box.id);
+        const anliegend = kanten.filter(k=>k.from===box.id || k.to===box.id);
         for (const [seite,gegenseite] of Object.entries({oben:"unten",unten:"oben",links:"rechts",rechts:"links"})) {
-            const passend = k=>anschluesse.get(k.id).seite===seite;
+            function passend(k) {
+                const ausgang = anschluesse.get(k.id).seite;
+                if (k.from===box.id) return ausgang===seite;
+                return ausgang===gegenseite;
+            }
             const horizontal = seite==="oben" || seite==="unten";
             function reihenfolge(k) {
-                if (!horizontal) return mitte(boxen.get(k.to)).y;
-                return ausgangsfolge(k,box,boxen);
+                if (k.from===box.id) {
+                    if (horizontal) return ausgangsfolge(k,box,boxen);
+                    return mitte(boxen.get(k.to)).y;
+                }
+                if (horizontal) return mitte(boxen.get(k.from)).x;
+                return mitte(boxen.get(k.from)).y;
             }
-            function eingang(k) {
-                if (!horizontal) return mitte(boxen.get(k.from)).y;
-                return mitte(boxen.get(k.from)).x;
+            const reihe = anliegend.filter(passend).sort((a,b)=>reihenfolge(a)-reihenfolge(b));
+            // Bei gegenseitigen Bezügen brauchen Ein- und Ausgang verschiedene Plätze am selben Rand.
+            if (istErgaenzung(box)) verteileAufSeite(box,seite,reihe,anschluesse);
+            else {
+                verteileAufSeite(box,seite,reihe.filter(k=>k.from===box.id),anschluesse);
+                verteileAufSeite(box,seite,reihe.filter(k=>k.to===box.id),anschluesse);
             }
-            verteileAufSeite(box,seite,aus.filter(passend).sort((a,b)=>reihenfolge(a)-reihenfolge(b)),"start",anschluesse);
-            verteileAufSeite(box,gegenseite,ein.filter(passend).sort((a,b)=>eingang(a)-eingang(b)),"ende",anschluesse);
         }
     }
     return anschluesse;
@@ -231,7 +240,7 @@ function ausgangsseite(von,nach) {
     return "rechts";
 }
 
-function verteileAufSeite(box,seite,kanten,feld,anschluesse) {
+function verteileAufSeite(box,seite,kanten,anschluesse) {
     if (!kanten.length) return;
     const horizontal = seite==="oben" || seite==="unten";
     let laenge = box.height;
@@ -248,6 +257,8 @@ function verteileAufSeite(box,seite,kanten,feld,anschluesse) {
         let lage = (1-faktor)/2;
         if (seite==="unten" || seite==="rechts") lage = (1+faktor)/2;
         const {x,y} = mitte(box);
+        let feld = "start";
+        if (k.to===box.id) feld = "ende";
         if (horizontal) anschluss[feld] = {x:x+versatz,y:box.y+lage*box.height};
         else anschluss[feld] = {x:box.x+lage*box.width,y:y+versatz};
         if (kanten.length>1) anschluss.geteilt = true;

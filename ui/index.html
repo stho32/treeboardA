@@ -97,7 +97,11 @@
   <h3 id="gruppeHinzufuegen">Hinzufügen</h3>
   <button type="button" data-aktion="kind"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-kind"/></svg>Kind hinzufügen <kbd>C</kbd></button>
   <button type="button" data-aktion="nachbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M5 12V8h14v4M2 15h6v6H2zM16 18h6M19 15v6"/></svg>Nachbarn hinzufügen <kbd>N</kbd></button>
-  <button type="button" data-aktion="loesung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></svg>Lösung hinzufügen</button>
+  <button type="button" id="loesungHinzufuegen" aria-expanded="false" aria-controls="loesungsmenue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></svg>Lösung hinzufügen<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div class="menuegruppe" id="loesungsmenue" role="group" aria-labelledby="loesungHinzufuegen" hidden>
+   <button type="button" data-aktion="loesung" aria-haspopup="dialog" aria-controls="knotenDialog"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-kind"/></svg>Neue Lösung</button>
+   <button type="button" data-aktion="verknuepfen" aria-haspopup="dialog" aria-controls="knotensuche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/></svg>Bestehende Lösung</button>
+  </div>
  </div>
  <div class="menuegruppe" id="astansicht" role="group" aria-labelledby="gruppeAnsicht">
   <h3 id="gruppeAnsicht">Ansicht</h3>
@@ -151,10 +155,13 @@
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
   </button>
  </div>
+ <div id="suchbezug" hidden></div>
  <input id="suchbegriff" type="search" role="combobox" aria-label="ID, Kennung oder Text" placeholder="ID, Kennung oder Text" autocomplete="off" spellcheck="false" autofocus
         aria-autocomplete="list" aria-controls="suchtreffer" aria-expanded="false">
  <output id="suchstatus" for="suchbegriff"></output>
  <ul id="suchtreffer" role="listbox" aria-label="Gefundene Knoten" hidden></ul>
+ <div id="suchfehler" role="alert"></div>
+ <div class="abschluss" id="suchabschluss" hidden><button type="button" id="sucheAbbrechen">Abbrechen (Esc)</button></div>
 </dialog>
 <dialog id="ebenen" aria-labelledby="detailtitel">
  <h2 id="detailtitel">Lagebild</h2>

@@ -170,7 +170,7 @@ Knoten anklicken oder mit den Pfeiltasten auswählen. Rechtsklick öffnet das Kn
 | Stift oben links | `E` | Text, Knotentyp, Nummernkreis und Nummer bearbeiten |
 | Plus unten | `C` | Kind mit Verbindung zum gewählten Knoten anlegen |
 | Rechtsklick → Nachbarn hinzufügen | `N` | Direkt hinter der Auswahl einen Knoten mit demselben Elternknoten einfügen |
-| Kreuz oben rechts | `Entf` | Den ganzen Ast einschließlich eingeklappter Nachfolger löschen |
+| Kreuz oben rechts | `Entf` | Den Ast einschließlich eingeklappter Nachfolger löschen. Anderweitig verknüpfte Schritte bleiben erhalten. |
 
 `Strg+Enter` speichert aus jedem Feld, im Textfeld genügt `Enter`. `Umschalt+Enter` fügt eine neue Zeile ein, `Esc` bricht ab. Nach jeder Änderung ordnet sich der Baum neu an. Der bearbeitete oder neue Knoten rückt bei gleichem Zoom in die Mitte, nach dem Löschen der Elternknoten. `Strg+Z` macht den gesamten Schritt rückgängig, `Strg+Y` wiederholt ihn.
 
@@ -180,9 +180,14 @@ Du kannst den Vorschlag überschreiben oder das Nummernfeld für die automatisch
 
 **Nummern mit Buchstaben:** Gib im Feld „Nummer“ beispielsweise `102a` ein. Auf die Zahl darf ein Kleinbuchstabe von `a` bis `z` folgen. `102`, `102a` und `102b` können im selben Nummernkreis je einmal vorkommen, auch über eingeklappte Äste hinweg. Die Automatik vergibt nur reine Zahlen: Ist nur `102a` belegt, bleibt `102` frei. Welche Knoten zusammengehören, bestimmen die Pfeile.
 
-Im Goal Tree erzeugt das Plus am Ziel einen Erfolgsfaktor, darunter eine Bedingung. **Rechtsklick → Lösung hinzufügen** setzt eine Lösung unter die gestrichelte Linie und verbindet sie über einen gepunkteten Bezug. Dieser Bezug zählt bei der Bewertung des Hauptbaums nicht als Kind.
+Im Goal Tree erzeugt das Plus am Ziel einen Erfolgsfaktor, darunter eine Bedingung. **Rechtsklick → Lösung hinzufügen** öffnet ein Untermenü mit zwei Möglichkeiten:
 
-Unter der Linie erzeugt **Plus** oder `C` ein Kind derselben Klasse. Du kannst im Dialog zwischen Lösung und Annotation wechseln. So lässt sich eine Lösung in mehrere Teilvorschläge und diese wiederum in einzelne Schritte zerlegen. Ein geteilter Ergänzungsbaum bleibt beim Einklappen und Löschen erhalten, solange mindestens ein Bezug übrig ist. `Entf` direkt an einer Lösung entfernt ihren ganzen Ast. `Strg+Z` stellt ihn wieder her.
+- **Neue Lösung** legt eine Lösung unter der gestrichelten Linie an. Im Hauptbaum entsteht ein gepunkteter Bezug zum angeklickten Knoten, unter der Linie eine Unterlösung.
+- **Bestehende Lösung** zeigt alle Lösungen des Boards an, auch Schritte in eingeklappten Ästen. Suche nach Text, Kennung oder ID. Ein Klick oder `↑`/`↓` und `Enter` verknüpft den Treffer über einen gepunkteten Bezug mit dem angeklickten Knoten. Bereits verknüpfte Lösungen sind gekennzeichnet. `Esc` bricht ab, `Strg+Z` macht eine Verknüpfung rückgängig.
+
+Beispiel: Der Workshop gehört zur Bedingung „Gemeinsame Fachbegriffe“. Sein Schritt „Erstattung testen“ betrifft außerdem die Bedingung „Beispiele sind geprüft“. Öffne an der zweiten Bedingung **Bestehende Lösung** und wähle den Schritt aus. Er behält seine Kennung, seine Bewertung und seinen Platz im Workshop. Wenn du den Workshop einklappst oder löschst, bleibt der Schritt mit seinen Kindern über die zweite Bedingung erreichbar.
+
+Auch Lösungen und Annotationen können Ziel eines solchen Bezugs sein. Bezüge zählen bei der Bewertung nicht als Kinder. Unter der Linie erzeugt **Plus** oder `C` ein Kind derselben Klasse. Du kannst im Dialog zwischen Lösung und Annotation wechseln. `Entf` löscht den gewählten Knoten und alle ausschließlich von ihm abhängigen Schritte. `Strg+Z` stellt den Ast wieder her.
 
 ## Tests
 

@@ -143,8 +143,8 @@ function erhalteEigeneNote(board,elternId,operations) {
 }
 
 export function astLoeschen(board,id) {
-    const {knoten,elternId,kinder} = bestimmeAst(board,id);
-    ergaenzeAbhaengige(board,knoten,kinder);
+    const {knoten,elternId} = bestimmeAst(board,id);
+    beruecksichtigeBezuege(board,knoten,id);
     const betroffeneIds = new Set(knoten);
     for (const k of board.edges) {
         if (knoten.has(k.from) || knoten.has(k.to)) betroffeneIds.add(k.id);
@@ -158,12 +158,12 @@ export function astLoeschen(board,id) {
     if (!board.treeType && ziele.length && ziele.every(ziel=>knoten.has(ziel.id)))
         operations.push({op:"setTreeType",treeType:"goalTree"});
     for (const id of knoten) operations.push({op:"remove",id});
-    return {operations,elternId};
+    const bezug = board.edges.find(k=>k.role==="reference" && k.from===id && !knoten.has(k.to));
+    return {operations,elternId:elternId || bezug?.to};
 }
 
 function bestimmeAst(board,id) {
     const knoten = new Set([id]);
-    const bezug = board.edges.find(k=>k.role==="reference" && k.from===id);
     if (istNetz(board)) {
         const {kinder,ziele} = wirkungsnetz(board);
         for (const ziel of knoten) {
@@ -171,29 +171,30 @@ function bestimmeAst(board,id) {
                 if (ziele.get(kind).every(z=>knoten.has(z))) knoten.add(kind);
             }
         }
-        return {knoten,kinder,elternId:bezug?.to || ziele.get(id)[0]};
+        return {knoten,elternId:ziele.get(id)[0]};
     }
     const {eltern,kinder} = struktur(board);
     for (const ziel of knoten) {
         for (const kind of kinder.get(ziel)) knoten.add(kind);
     }
-    return {knoten,kinder,elternId:bezug?.to || eltern.get(id)};
+    return {knoten,elternId:eltern.get(id)};
 }
 
-// Beim Falten und Löschen entfällt ein geteilter Unterbaum erst mit seinem letzten Bezug.
-export function ergaenzeAbhaengige(board,knoten,kinder) {
-    const bezuege = new Map();
-    for (const k of board.edges) {
-        if (k.role!=="reference") continue;
-        if (!bezuege.has(k.from)) bezuege.set(k.from,[]);
-        bezuege.get(k.from).push(k.to);
+export function beruecksichtigeBezuege({nodes,edges},entfaellt,loeschziel) {
+    const zusatz = new Set(nodes.filter(istErgaenzung).map(n=>n.id));
+    const abhaengige = new Map(nodes.map(n=>[n.id,[]]));
+    for (const k of edges) {
+        if (zusatz.has(k.from)) abhaengige.get(k.to).push(k.from);
     }
-    for (const [wurzel,ziele] of bezuege) {
-        if (!ziele.every(id=>knoten.has(id))) continue;
-        const ast = new Set([wurzel]);
-        for (const id of ast) {
-            knoten.add(id);
-            for (const kind of kinder.get(id)) ast.add(kind);
+    // Auch indirekt betroffene Ergänzungen ermitteln, unabhängig von der Pfeilreihenfolge.
+    for (const id of entfaellt) {
+        for (const kind of abhaengige.get(id)) entfaellt.add(kind);
+    }
+    // Nur ein Weg von außerhalb rettet den Teilbaum, kein gegenseitiger Bezug im Ast.
+    const bleibt = new Set(nodes.filter(n=>!entfaellt.has(n.id)).map(n=>n.id));
+    for (const id of bleibt) {
+        for (const kind of abhaengige.get(id)) {
+            if (kind!==loeschziel && entfaellt.delete(kind)) bleibt.add(kind);
         }
     }
 }

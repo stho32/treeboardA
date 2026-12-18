@@ -1500,8 +1500,19 @@ async function editmodus() {
     assert.equal(lesen().edges.at(-1).to,kind.id);
     await erwarteMitte(enkel.id);
 
+    const vorAuswahl = lesen();
     await knoten(kind.id).click({button:"right"});
     await seite.getByText("Lösung hinzufügen",{exact:true}).click();
+    await seite.getByRole("button",{name:"Bestehende Lösung",exact:true}).click();
+    await seite.press("#suchbegriff","Enter");
+    assert(await seite.getByText("Keine Lösungen vorhanden").isVisible());
+    await seite.click("#sucheAbbrechen");
+    assert.equal(await fokus(),kind.id);
+    assert.deepEqual(lesen(),vorAuswahl);
+
+    await knoten(kind.id).click({button:"right"});
+    await seite.getByText("Lösung hinzufügen",{exact:true}).click();
+    await seite.getByRole("button",{name:"Neue Lösung",exact:true}).click();
     await eingabe.fill("Glossar im Team erstellen");
     await eingabe.press("Enter");
     await gespeichert();
@@ -1768,6 +1779,164 @@ async function editmodusMitLiveAenderungen() {
     await ziel.getByText("Anderes Ziel").waitFor();
     assert(await seite.isVisible('#zeichnung [data-aktion=kind][data-ziel="t:target"]'));
     assert.deepEqual(lesen(),baumdaten(fremd));
+}
+
+async function bestehendeLoesung() {
+    await starte("Bestehende Lösung");
+    const basis = await post("changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"goalTree",id:"t"},
+        {op:"addNode",id:"workshop",classId:"solution",text:"Gemeinsamer Workshop"},
+        {op:"addNode",id:"schritt",classId:"solution",text:"Erstattung testen"},
+        {op:"addNode",id:"intern",classId:"solution",text:"Fristen prüfen"},
+        {op:"addNode",id:"frage",classId:"annotation",text:"Welche Erstattung?"},
+        {op:"addEdge",id:"links",from:"workshop",to:"t:condition1"},
+        {op:"addEdge",id:"unter",from:"schritt",to:"workshop"},
+        {op:"addEdge",id:"zweiter",from:"intern",to:"workshop"},
+        {op:"addAssessment",id:"stand",date:"2026-12-17",scale:"schulnoten",entries:[{targetId:"schritt",value:2}]}
+    ]});
+    await seite.goto(url+"/");
+    const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="${id}"]`);
+    const menue = seite.locator("#knotenmenue");
+    const hinzufuegen = menue.getByRole("button",{name:"Lösung hinzufügen",exact:true});
+    const bestehend = menue.getByRole("button",{name:"Bestehende Lösung",exact:true});
+    const dialog = seite.getByRole("dialog",{name:"Bestehende Lösung auswählen"});
+    const suche = dialog.getByRole("combobox");
+    const rechts = "t:condition2";
+    async function oeffneAuswahl(id) {
+        await knoten(id).click({button:"right"});
+        await hinzufuegen.click();
+        await bestehend.click();
+        await dialog.waitFor();
+    }
+
+    await knoten("workshop").click();
+    assert(!await knoten("schritt").count());
+    await menueaktion("#edit");
+    await knoten(rechts).click({button:"right"});
+    await hinzufuegen.press("ArrowRight");
+    assert.equal(await menue.locator("button:focus").innerText(),"Neue Lösung");
+    await seite.keyboard.press("ArrowDown");
+    await seite.keyboard.press("Enter");
+    await dialog.waitFor();
+    assert(await suche.evaluate(e=>e===document.activeElement));
+    assert.equal(await dialog.getByRole("option").count(),3);
+    await suche.fill("kein Ergebnis");
+    await suche.press("Enter");
+    assert(await dialog.getByText("Keine Treffer").isVisible());
+    await suche.fill("erstattung");
+    assert.equal(await dialog.getByRole("option").count(),1);
+    await suche.press("Enter");
+    await gespeichert();
+    const neu = lesen();
+    assert.deepEqual(neu.nodes,baumdaten(basis).nodes);
+    assert.deepEqual(neu.assessments,basis.assessments);
+    assert.equal(neu.revision,basis.revision+1);
+    assert.deepEqual(neu.edges.slice(0,-1),baumdaten(basis).edges);
+    const bezug = neu.edges.at(-1);
+    assert.deepEqual([bezug.from,bezug.to,bezug.role],["schritt",rechts,"reference"]);
+    assert.equal(await fokus(),"schritt");
+    assert(!await knoten("intern").count(),"Der Workshop bleibt eingeklappt");
+    assert.equal(await seite.locator('#zeichnung [data-id="unter"]').count(),0);
+    await seite.keyboard.press("Control+z");
+    await gespeichert();
+    assert.deepEqual(lesen().edges,baumdaten(basis).edges);
+    assert.equal(await fokus(),rechts);
+    await seite.keyboard.press("Control+y");
+    await gespeichert();
+    assert.deepEqual(lesen().edges,neu.edges);
+    await seite.reload();
+    const gepunktet = `[data-id="${bezug.id}"] [stroke-dasharray="1 6"]`;
+    await seite.locator("#zeichnung "+gepunktet).waitFor();
+    await druckansicht();
+    await seite.locator("#seiten "+gepunktet).first().waitFor();
+    await seite.click("#zurueckZumBoard");
+    await menueaktion("#edit");
+    const gespeichertVorAuswahl = lesen();
+    await oeffneAuswahl(rechts);
+    await suche.fill("L02");
+    const gesperrt = dialog.getByRole("option",{name:/Bereits verknüpft/});
+    assert.equal(await gesperrt.getAttribute("aria-disabled"),"true");
+    await suche.press("Enter");
+    assert(await dialog.isVisible());
+    await suche.press("Escape");
+    assert.equal(await fokus(),rechts);
+    assert.deepEqual(lesen(),gespeichertVorAuswahl);
+
+    await oeffneAuswahl("schritt");
+    assert.equal(await dialog.getByRole("option",{name:/Erstattung/}).getAttribute("aria-disabled"),"true");
+    await suche.press("ArrowDown");
+    await suche.press("Enter");
+    await gespeichert();
+    const amSchritt = lesen().edges.at(-1);
+    assert.deepEqual([amSchritt.from,amSchritt.to,amSchritt.role],["intern","schritt","reference"]);
+    assert.equal(lesen().edges.find(k=>k.id==="zweiter").to,"workshop");
+    await seite.keyboard.press("Control+z");
+    await gespeichert();
+    assert.deepEqual(lesen().edges,gespeichertVorAuswahl.edges);
+    await oeffneAuswahl("frage");
+    await suche.fill("schritt");
+    await dialog.getByRole("option",{name:/Erstattung/}).click();
+    await gespeichert();
+    const anFrage = lesen().edges.at(-1);
+    assert.deepEqual([anFrage.from,anFrage.to,anFrage.role],["schritt","frage","reference"]);
+    await knoten("workshop").press("Delete");
+    await gespeichert();
+    await seite.reload();
+    await knoten("schritt").waitFor();
+    assert(!await knoten("workshop").count());
+    assert(!await knoten("intern").count());
+    assert.deepEqual(lesen().edges.slice(-2),[bezug,anFrage]);
+    assert.deepEqual(lesen().assessments,basis.assessments);
+    await seite.keyboard.press("Control+f");
+    await seite.fill("#suchbegriff","Welche Erstattung");
+    await seite.press("#suchbegriff","Enter");
+    assert.equal(await fokus(),"frage");
+    console.log("Bestehende Lösung: Unterlösung suchen, verknüpfen, falten, drucken und beim Löschen erhalten bestanden.");
+}
+
+async function loesungsbezuegeImDialog() {
+    await starte("Verknüpfungen im Dialog");
+    const basis = await post("changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"goalTree",id:"t"},
+        ...["workshop","schritt","hilfe"].map(id=>({op:"addNode",id,text:id,classId:"solution"})),
+        {op:"addEdge",id:"hin",from:"schritt",to:"hilfe",role:"reference"},
+        {op:"addEdge",id:"zurueck",from:"hilfe",to:"schritt",role:"reference"},
+        {op:"addEdge",id:"kind",from:"schritt",to:"workshop"},
+        {op:"addEdge",id:"anker",from:"workshop",to:"t:condition1"}
+    ]});
+    await seite.goto(url+"/#schrittweise");
+    const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="${id}"]`);
+    await knoten("t:goal").waitFor();
+    assert(!await knoten("schritt").count());
+    await seite.keyboard.press("Control+f");
+    await seite.fill("#suchbegriff","schritt");
+    await seite.press("#suchbegriff","Enter");
+    assert.equal(await fokus(),"schritt");
+    assert(!await knoten("t:condition2").count());
+    await seite.keyboard.press("ArrowUp");
+    assert.equal(await fokus(),"workshop");
+
+    await menueaktion("#edit");
+    await knoten("workshop").click({button:"right"});
+    await seite.getByText("Lösung hinzufügen",{exact:true}).click();
+    await seite.getByText("Bestehende Lösung",{exact:true}).click();
+    const suche = seite.locator("#suchbegriff");
+    assert.equal(await suche.inputValue(),"");
+    await suche.fill("hilfe");
+    assert.equal(await seite.locator("#suchtreffer [aria-selected=true]").count(),1);
+    const fremd = await post("changes",{baseRevision:basis.revision,operations:[
+        {op:"addEdge",id:"fremd",from:"hilfe",to:"workshop",role:"reference"}
+    ]});
+    await seite.locator('#zeichnung [data-id="fremd"]').waitFor();
+    await suche.press("Enter");
+    assert.match(await seite.textContent("#suchfehler"),/Board geändert/);
+    assert.equal(await seite.locator("#suchtreffer [aria-selected=true]").count(),0);
+    await suche.press("Escape");
+    assert.deepEqual(lesen(),baumdaten(fremd));
+    await knoten("workshop").and(fokussierterKnoten).waitFor({timeout:2000});
+    await seite.keyboard.press("Control+f");
+    assert.equal(await suche.inputValue(),"schritt");
+    await suche.press("Escape");
 }
 
 async function ergaenzungsbereich() {
@@ -2086,6 +2255,8 @@ async function baumprofile() {
 }
 
 try {
+    await bestehendeLoesung();
+    await loesungsbezuegeImDialog();
     await knotenmenue();
     await arbeitsmodus();
     await beenden();

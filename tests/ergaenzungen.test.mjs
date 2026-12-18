@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {entwirf} from "../board/operationen.mjs";
 import {struktur} from "../layout/baum.mjs";
+import {mitWegen} from "../layout/wege.mjs";
 import {drucklayout} from "../layout/druck.mjs";
 import {auswertung} from "../board/ebenen.mjs";
 import {gruppenrahmen} from "../layout/platz.mjs";
@@ -33,16 +34,75 @@ test("Eine mehrzeilige Lösung lässt Platz für breite Unterlösungen im Nachba
     assert.deepEqual(neu.nodes[0],basis.nodes[0]);
 });
 
-test("Ergänzungsbäume haben einen eindeutigen Elternpfad und keine Rückwege",()=>{
+test("Ergänzungsbäume haben einen eindeutigen, kreisfreien Elternpfad",()=>{
     const basis = entwirf(leer,{operations:[
         {op:"addNode",id:"GOAL"},...["a","b","c"].map(id=>({op:"addNode",id,classId:"solution"})),
         {op:"addEdge",id:"ba",from:"b",to:"a"}
     ]});
-    for (const [from,to] of [["a","b"],["b","c"],["GOAL","a"],["b","GOAL"]]) {
+    for (const [from,to] of [["a","b"],["b","c"],["GOAL","a"]]) {
         const kante = {op:"addEdge",id:"falsch",from,to};
         assert.throws(()=>entwirf(basis,{operations:[kante]}),/Ergänzung/);
         assert.throws(()=>validiere({...basis,version:1,revision:0,edges:[...basis.edges,
             {...basis.edges[0],id:"falsch",from,to}]}),/Ergänzung/);
+    }
+});
+
+test("Der Bezug zwischen benachbarten Schritten nutzt die Lücke in Ansicht und Druck",()=>{
+    const basis = entwirf(leer,{operations:[
+        {op:"insertTemplate",template:"goalTree",id:"t"},
+        ...["workshop","links","rechts"].map(id=>({op:"addNode",id,classId:"solution",text:id})),
+        {op:"addEdge",id:"haupt",from:"workshop",to:"t:condition1"},
+        {op:"addEdge",id:"eins",from:"links",to:"workshop"},
+        {op:"addEdge",id:"zwei",from:"rechts",to:"workshop"}
+    ]});
+    const neu = entwirf(basis,{operations:[{op:"addEdge",id:"bezug",from:"links",to:"rechts",role:"reference"}]});
+    for (const bild of [mitWegen(neu),drucklayout(neu,{mode:"layout"}).board]) {
+        const [links,rechts] = bild.nodes.slice(-2);
+        const {via} = bild.edges.find(k=>k.id==="bezug");
+        assert.equal(via[0].x,links.x+links.width);
+        assert.equal(via.at(-1).x,rechts.x);
+        assert(via.every(p=>p.y>links.y && p.y<links.y+links.height));
+        assert.equal(pruefe(bild).errors,0);
+    }
+    const gegenseitig = entwirf(neu,{operations:[
+        {op:"addEdge",id:"zurueck",from:"rechts",to:"links",role:"reference"}
+    ]});
+    const bild = mitWegen(gegenseitig);
+    const [hin,zurueck] = bild.edges.slice(-2);
+    assert.notEqual(hin.via[0].y,zurueck.via.at(-1).y,"Die beiden Pfeile haben getrennte Anschlüsse");
+    assert.notEqual(hin.via.at(-1).y,zurueck.via[0].y);
+    assert.deepEqual(pruefe(bild).crossings,[]);
+});
+
+test("Ein Schritt behält seinen Elternpfeil neben Bezügen zu NC, Lösung und Annotation",()=>{
+    const basis = entwirf({...leer,version:1,revision:0},{operations:[
+        {op:"insertTemplate",template:"goalTree",id:"t"},
+        ...["workshop","schritt","test"].map(id=>({op:"addNode",id,classId:"solution",text:id})),
+        {op:"addNode",id:"frage",classId:"annotation"},
+        {op:"addEdge",id:"haupt",from:"workshop",to:"t:condition1"},
+        {op:"addEdge",id:"kind",from:"schritt",to:"workshop"},
+        {op:"addAssessment",id:"stand",date:"2026-12-17",scale:"schulnoten",entries:[
+            {targetId:"schritt",value:2},{targetId:"t:condition2",value:4},{targetId:"test",value:3}]}
+    ]});
+    const bezuege = ["t:condition2","test","frage"].map(to=>({op:"addEdge",id:"zu-"+to,from:"schritt",to,role:"reference"}));
+    const neu = entwirf(basis,{operations:bezuege});
+    const geladen = validiere({...neu,edges:neu.edges.slice().reverse()});
+    for (const bild of [neu,geladen]) {
+        assert.deepEqual(bild.nodes.map(n=>n.id),basis.nodes.map(n=>n.id));
+        assert.equal(bild.edges.filter(k=>k.role==="reference").length,4);
+        assert.equal(struktur(bild).eltern.get("schritt"),"workshop");
+        assert.equal(baumnavigation(bild).gehe("schritt","ArrowUp"),"workshop");
+        assert.deepEqual(bild.assessments,basis.assessments);
+        const werte = auswertung(bild,bild.assessments[0]);
+        for (const id of ["t:condition2","test","frage"]) assert.equal(werte.get(id).anzahlKinder,0);
+        assert.equal(werte.get("t:condition2").note,4);
+        assert.equal(werte.get("test").note,3);
+        assert.equal(werte.get("workshop").note,2);
+        assert.deepEqual(werte.get("workshop").ids,["workshop","schritt"]);
+    }
+    for (const to of ["schritt","workshop","test","t:condition2"]) {
+        const kante = {op:"addEdge",id:"doppelt",from:"schritt",to,role:"reference"};
+        assert.throws(()=>entwirf(neu,{operations:[kante]}),/verschiedene|verknüpft/);
     }
 });
 

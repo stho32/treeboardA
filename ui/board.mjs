@@ -3,7 +3,7 @@ import {zeichne} from "./zeichnung.mjs";
 import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
 import {struktur} from "./baum.mjs";
 import {autoLayout,baumdaten} from "./board/dokument.mjs";
-import {baumnavigation,ergaenzeAbhaengige} from "./board/ast.mjs";
+import {baumnavigation,beruecksichtigeBezuege} from "./board/ast.mjs";
 import {istNetz,istZielbaum,istZielknoten} from "./board/profile.mjs";
 import {wirkungsnetz,netzausschnitt} from "./layout/netz.mjs";
 import {istErgaenzung} from "./platz.mjs";
@@ -230,17 +230,33 @@ function fokussiereZiel(id) {
 }
 
 function oeffnePfade(ziele,nachfolger) {
-    const original = vorschau?.board || board;
-    const zusatz = new Set(original.nodes.filter(istErgaenzung).map(n=>n.id));
-    for (const id of ziele) {
-        if (!zusatz.has(id)) continue;
-        const eltern = original.edges.find(k=>k.from===id);
-        if (eltern) ziele.add(eltern.to);
-    }
+    if (!eingeklappt.size) return;
+    ergaenzeBezugspfade(vorschau?.board || board,ziele);
     for (const eltern of eingeklappt.keys()) {
         if ([...alleNachfolger(eltern,nachfolger)].some(kind=>ziele.has(kind))) eingeklappt.delete(eltern);
     }
     if (!eingeklappt.size) schrittweise = false;
+}
+
+function ergaenzeBezugspfade({nodes,edges},ziele) {
+    const wege = new Map(nodes.filter(istErgaenzung).map(n=>[n.id,[]]));
+    for (const k of edges) {
+        const weiter = wege.get(k.from);
+        if (!weiter) continue;
+        if (k.role==="primary") weiter.unshift(k.to);
+        else weiter.push(k.to);
+    }
+    // Zuerst dem Elternpfad folgen. Bei gegenseitigen Bezügen den nächsten Ausgang probieren.
+    for (const id of [...ziele]) folge(id,new Set());
+
+    function folge(id,besucht) {
+        if (besucht.has(id)) return false;
+        besucht.add(id);
+        ziele.add(id);
+        const weiter = wege.get(id);
+        if (!weiter?.length) return true;
+        return weiter.some(ziel=>folge(ziel,besucht));
+    }
 }
 
 function gezeichnetesTeil(id) {
@@ -261,7 +277,7 @@ function zentriere(teile) {
 }
 
 function zeigeFamilie(id) {
-    const kinder = sichtbar.edges.filter(k=>k.to===id && k.role!=="secondary").map(k=>k.from);
+    const kinder = sichtbar.edges.filter(k=>k.to===id && k.role!=="secondary" && k.role!=="reference").map(k=>k.from);
     const familie = sichtbar.nodes.filter(k=>k.id===id || kinder.includes(k.id));
     const links = Math.min(...familie.map(k=>k.x));
     const rechts = Math.max(...familie.map(k=>k.x+k.width));
@@ -454,7 +470,11 @@ function ansichtsLayout(original,gruende) {
         nachfolger = bestimmeNachfolger(original,edges);
         verborgen = verdeckteNachfolger(nachfolger);
     }
-    if (verborgen.size) ergaenzeAbhaengige(original,verborgen,nachfolger);
+    if (verborgen.size && original.nodes.some(istErgaenzung)) {
+        // Ein anderweitig sichtbarer Schritt steht bei geschlossenem Elternknoten für sich.
+        edges = edges.filter(k=>k.role!=="primary" || !eingeklappt.has(k.to));
+        beruecksichtigeBezuege({nodes:original.nodes,edges},verborgen);
+    }
     let bild;
     if (verborgen.size || gruende?.size || edges!==original.edges) bild = ordneAusschnitt(original,edges,verborgen,gruende);
     else if (istNetz(original) || !original.edges.some(k=>k.role==="secondary")) bild = original;
@@ -473,7 +493,7 @@ function aktualisiere() {
     const fokus = document.querySelector("#zeichnung [data-knoten]:is(:focus,.menueziel)")?.dataset.id;
     if (feld("knotenmenue").matches(":popover-open")) feld("knotenmenue").hidePopover();
     if (!vorschau && eingeklappt.size) {
-        const eltern = new Set(original.edges.map(k=>k.to));
+        const eltern = new Set(original.edges.filter(k=>k.role!=="reference").map(k=>k.to));
         for (const id of eingeklappt.keys()) if (!eltern.has(id)) eingeklappt.delete(id);
         if (!eingeklappt.size) schrittweise = false;
     }
@@ -945,6 +965,7 @@ async function schreibeStand() {
 
 async function sichereStand() {
     if (zug || entscheidet || document.querySelector("#knotenDialog[open],#dialog[open],#ebenen[open],#bewertung[open]")) return false;
+    if (feld("knotensuche").open && !feld("suchbezug").hidden) return false;
     if (bewertungsspeicherung && !await bewertungsspeicherung) return false;
     if (!feld("notenFehler").hidden) return false;
     // Eine weitere Eingabe während eines PUT hat bereits einen neueren Stand erzeugt.

@@ -167,10 +167,13 @@ body.editieren header div{max-width:none}
  translate:clamp(var(--menueabstand),var(--klick-x),100vw - 100% - var(--menueabstand))
            clamp(var(--menueabstand),var(--klick-y),100dvh - 100% - var(--menueabstand))
 }
-#knotenmenue [data-aktion=klappen][aria-expanded=true] svg{transform:rotate(90deg)}
+#loesungHinzufuegen svg:last-child{margin-left:auto}
+#knotenmenue [aria-expanded=true] svg:last-of-type{transform:rotate(90deg)}
+#loesungsmenue{margin:2px 0 2px 18px;padding-left:8px;border-left:2px solid #e5e2fc}
+#loesungsmenue button{color:#4332ac}
 #knotenmenue [data-aktion=loeschen]:hover{background:#fff3f4}
 #knotenDialog h2{margin-bottom:4px}
-#knotenBezug{color:#5141c7;overflow-wrap:anywhere;max-height:4.4em;overflow:auto;margin-bottom:16px}
+#knotenBezug,#suchbezug{color:#5141c7;overflow-wrap:anywhere;max-height:4.4em;overflow:auto;margin-bottom:16px}
 #knotenDialog textarea{width:100%;outline-color:#5545c9}
 #knotenTasten,#knotenVorschlag{color:#596580;font-size:12px}
 #knotenKennung{display:grid;grid-template-columns:minmax(0,1fr) 120px 96px;gap:10px;margin:16px 0 6px}
@@ -230,8 +233,12 @@ dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
 #suchtreffer li{padding:10px 12px;border-radius:9px;overflow-wrap:anywhere;cursor:pointer}
 #suchtreffer strong{font-size:13px;color:#4332ac}
 #suchtreffer span{margin-left:10px;font-size:12px;color:#596580}
-#suchtreffer li:hover{background:#f0f2f8}
+#suchtreffer li[aria-disabled=true]{color:#68738c;cursor:default}
+#suchtreffer li[aria-disabled=true] strong{color:inherit}
+#suchtreffer li small{font-size:12px;font-weight:600}
+#suchtreffer li:not([aria-disabled=true]):hover{background:#f0f2f8}
 #suchtreffer li[aria-selected=true]{background:#eae7ff;box-shadow:inset 3px 0 #5545c9}
+#suchfehler:not(:empty){margin-top:10px;color:#b03141;overflow-wrap:anywhere}
 .abschluss{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
 #bewertung{width:min(94vw,520px);overflow-wrap:anywhere}
 #bewertung h2{margin-bottom:3px}

@@ -1,6 +1,6 @@
 # ADR-0007: Teilbäume im Ergänzungsbereich
 
-- **Status**: Akzeptiert
+- **Status**: Akzeptiert; die Beschränkung auf Wurzelbezüge ist durch [ADR-0010 · Direkte Bezüge bestehender Lösungen](0010-direkte-loesungsbezuege.md) abgelöst.
 - **Datum**: 2026-12-16
 - **Entscheider**: Projektinhaber
 

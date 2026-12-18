@@ -159,6 +159,65 @@ test("Ast löschen: Nur betroffene Verweise und Lösungen ohne verbleibenden Bez
     assert.deepEqual(entwirf(neu,direkt).nodes.map(n=>n.id),["t:goal","t:factor2",rechts,"frei"]);
 });
 
+for (const template of ["goalTree","futureRealityTree"]) {
+    test(`Ast löschen in ${template}: Extern verknüpfte Schritte bleiben mit ihrem Unterbau erhalten`,()=>{
+        const basis = entwirf(leer,{operations:[{op:"insertTemplate",template,id:"t"}]});
+        const [links,rechts] = basis.nodes.slice(3).map(n=>n.id);
+        const board = entwirf(basis,{operations:[
+            ...["workshop","intern","schritt","detail","weitere"].map(id=>({op:"addNode",id,classId:"solution",text:id})),
+            {op:"addEdge",id:"geteilt",from:"weitere",to:"detail",role:"reference"},
+            {op:"addEdge",id:"folge",from:"detail",to:"schritt"},
+            {op:"addEdge",id:"eigener",from:"schritt",to:rechts},
+            {op:"addEdge",id:"unter",from:"schritt",to:"workshop"},
+            {op:"addEdge",id:"privat",from:"intern",to:"workshop"},
+            {op:"addEdge",id:"ursprung",from:"workshop",to:links},
+            {op:"setCheck",targetId:"detail",status:"discuss",note:"Offene Frage"},
+            {op:"addNote",id:"notiz",targetId:"eigener",kind:"workshop",text:"Weiterverfolgen"}
+        ]});
+        const loesche = (stand,id)=>entwirf(stand,astLoeschen(stand,id));
+        const loesungen = stand=>stand.nodes.filter(n=>n.classId==="solution").map(n=>n.id);
+        const rest = loesche(board,"workshop");
+        assert.deepEqual(loesungen(rest),["schritt","detail","weitere"]);
+        assert.deepEqual(rest.edges.slice(basis.edges.length).map(k=>k.id),["geteilt","folge","eigener"]);
+        assert.deepEqual(rest.checks,board.checks);
+        assert.deepEqual(rest.notes,board.notes);
+        assert.deepEqual(loesungen(loesche(rest,rechts)),[]);
+        assert.deepEqual(loesungen(loesche(board,"schritt")),["workshop","intern"]);
+        assert.deepEqual(loesungen(loesche(board,rechts)),loesungen(board));
+    });
+}
+
+test("Der Verlust eines NC-Astes trennt nur die nicht anderweitig angebundenen Ergänzungen ab",()=>{
+    const board = entwirf(leer,{operations:[vorlage,
+        ...["workshop","schritt","hilfe"].map(id=>({op:"addNode",id,classId:"solution"})),
+        {op:"addEdge",id:"verweis",from:"schritt",to:"hilfe",role:"reference"},
+        {op:"addEdge",id:"kind",from:"schritt",to:"workshop"},
+        {op:"addEdge",id:"links",from:"workshop",to:"t:condition1"},
+        {op:"addEdge",id:"rechts",from:"hilfe",to:"t:condition2"}
+    ]});
+    const rest = entwirf(board,astLoeschen(board,"t:factor1"));
+    assert.deepEqual(rest.nodes.slice(-2).map(n=>n.id),["schritt","hilfe"]);
+    assert(!rest.nodes.some(n=>n.id==="workshop"));
+    assert.equal(rest.edges.find(k=>k.id==="verweis").role,"reference");
+    const leererAst = entwirf(rest,astLoeschen(rest,"t:factor2"));
+    assert.deepEqual(leererAst.nodes.map(n=>n.id),["t:goal"]);
+});
+
+test("Gegenseitige Bezüge erhalten keinen abgetrennten Ast und hinterlassen ein erreichbares Fokusziel",()=>{
+    const board = entwirf(leer,{operations:[vorlage,
+        ...["a","b"].map(id=>({op:"addNode",id,classId:"solution"})),
+        {op:"addEdge",id:"hin",from:"a",to:"b",role:"reference"},
+        {op:"addEdge",id:"zurueck",from:"b",to:"a",role:"reference"},
+        {op:"addEdge",id:"anker",from:"a",to:"t:condition1"}
+    ]});
+    const auftrag = astLoeschen(board,"a");
+    assert.equal(auftrag.elternId,"t:condition1");
+    const rest = entwirf(board,auftrag);
+    assert.deepEqual(rest.nodes.map(n=>n.id),board.nodes.slice(0,-2).map(n=>n.id));
+    const ohneAnker = entwirf(board,astLoeschen(board,"t:condition1"));
+    assert(!ohneAnker.nodes.some(n=>n.classId==="solution"));
+});
+
 test("Im Wirkungsnetz bleibt eine geteilte Ursache samt Unterbau bis zum letzten regulären Ziel stehen",()=>{
     const board = entwirf(leer,{operations:[
         {op:"insertTemplate",template:"currentRealityTree",id:"t"},

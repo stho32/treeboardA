@@ -124,7 +124,7 @@ Pro Instanz ist eine Vorschau offen. Jede gespeicherte Änderung macht sie ungü
 IDs sind eindeutige Zeichenketten. Knoten vor referenzierenden Pfeilen und Gruppen anlegen.
 
 - `addNode`: `id`, optional `text`, `classId`, `shape` (`rect`, `roundRect`, `squareRect`, `hexagon`, `octagon`, `ellipse`, `diamond`, `text`), `fill`, `stroke` (je `#rrggbb`), `maxWidth` (60–2000). Ein altes Zahlenpaar `x`, `y` und `fixed` werden beim Anlegen ignoriert.
-- `addEdge`: `id`, `from`, `to`; optional `text`, `stroke`, `type` (`arrow`, `line`, `conflict`) und `role` (`primary`, `secondary`, `feedback`). Wegpunkte gibt der Layouter vor.
+- `addEdge`: `id`, `from`, `to`; optional `text`, `stroke`, `type` (`arrow`, `line`, `conflict`) und `role` (`primary`, `secondary`, `reference`, `feedback`). Wegpunkte gibt der Layouter vor.
 - Bei `addNode` und `addEdge` fügt das optionale `afterId` den neuen Eintrag direkt hinter dem genannten Knoten bzw. Pfeil ein. Ohne `afterId` wird er angehängt. Eine unbekannte Einfügeposition bricht den Stapel ab.
 - `orderChildren`: `id` des Elternknotens und `nodeIds` in der gewünschten Reihenfolge. Mindestens zwei verschiedene Kinder mit je einem `primary`-Pfeil zum Elternknoten. Die Pfeile tauschen ihre Plätze in `edges` und behalten IDs, Gestaltung und Verweise.
 - `update`: `id` und zu ändernde Felder. `remove`: `id` eines Knotens oder Pfeils. Das Löschen eines Knotens entfernt seine Pfeile und verkleinert oder löst seine Gruppe auf. Manuelle Positionsänderungen (`x`, `y`, `fixed`, `via`, `moveGroup`) werden mit HTTP 400 abgelehnt.
@@ -133,9 +133,11 @@ IDs sind eindeutige Zeichenketten. Knoten vor referenzierenden Pfeilen und Grupp
 
 ## Ergänzungsbereich und Gruppen
 
-`solution` (Lösung, L) und `annotation` (Annotation, A) sind eigene Knotenklassen. Sie werden bei allen Diagrammtypen unter einer gestrichelten Trennlinie platziert. Jeder Bezug führt von der Ergänzung zu einem Knoten im Hauptdiagramm. Das Board setzt `role:"reference"` automatisch. `type:"arrow"` ist der Standard, `type:"line"` lässt die Pfeilspitze weg. Die gepunkteten Bezüge gehören weder zur Haupthierarchie noch zu den abschaltbaren Querverbindungen.
+`solution` (Lösung, L) und `annotation` (Annotation, A) sind eigene Knotenklassen. Sie werden bei allen Diagrammtypen unter einer gestrichelten Trennlinie platziert. Für Pfeile von einer Ergänzung zum Hauptdiagramm setzt das Board `role:"reference"` automatisch. `type:"arrow"` ist der Standard, `type:"line"` lässt die Pfeilspitze weg. Die gepunkteten Bezüge gehören weder zur Hierarchie noch zu den abschaltbaren Querverbindungen.
 
-Zwischen zwei Ergänzungen führt `addEdge` vom Kind (`from`) zum Elternknoten (`to`). Das Board setzt `role:"primary"` und ordnet die Kinder unter ihren Eltern in Pfeilreihenfolge an. Nur die Wurzel eines solchen Teilbaums darf direkte Bezüge zum Hauptdiagramm haben, auch mehrere. Kreise, mehrere Eltern und Pfeile aus dem Hauptdiagramm zu einer Ergänzung werden abgewiesen.
+Zwischen zwei Ergänzungen führt `addEdge` standardmäßig vom Kind (`from`) zum Elternknoten (`to`). Das Board setzt `role:"primary"` und ordnet die Kinder unter ihren Eltern in Pfeilreihenfolge an. Der Elternpfad muss eindeutig und kreisfrei sein. Pfeile aus dem Hauptdiagramm zu einer Ergänzung sind unzulässig.
+
+Für einen zusätzlichen Bezug einer bestehenden Lösung gib `role:"reference"` an. `from` bezeichnet die Lösung oder Unterlösung selbst, `to` einen Knoten im Hauptdiagramm, eine Lösung oder eine Annotation. Der Elternpfeil bleibt erhalten. Selbstbezüge und doppelte Verbindungen zum selben Ziel sind unzulässig. Eine Annotation kann nur als Wurzel auf das Hauptdiagramm verweisen.
 
 Beispiel für `Demos/GoalTree.json` mit einer weiteren Gruppe:
 
@@ -147,6 +149,8 @@ Beispiel für `Demos/GoalTree.json` mit einer weiteren Gruppe:
   {"op":"addEdge","id":"a2-nc1","from":"a2","to":"team:condition1","type":"line"},
   {"op":"addNode","id":"s3","classId":"solution","text":"Glossar im Team anlegen"},
   {"op":"addEdge","id":"s3-s2","from":"s3","to":"s2"},
+  {"op":"addEdge","id":"s3-nc2","from":"s3","to":"team:condition2","role":"reference"},
+  {"op":"addEdge","id":"s3-a2","from":"s3","to":"a2","role":"reference"},
   {"op":"group","id":"sprache","nodeIds":["s2","a2"],"label":"Gemeinsame Sprache"}
 ]
 ```

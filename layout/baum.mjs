@@ -23,22 +23,32 @@ export function setzeAbstand(board,{x,y,levelGap,align,sameGroup,betweenGroups,b
 }
 
 export function ordneBezuegeZu(board) {
-    const zusatz = new Set(board.nodes.filter(istErgaenzung).map(n=>n.id));
+    const zusatz = new Map(board.nodes.filter(istErgaenzung).map(n=>[n.id,{klasse:n.classId,ziele:new Set()}]));
     const eltern = new Map();
-    const bezuege = new Set();
     for (const k of board.edges) {
-        if (zusatz.has(k.to)) {
-            if (!zusatz.has(k.from)) throw Error("Nur eine Ergänzung darf Kind einer Ergänzung sein.");
-            if (eltern.has(k.from) || zyklus(k,eltern)) throw Error("Eine Ergänzung benötigt einen eindeutigen, kreisfreien Elternpfad.");
-            eltern.set(k.from,k.to);
-            k.role = "primary";
-        } else if (zusatz.has(k.from)) {
-            bezuege.add(k.from);
+        const quelle = zusatz.get(k.from);
+        if (!quelle) {
+            if (zusatz.has(k.to)) throw Error("Nur eine Ergänzung darf Kind einer Ergänzung sein.");
+            if (k.role==="reference") delete k.role;
+            continue;
+        }
+        if (quelle.ziele.has(k.to)) throw Error("Bereits mit diesem Knoten verknüpft.");
+        quelle.ziele.add(k.to);
+        if (!zusatz.has(k.to)) {
             k.role = "reference";
-        } else if (k.role==="reference") delete k.role;
+            continue;
+        }
+        if (k.role==="reference") {
+            if (quelle.klasse!=="solution") throw Error("Nur eine Lösung darf auf eine Ergänzung verweisen.");
+            continue;
+        }
+        if (eltern.has(k.from) || zyklus(k,eltern)) throw Error("Eine Ergänzung benötigt einen eindeutigen, kreisfreien Elternpfad.");
+        eltern.set(k.from,k.to);
+        k.role = "primary";
     }
-    for (const id of bezuege) {
-        if (eltern.has(id)) throw Error("Nur die Wurzel eines Ergänzungsbaums darf auf das Hauptdiagramm verweisen.");
+    for (const id of eltern.keys()) {
+        const {klasse,ziele} = zusatz.get(id);
+        if (klasse==="annotation" && ziele.size>1) throw Error("Eine untergeordnete Annotation darf keinen eigenen Bezug haben.");
     }
 }
 
@@ -74,7 +84,9 @@ export function ordneErgaenzungen(board) {
     const unten = Math.max(...grenzen.map(n=>n.y+n.height),0);
     const masse = abstaende(board);
     const y = unten+Math.max(96,2*masse.step);
-    const abstand = Math.max(16,masse.x.betweenGroups);
+    // Ein seitlicher Bezug braucht Platz für die Punkte vor der Pfeilspitze.
+    let abstand = Math.max(16,masse.x.betweenGroups);
+    if (board.edges.some(k=>k.role==="reference" && untenIds.has(k.to))) abstand = Math.max(32,abstand);
     const {eltern,kinder} = struktur(board);
     const einheiten = ergaenzungsgruppen(zusatz,untergruppen,eltern);
     const ziele = einheiten.map(e=>vermesseReihe(e,kinder,board.edges,mitte,y,abstand,masse.step));
