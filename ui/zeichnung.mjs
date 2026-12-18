@@ -135,7 +135,7 @@ function zeichneWaermekarte(knotenDomElement,box,lage) {
     knotenDomElement.classList.add("waermekarte");
     const formDomElement = knotenDomElement.firstElementChild;
     formDomElement.setAttribute("fill",lage.flaeche);
-    formDomElement.setAttribute("stroke",lage.farbe);
+    formDomElement.setAttribute("stroke",lage.rahmenfarbe || lage.farbe);
     const breite = markenbreite(lage);
     const kopfDomElement = knotenDomElement.querySelector("text.kopf");
     let y = box.y;

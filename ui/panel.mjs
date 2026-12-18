@@ -63,7 +63,7 @@ function zeigeModuswahl(modus,vorschau,stand) {
     feld("pruefmodus").labels[0].title = `1: geprüft · 2: mit KI klären · 0 oder 3: nicht geprüft · Klick oder Enter: Hinweis · ${zielhinweis}`;
     const lagebildDomElement = feld("lagebild").labels[0];
     lagebildDomElement.title = "Mit dem Stift zuerst ein Lagebild anlegen.";
-    if (stand) lagebildDomElement.title = `1–6: Note setzen · 0: Note zurücksetzen · Klick oder Enter: Details · ${zielhinweis}`;
+    if (stand) lagebildDomElement.title = `Ø: Durchschnitt · Blau: Noten fehlen · 1–6: Note · 0: zurücksetzen · Klick oder Enter: Details · ${zielhinweis}`;
 }
 
 function aktiviereMarke(ereignis) {
@@ -441,7 +441,7 @@ export function waehleBewertung(id) {
 function zeigeNotenfelder(board,box,stand,wert) {
     feld("bewertungTitel").textContent = "Lagebild bearbeiten";
     feld("bewertungStand").textContent = stichtag(stand);
-    feld("bewertungKennung").textContent = `${box.label || box.id} · ${note(wert)}`;
+    feld("bewertungKennung").textContent = `${box.label || box.id} · ${notenanzeige(wert).lang}`;
     feld("grundtitel").textContent = "Begründung";
     const eingabeDomElement = feld("wert");
     eingabeDomElement.value = wert.eintrag?.value || "";
@@ -521,15 +521,27 @@ async function sendeAenderung(baseRevision,...operations) {
     return antwort.json();
 }
 
-function note(wert) {
-    if (wert.note===null) return "Unbewertet";
-    return "Note "+wert.note.toFixed(1).replace(".",",");
+function notenanzeige(wert) {
+    if (wert.note===null) return {kurz:"–",lang:"Unbewertet"};
+    const zahl = wert.note.toFixed(1).replace(".",",");
+    let kurz = zahl;
+    let herkunft = "direkt zugewiesen";
+    if (wert.eintrag?.value==null) {
+        kurz = `Ø ${zahl}`;
+        herkunft = "aus Unterknoten abgeleitet";
+    }
+    let lang = `Note ${zahl} (${herkunft})`;
+    if (wert.teilbewertet) {
+        if (wert.kinderOhneNote) lang += `\n${wert.kinderOhneNote} von ${wert.anzahlKinder} Unterknoten ohne Note`;
+        else lang += "\nIm Unterbaum fehlen noch Noten.";
+    }
+    return {kurz,lang};
 }
 
 function zusammenfassung(wert) {
     let index = "Lageindex: offen";
     if (wert.index!==null) index = `Lageindex ${wert.index}`;
-    return `${index} · ${wert.kritisch} kritisch\n${wert.bewertet} von ${wert.anzahl} bewertet`;
+    return `${index} · ${wert.kritisch} kritisch\nIm gesamten Ast: ${wert.bewertet} von ${wert.anzahl} bewertet`;
 }
 
 function markierungen(board,bild,werte) {
@@ -566,18 +578,20 @@ function ampelmarke({status,note}) {
 }
 
 function lagemarke(wert) {
-    let palette = {farbe:"#687388",flaeche:"#edf0f5",kopf:"#d8dee8"};
-    let kurz = "–";
-    if (wert.index!==null) {
-        palette = gruen;
-        if (wert.index<80) palette = gelb;
-        if (wert.note>=3.5) palette = rot;
-        kurz = note(wert).slice(5);
-    }
-    let titel = note(wert)+" · "+zusammenfassung(wert);
+    const {kurz,lang} = notenanzeige(wert);
+    let titel = lang+"\n"+zusammenfassung(wert);
     const grund = wert.eintrag?.note?.trim();
     if (grund) titel += "\n"+grund;
-    return {ebene:"lagebild",kurz,...palette,titel};
+    return {ebene:"lagebild",kurz,...lagefarben(wert),titel};
+}
+
+function lagefarben(wert) {
+    if (wert.note===null) return {farbe:"#687388",flaeche:"#edf0f5",kopf:"#d8dee8"};
+    let ampel = gruen;
+    if (wert.index<80) ampel = gelb;
+    if (wert.note>=3.5) ampel = rot;
+    if (!wert.teilbewertet) return ampel;
+    return {farbe:ampel.farbe,rahmenfarbe:"#2766a8",flaeche:"#d8ebff",kopf:"#a9d2ff"};
 }
 
 function pruefmarke(wert,befunde,geschlossen) {

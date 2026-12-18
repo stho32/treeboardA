@@ -12,6 +12,33 @@ const basis = aendere(leer,...["GOAL","a","b","c"].map((id,i)=>({op:"addNode",id
 const stand = {op:"addAssessment",id:"heute",subject:"Werk",date:"2026-10-12",scale:"schulnoten",
     entries:[{targetId:"a",value:1},{targetId:"b",value:6}]};
 
+test("Ein teilweise bewerteter Ast bleibt am Ziel erkennbar, auch wenn jedes direkte Kind eine Note hat",()=>{
+    const board = aendere(basis,
+        {op:"addNode",id:"d",text:"d"},{op:"addNode",id:"e",text:"e"},
+        {op:"addEdge",id:"pd",from:"d",to:"b"},{op:"addEdge",id:"pe",from:"e",to:"b"},
+        {...stand,entries:[{targetId:"a",note:"Noch offen"},{targetId:"c",value:2},{targetId:"d",value:2}]});
+    const vorher = auswertung(board,board.assessments[0]);
+    assert.equal(vorher.get("b").anzahlKinder,2);
+    assert.equal(vorher.get("b").kinderOhneNote,1);
+    assert.equal(vorher.get("b").note,2);
+    assert.equal(vorher.get("GOAL").anzahlKinder,3);
+    assert.equal(vorher.get("GOAL").kinderOhneNote,1);
+
+    const neu = aendere(board,...notenAenderung(board,["a"],{value:2}));
+    const nachher = auswertung(neu,neu.assessments[0]);
+    assert.equal(nachher.get("GOAL").kinderOhneNote,0);
+    assert.equal(nachher.get("b").kinderOhneNote,1);
+    assert.equal(nachher.get("GOAL").teilbewertet,true);
+    assert.equal(nachher.get("e").teilbewertet,false);
+    assert.equal(nachher.get("GOAL").note,vorher.get("GOAL").note);
+
+    const fertig = aendere(neu,...notenAenderung(neu,["e"],{value:2}));
+    const vollstaendig = auswertung(fertig,fertig.assessments[0]);
+    assert.equal(vollstaendig.get("b").teilbewertet,false);
+    assert.equal(vollstaendig.get("GOAL").teilbewertet,false);
+    assert.equal(vollstaendig.get("GOAL").note,2);
+});
+
 test("Sammelnoten ersetzen nur die Auswahl, die Null löscht keine Begründungen und erzeugt keine leeren Einträge",()=>{
     const board = aendere(basis,{...stand,entries:[...stand.entries,{targetId:"c",note:"Prüfen"}]});
     const ids = ["GOAL","a","c"];

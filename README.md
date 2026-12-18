@@ -141,7 +141,13 @@ Im **Lagebild** und im **Prüfmodus** schaltet `Strg`+Klick (Mac: `⌘`+Klick) o
 | `Strg+Pfeiltaste` im Dialog | Speichern und nach denselben Baumregeln den nächsten Knoten öffnen. Ohne Ziel kehrt der Fokus zum bisherigen Knoten zurück. |
 | `Esc` im Dialog | Eingabe verwerfen |
 
-Eine eigene Note am Elternknoten ersetzt dort die automatisch berechnete Note. Das Notenfeld im Dialog leeren und speichern, um wieder den Durchschnitt anzuzeigen.
+Am Knoten und im Druck steht `2,3` für eine direkt zugewiesene Note, `Ø 2,3` für den Durchschnitt aus den bewerteten Unterknoten und `–` für „Unbewertet“. Im Bewertungsdialog und beim Zeigen auf die Note siehst du die Herkunft auch in Worten.
+
+**Blau bedeutet: Es fehlen noch Noten.** Hat ein bewerteter Knoten mehrere direkte Kinder und fehlt mindestens einem davon die Note, wird seine Fläche blau. Das Blau setzt sich bis zur Wurzel durch, auch über Knoten mit nur einem Kind oder einer eigenen Note. Die Notenmarke behält ihre Ampelfarbe. Knoten ohne Note sind grau.
+
+Beispiel: Bei `3,0` und `–` sind der Elternknoten und alle übergeordneten Knoten blau. Ein daraus abgeleiteter Durchschnitt `Ø 3,0` steht auf einer gelben Marke. Erhält auch das zweite Kind `3,0`, wird die Fläche bei `Ø 3,0` wieder gelb, sofern im übrigen Ast keine Note fehlt.
+
+Eine eigene Note am Elternknoten ersetzt dort den Durchschnitt. Mit `0` oder durch Leeren und Speichern des Notenfelds zeigst du wieder den Durchschnitt an. Die Begründung bleibt erhalten.
 
 ### Knoten prüfen und mit der KI hinterfragen
 

@@ -825,6 +825,8 @@ async function informationsebenen() {
         assert.equal(await seite.locator("#seiten [data-ebene=validierung]").count(),0);
         assert.equal(await seite.locator("#seiten [data-ebene=annotation]").count(),0);
         assert.equal(await seite.locator("#seiten [data-ebene=lagebild]").count(),2);
+        assert.equal(await seite.textContent("#seiten [data-ebene=lagebild][data-ziel=GOAL] text"),"Ø 6,0");
+        assert.equal(await seite.textContent("#seiten [data-ebene=lagebild][data-ziel=a] text"),"6,0");
         assert.equal(await seite.locator("#seiten .lagetitel").first().textContent(),"Lagebild zum 01.11.2026");
         assert.equal(await flaechenfarbe("#seiten","a"),kritisch);
     }
@@ -847,9 +849,10 @@ async function informationsebenen() {
     await seite.keyboard.press("Escape");
     assert(!await seite.isVisible("#ebenen"));
     assert(await seite.getByRole("heading",{name:"Lagebild zum 01.12.2026",exact:true}).isVisible());
-    assert.equal(await zielnote.textContent(),"6,0");
+    assert.equal(await zielnote.textContent(),"Ø 6,0");
     await menueaktion("#alleZu");
     assert.equal(await seite.locator("#zeichnung [data-ebene=lagebild]").count(),1);
+    assert.equal(await zielnote.textContent(),"Ø 6,0");
     assert.equal(lesen().findings[0].status,"open");
     assert.equal(lesen().notes.length,2);
     await menueaktion("#alleAuf");
@@ -860,6 +863,7 @@ async function informationsebenen() {
     assert(!await modal.count());
     await wurzel.click();
     await modal.waitFor({timeout:2000});
+    assert.match(await seite.textContent("#bewertungKennung"),/Note 6,0.*abgeleitet/);
     assert(await seite.locator("#wert").evaluate(e=>e===document.activeElement));
     await seite.fill("#warum","Verwerfen");
     await seite.keyboard.press("Escape");
@@ -871,7 +875,7 @@ async function informationsebenen() {
     await seite.fill("#warum","Abnahme erfolgreich");
     await seite.keyboard.press("Control+Enter");
     await modal.waitFor({state:"hidden"});
-    await zielnote.filter({hasText:"1,0"}).waitFor();
+    await zielnote.filter({hasText:"Ø 1,0"}).waitFor();
     assert.notEqual(await flaechenfarbe("#zeichnung","GOAL"),kritisch);
     assert.deepEqual(lesen().assessments[0].entries[0],{targetId:"a",value:1,checked:"2026-12-01",evidence:"Protokoll 3",note:"Abnahme erfolgreich"});
     await menueaktion("#alleZu");
@@ -880,12 +884,16 @@ async function informationsebenen() {
     await seite.fill("#wert","3.5");
     await seite.fill("#warum","Teilziel noch offen");
     await seite.click("#wertSpeichern");
-    await zielnote.filter({hasText:"3,5"}).waitFor();
+    await zielnote.filter({hasText:/^3,5$/}).waitFor();
     assert.equal(lesen().assessments[0].entries.find(e=>e.targetId==="GOAL").note,"Teilziel noch offen");
     await wurzel.click();
+    assert.match(await seite.textContent("#bewertungKennung"),/Note 3,5.*direkt zugewiesen/);
     await seite.fill("#wert","");
     await seite.click("#wertSpeichern");
-    await zielnote.filter({hasText:"1,0"}).waitFor();
+    await zielnote.filter({hasText:"Ø 1,0"}).waitFor();
+    const notentitel = await seite.textContent("#zeichnung [data-ebene=lagebild][data-ziel=GOAL] title");
+    assert.match(notentitel,/abgeleitet/);
+    assert.match(notentitel,/Teilziel noch offen/);
     await menueaktion("#alleAuf");
     await seite.click('#zeichnung [data-ebene=lagebild][data-ziel=a]');
     assert(!await modal.count());
@@ -942,7 +950,7 @@ async function informationsebenen() {
     assert.deepEqual(lesen().assessments[0].entries,[]);
     await note.fill("2.3");
     await seite.click("#wertSpeichern");
-    await zielnote.filter({hasText:"2,3"}).waitFor();
+    await zielnote.filter({hasText:"Ø 2,3"}).waitFor();
     assert.equal(lesen().assessments[0].entries[0].value,2.3);
     await seite.locator("#bewertung").waitFor({state:"hidden"});
     assert.equal(await fokus(),"a");
@@ -1063,7 +1071,7 @@ async function mehrfachauswahl() {
     assert.equal(lesen().revision,vorher.revision+1);
     await seite.keyboard.press("0");
     await note("b").filter({hasText:"–"}).waitFor();
-    assert.equal(await note("GOAL").textContent(),"3,0");
+    assert.equal(await note("GOAL").textContent(),"Ø 3,0");
     const nachher = lesen();
     assert.equal(nachher.revision,vorher.revision+2);
     assert.deepEqual(nachher.assessments[0].entries.find(e=>e.targetId==="b"),
@@ -1076,6 +1084,76 @@ async function mehrfachauswahl() {
     await seite.reload();
     await note("b").filter({hasText:"–"}).waitFor();
     assert.equal(await knoten("b").locator(".grundtext").textContent(),eintrag.note);
+}
+
+async function fehlendeKindnoten() {
+    await oeffneZielbaumMitLagebild("Fehlende Kindnoten");
+    await menueaktion("#lagebild");
+    const knoten = id=>seite.locator(`#zeichnung [data-knoten][data-id="t:${id}"]`);
+    const marke = id=>seite.locator(`#zeichnung [data-ebene=lagebild][data-ziel="t:${id}"]`);
+    const flaeche = (id,bereich="#zeichnung")=>seite.locator(`${bereich} [data-knoten][data-id="t:${id}"] > :first-child`).getAttribute("fill");
+    const zielnote = marke("goal").locator("text");
+    const unbewertet = await flaeche("goal");
+    await knoten("condition1").press("5");
+    await zielnote.filter({hasText:"Ø 5,0"}).waitFor({timeout:3000});
+    const unvollstaendig = await flaeche("goal");
+    const kritisch = await flaeche("factor1");
+    assert.notEqual(unvollstaendig,unbewertet);
+    assert.notEqual(unvollstaendig,kritisch,"Ein fehlender Wert muss an der Knotenfläche erkennbar sein");
+    assert.equal(await marke("goal").locator("rect").getAttribute("fill"),await marke("factor1").locator("rect").getAttribute("fill"));
+    assert.match(await marke("goal").locator("title").textContent(),/1 von 2 Unterknoten ohne Note/);
+
+    await menueaktion("#alleZu");
+    assert.equal(await flaeche("goal"),unvollstaendig);
+    await druckansicht();
+    for (const modus of ["keep","layout"]) {
+        await seite.selectOption("#modus",modus);
+        assert.equal(await flaeche("goal","#seiten"),unvollstaendig);
+    }
+    await seite.click("#zurueckZumBoard");
+    await menueaktion("#alleAuf");
+    await knoten("condition2").press("5");
+    await marke("factor2").locator("text").filter({hasText:"Ø 5,0"}).waitFor({timeout:3000});
+    assert.equal(await zielnote.textContent(),"Ø 5,0");
+    assert.equal(await flaeche("goal"),kritisch);
+    assert.doesNotMatch(await marke("goal").locator("title").textContent(),/ohne Note/);
+
+    await knoten("goal").press("2");
+    await zielnote.filter({hasText:/^2,0$/}).waitFor({timeout:3000});
+    assert.notEqual(await flaeche("goal"),unvollstaendig);
+    await knoten("condition1").press("0");
+    await marke("factor1").locator("text").filter({hasText:"–"}).waitFor({timeout:3000});
+    assert.equal(await zielnote.textContent(),"2,0");
+    assert.equal(await flaeche("goal"),unvollstaendig);
+    await knoten("goal").press("Enter");
+    assert.match(await seite.textContent("#bewertungKennung"),/direkt zugewiesen.*1 von 2 Unterknoten ohne Note/s);
+    await seite.keyboard.press("Escape");
+
+    await post("changes",{baseRevision:lesen().revision,operations:[
+        ...["zweig","bewertet","offen"].map(id=>({op:"addNode",id:"t:"+id,text:id})),
+        {op:"addEdge",id:"unter",from:"t:zweig",to:"t:condition1"},
+        {op:"addEdge",id:"links",from:"t:bewertet",to:"t:zweig"},
+        {op:"addEdge",id:"rechts",from:"t:offen",to:"t:zweig"}
+    ]});
+    await knoten("bewertet").press("3");
+    const faktorNote = marke("factor1").locator("text");
+    await faktorNote.filter({hasText:"Ø 3,0"}).waitFor({timeout:3000});
+    const gelb = await flaeche("bewertet");
+    assert.notEqual(gelb,unvollstaendig);
+    for (const id of ["zweig","condition1","factor1","goal"]) assert.equal(await flaeche(id),unvollstaendig,id);
+    assert.equal(await flaeche("factor2"),kritisch);
+    assert.equal(await zielnote.textContent(),"2,0");
+    assert.equal(await marke("factor1").locator("rect").getAttribute("fill"),await marke("bewertet").locator("rect").getAttribute("fill"));
+    await knoten("factor1").press("Enter");
+    assert.match(await seite.textContent("#bewertungKennung"),/Note 3,0 .*abgeleitet.*Im Unterbaum fehlen noch Noten/s);
+    await seite.keyboard.press("Escape");
+
+    await knoten("offen").press("3");
+    await marke("offen").locator("text").filter({hasText:"3,0"}).waitFor({timeout:3000});
+    assert.equal(await faktorNote.textContent(),"Ø 3,0");
+    assert.equal(await flaeche("factor1"),gelb);
+    assert.notEqual(await flaeche("goal"),unvollstaendig);
+    assert.doesNotMatch(await marke("factor1").locator("title").textContent(),/fehlen/);
 }
 
 async function pruefmodus() {
@@ -1175,7 +1253,7 @@ async function direktnoten() {
     for (const wert of [1,4,5,6]) {
         await seite.keyboard.press(String(wert));
         await note("a").filter({hasText:`${wert},0`}).waitFor({timeout:3000});
-        assert.equal(await note("GOAL").textContent(),`${wert},0`);
+        assert.equal(await note("GOAL").textContent(),`Ø ${wert},0`);
         assert.equal(await fokus(),"a");
         assert(!await seite.isVisible("#bewertung"));
         assert.deepEqual(lesen().assessments[0].entries,[{...eintrag,value:wert,checked:datum}]);
@@ -1254,11 +1332,17 @@ async function pruefeNotenRuecksetzen(note) {
     await seite.keyboard.press("ArrowUp");
     assert.equal(await note("GOAL").textContent(),"2,0");
     await seite.keyboard.press("0");
-    await note("GOAL").filter({hasText:"4,0"}).waitFor({timeout:3000});
+    await note("GOAL").filter({hasText:"Ø 4,0"}).waitFor({timeout:3000});
     assert.equal(await fokus(),"GOAL");
     const eltern = lesen().assessments[0].entries.find(e=>e.targetId==="GOAL");
     assert.equal(eltern.value,undefined);
     assert.equal(eltern.graded,false);
+
+    // Bei gleichem Zahlenwert wechselt nur die Herkunft der Note.
+    await seite.keyboard.press("4");
+    await note("GOAL").filter({hasText:/^4,0$/}).waitFor({timeout:3000});
+    await seite.keyboard.press("0");
+    await note("GOAL").filter({hasText:"Ø 4,0"}).waitFor({timeout:3000});
 
     await seite.keyboard.press("ArrowDown");
     await fokussierterKnoten.dispatchEvent("keydown",{key:"0",code:"Numpad0",location:3});
@@ -1267,7 +1351,7 @@ async function pruefeNotenRuecksetzen(note) {
     assert.equal(await note("GOAL").textContent(),"–");
     assert(!await seite.isVisible("#bewertung"));
     const nachher = lesen();
-    assert.equal(nachher.revision,vorher.revision+2);
+    assert.equal(nachher.revision,vorher.revision+4);
     delete blatt.value;
     assert.deepEqual(nachher.assessments[0].entries.find(e=>e.targetId==="a"),blatt);
     await seite.reload();
@@ -2008,6 +2092,7 @@ try {
     await minimap();
     await bewertenUnterMauszeiger();
     await mehrfachauswahl();
+    await fehlendeKindnoten();
     await pruefmodus();
     await baumnavigation();
     await direktnoten();

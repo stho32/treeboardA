@@ -153,11 +153,15 @@ export function auswertung(board,stand) {
     for (const k of board.edges) ergebnis.set(k.id,pruefstand([k.id],befunde));
     function ast(id) {
         if (ergebnis.has(id)) return ergebnis.get(id);
-        const teil = kinder.get(id).map(ast);
-        const ids = [id,...teil.flatMap(t=>t.ids)];
+        const kindwerte = kinder.get(id).map(ast);
+        const ids = [id,...kindwerte.flatMap(kind=>kind.ids)];
         const elemente = ids.flatMap(n=>[n,...pfeile.get(n)]);
         const lage = astbewertung(id,ids,kinder,eintraege);
-        const wert = {...pruefstand(elemente,befunde),...lage,ids,eintrag:eintraege.get(id)};
+        const kinderOhneNote = kindwerte.filter(kind=>kind.note===null).length;
+        const fehlenKindnoten = kindwerte.length>1 && kinderOhneNote>0;
+        const teilbewertet = lage.note!==null && (fehlenKindnoten || kindwerte.some(kind=>kind.teilbewertet));
+        const wert = {...pruefstand(elemente,befunde),...lage,ids,eintrag:eintraege.get(id),
+            anzahlKinder:kindwerte.length,kinderOhneNote,teilbewertet};
         ergebnis.set(id,wert);
         return wert;
     }
