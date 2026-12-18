@@ -18,6 +18,8 @@ export function bindeDruck(leseAnsicht) {
         if (direkt) schliesseDruck();
         direkt = false;
     });
+    // Die Seiten zeigen auch bei Live-Änderungen den Stand vom Öffnen der Druckansicht.
+    return ()=>vorlage?.nodes;
 }
 
 export function drucken() {

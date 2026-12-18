@@ -13,6 +13,7 @@ import {entwirf} from "./board/operationen.mjs";
 import {groesse} from "./board/grenzen.mjs";
 import {geloeschteTags} from "./board/tags.mjs";
 import {bindeTags,bindeFilter} from "./tags.mjs";
+import {bindeBeschreibungstipp} from "./markdown.mjs";
 import {zeigeVorschau} from "./vorschau.mjs";
 import {bindeDialoge,oeffne} from "./werkzeuge.mjs";
 import {bindeDruck} from "./druck.mjs";
@@ -35,6 +36,7 @@ let treffer;
 let board;
 let gespeichert;
 let zeigeTags;
+let schliesseBeschreibungstipp;
 let auswahl;
 let werkzeug = "wahl";
 let quelle;
@@ -77,7 +79,8 @@ async function starte() {
     feld("erneut").onclick = speichere;
     feld("kopie").onclick = sichereKopie;
     bindeZusammenarbeit(antwort.headers.get("X-Board-Local")==="true");
-    bindeDruck(druckstand);
+    const druckknoten = bindeDruck(druckstand);
+    schliesseBeschreibungstipp = bindeBeschreibungstipp(()=>druckknoten() ?? sichtbar.nodes);
     bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung);
     zeigeTags = bindeTags({lesen:()=>vorschau?undefined:board,speichern:speichereDialog});
     bindeKnotenaktionen({lesen:bearbeitbaresBoard,anwenden,speichern:speichereDialog,zentriere:zentriereEdit,faltzustand,klappeAst});
@@ -117,7 +120,11 @@ async function starte() {
     if (druckansicht?.datei===document.title && druckansicht.revision===board.revision && druckansicht.hash===location.hash)
         stelleAnsichtWiederHer(druckansicht);
     else oeffneAnsicht();
-    window.addEventListener("hashchange",oeffneAnsicht);
+    window.addEventListener("hashchange",()=>{
+        // Die neue Ansicht ist schon auf die aktuelle Breite zentriert, auch wenn resize noch aussteht.
+        fensterbreite = innerWidth;
+        oeffneAnsicht();
+    });
     feld("status").textContent = "Gespeichert";
 }
 
@@ -499,6 +506,7 @@ function ansichtsLayout(original,gruende) {
 }
 
 function aktualisiere() {
+    schliesseBeschreibungstipp();
     const original = vorschau?.board || board;
     zeigeTags();
     const fokus = document.querySelector("#zeichnung [data-knoten]:is(:focus,.menueziel)")?.dataset.id;
@@ -670,6 +678,7 @@ function gruppiere(bilden) {
 
 function taste(ereignis) {
     if (document.body.inert || !feld("beendet").hidden) return;
+    if (ereignis.key==="Escape" && schliesseBeschreibungstipp()) return;
     if (document.querySelector("dialog[open]") || !feld("druck").hidden) return;
     if (ereignis.altKey) {
         if (betrachter && !zug && !entscheidet) waehleModusPerTaste(ereignis);
@@ -1308,6 +1317,7 @@ function halteFokusfahrtAn() {
 }
 
 function zeigeAnsicht({fokusfahrt=false}={}) {
+    schliesseBeschreibungstipp();
     const {x,y,zoom} = ansicht;
     const transformation = `translate(${x} ${y}) scale(${zoom})`;
     flaecheDomElement.classList.toggle("fokusfahrt",fokusfahrt);

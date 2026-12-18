@@ -97,6 +97,8 @@ Unter **Hauptmenü → Arbeitsmodus** wählst du einen der vier Modi. Mit den Ta
 | Prüfmodus | `Alt+P` | Prüfstatus und Hinweis öffnen |
 | Lagebild | `Alt+Z` (Zustand) | Note und Begründung öffnen |
 
+**Beschreibung lesen:** Ein kleines ⓘ unten rechts im Knoten zeigt an, dass eine Beschreibung vorhanden ist. Halte den Mauszeiger kurz über das Symbol, um die formatierte Beschreibung zu lesen. Für längere Texte kannst du den Mauszeiger in den Tooltip bewegen und dort scrollen. Mit `Esc` oder beim Verlassen schließt er sich. Das funktioniert in allen Modi, im Editor und in der Änderungs- und Druckvorschau. Auf dem Ausdruck und in der Minimap entfällt das Symbol.
+
 **Rechtsklick** auf einen Elternknoten öffnet in jedem Modus das Knotenmenü. Lass die Maustaste los und wähle unter **Ansicht** den Eintrag **Ast einklappen** oder **Ast ausklappen**. Im Bearbeiten-Modus gibt es auch für Blätter ein Menü mit Bearbeitungsaktionen. Mit `↑` und `↓` wählst du einen Eintrag, mit `Enter` führst du ihn aus. `Esc` bringt den Fokus zum Knoten zurück. Ein Klick außerhalb schließt das Menü.
 
 - **Navigation:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Im Hauptmenü findest du unter **Navigation** die Suche und den Zoom, unter **Darstellung** die Minimap und Querverbindungen und unter **Baumstruktur** das schrittweise Aufdecken.

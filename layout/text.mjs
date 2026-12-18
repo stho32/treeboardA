@@ -48,7 +48,7 @@ export function textgrenze(box,breite) {
     return Math.max(60,Math.min(2000,Math.round((breite-2*einzug(box))/formfaktor(box)-24)));
 }
 
-function formfaktor(box) {
+export function formfaktor(box) {
     return faktoren[box.shape];
 }
 

@@ -8,7 +8,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {softwarequalitaet} from "./softwarequalitaet.mjs";
 import {baumdaten} from "../board/dokument.mjs";
-import {pruefeEinstieg,pruefeMarkdown,pruefeTags,pruefeFilter,pruefeProfile,pruefeVerlauf} from "./metadaten.mjs";
+import {pruefeEinstieg,pruefeMarkdown,pruefeBeschreibungstipps,pruefeTags,pruefeFilter,pruefeProfile,pruefeVerlauf} from "./metadaten.mjs";
 
 const ort = mkdtempSync(join(tmpdir(),"treeboard-abnahme-"));
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || "chrome"});
@@ -2259,6 +2259,9 @@ try {
     await oeffneZielbaumMitLagebild("Markdown");
     await pruefeEinstieg({seite,lesen});
     await pruefeMarkdown({seite,lesen,gespeichert,url});
+    await oeffneZielbaumMitLagebild("Beschreibungstipps");
+    await pruefeBeschreibungstipps({seite,lesen,post,url});
+    console.log("Beschreibungen: Symbol, Markdown-Tooltip, Arbeitsmodi, Editor, Vorschau und Druck bestanden.");
     await oeffneZielbaumMitLagebild("Tags");
     await pruefeTags({seite,lesen,gespeichert,url,post});
     await oeffneZielbaumMitLagebild("Filter");

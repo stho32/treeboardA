@@ -101,7 +101,7 @@ body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80p
 #differenzen .markdown{min-height:0}
 #annehmen,#gruppieren{background:#5545c9;color:white}
 #zeichnung .markiert>:first-child{stroke:#6653df;stroke-width:3}
-#zeichnung .vorschlag>*:not(text):not(.trefferflaeche){stroke-dasharray:6 4;stroke:#6754db}
+#zeichnung .vorschlag>*:not(text):not(.trefferflaeche,[data-beschreibung]){stroke-dasharray:6 4;stroke:#6754db}
 #menue{bottom:18px;right:18px}
 #detailsZu{background:#5141c7;color:white;padding:0 16px}
 #ebeneninhalt{overflow-wrap:anywhere;display:flex;flex-direction:column;gap:12px}
@@ -247,6 +247,11 @@ dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
 .markdown pre{white-space:pre-wrap;background:#e8ebf3;padding:10px;border-radius:6px}
 .markdown blockquote{border-left:3px solid #aaa1ef;padding-left:12px}
 .markdown :is(th,td){border:1px solid #ced5e3;padding:4px}
+[data-beschreibung]{color:#5141bf;cursor:help}
+[data-beschreibung]:hover{color:#2e228a}
+@media screen{.vorBeschreibung{transform:translateX(-3px)}}
+#beschreibungstipp{position:fixed;z-index:6;width:max-content;max-width:min(440px,100vw - 16px);padding:6px 0}
+#beschreibungstipp .markdown{min-height:0;max-height:min(42dvh,var(--platz));padding:10px 14px;background:white;box-shadow:0 6px 24px #24304a26,0 2px 6px #24304a12;overscroll-behavior:contain}
 .beschreibung textarea{width:100%;height:34dvh;min-height:10em;margin:0;font:14px/1.55 monospace}
 body:not(.betrachter) :is(#tagsVerwalten,#tagFilter) span{display:none}
 #filterAktiv{left:18px;bottom:18px;padding:8px 14px;background:#5141c7;color:white;font-weight:600;white-space:nowrap}
@@ -332,7 +337,7 @@ body:has(#druck:not([hidden])) #filterAktiv{display:none}
 @media(max-width:600px){#menue{bottom:72px}nav button{min-width:28px;width:30px;padding:3px}#hinweis{bottom:132px}}
 @media print{
  body{overflow:visible;background:white;margin:0;print-color-adjust:exact}
- body>:not(#druck),#druckleiste{display:none!important}
+ body>:not(#druck),#druckleiste,[data-beschreibung]{display:none!important}
  #druck{position:static;background:white;overflow:visible}
  .papier{margin:0;box-shadow:none;break-after:page}
  .papier:last-child{break-after:auto}

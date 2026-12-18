@@ -62,6 +62,18 @@ export async function pruefeMarkdown({seite,lesen,gespeichert,url}) {
         await feld.press("Control+Enter");
         await gespeichert();
         assert.deepEqual(await stand(),{...vorher,description:quelle});
+        await knoten.locator("[data-beschreibung]").hover();
+        const tipp = seite.getByRole("tooltip");
+        assert.equal(await tipp.locator("li strong").textContent(),"Wichtig");
+        assert.equal(await tipp.locator("img,script,iframe,object").count(),0);
+        assert.deepEqual(await tipp.locator("a").evaluateAll(links=>links.map(a=>a.protocol)),["https:"]);
+        const ausschnitt = await seite.getAttribute("#zeichnung","transform");
+        await tipp.hover();
+        await seite.mouse.wheel(0,200);
+        await seite.waitForFunction(()=>document.querySelector('[role="tooltip"] .markdown').scrollTop>0);
+        assert.equal(await seite.getAttribute("#zeichnung","transform"),ausschnitt);
+        await seite.mouse.move(5,300);
+        await tipp.waitFor({state:"hidden"});
         await seite.reload();
         await knoten.waitFor();
         await seite.keyboard.press("Alt+b");
@@ -92,6 +104,9 @@ export async function pruefeMarkdown({seite,lesen,gespeichert,url}) {
         await seite.route("**/markdown-it.min.js",anfrage=>anfrage.fulfill({json:{error:"Paket fehlt"}}),{times:1});
         await seite.reload();
         await knoten.waitFor();
+        await knoten.locator("[data-beschreibung]").hover();
+        assert.equal(await tipp.locator("pre").textContent(),"  Geändert\n");
+        await seite.keyboard.press("Escape");
         await seite.keyboard.press("Alt+b");
         await knoten.press("e");
         assert.match(await dialog.textContent(),/npm ci/);
@@ -114,6 +129,85 @@ export async function pruefeMarkdown({seite,lesen,gespeichert,url}) {
     } finally {
         seite.off("request",protokoll);
         await seite.setViewportSize({width:1440,height:900});
+    }
+}
+
+export async function pruefeBeschreibungstipps({seite,lesen,post,url}) {
+    const knoten = seite.locator('#zeichnung [data-knoten][data-id="t:factor1"]');
+    const symbol = knoten.locator("[data-beschreibung]");
+    const tipp = seite.getByRole("tooltip");
+    const masse = ()=>knoten.evaluate(e=>{
+        const {x,y,width,height} = e.getBBox();
+        return {x,y,width,height};
+    });
+    const vorher = await masse();
+    const aenderung = description=>({op:"update",id:"t:factor1",description});
+    const {revision} = await post("changes",{baseRevision:lesen().revision,operations:[
+        aenderung("**Hintergrund**\n\n"+"Langer Absatz mit weiteren Informationen. ".repeat(50)),
+        {op:"update",id:"t:factor2",description:" \n\t"},{op:"update",id:"t:goal",description:""}
+    ]});
+    await symbol.waitFor();
+    assert.equal(await seite.locator("#zeichnung [data-beschreibung]").count(),1);
+    assert.equal(await seite.locator("#minibild [data-beschreibung]").count(),0);
+    assert.deepEqual(await masse(),vorher);
+    const box = await knoten.boundingBox(), zeichen = await symbol.boundingBox();
+    assert(zeichen.x>box.x+box.width/2 && zeichen.y>box.y+box.height/2);
+    assert(zeichen.x+zeichen.width<=box.x+box.width+0.01 && zeichen.y+zeichen.height<=box.y+box.height+0.01);
+    const ende = await knoten.locator(".aussage").last().boundingBox();
+    assert(ende.x+ende.width<=zeichen.x+0.5,"Die letzte Zeile lässt Platz für das Symbol");
+    await knoten.hover();
+    await assert.rejects(tipp.waitFor({timeout:500}),{name:"TimeoutError"},"Nur das Symbol öffnet die Beschreibung");
+    const pruefe = async(ziel=symbol,text="Hintergrund")=>{
+        await ziel.hover();
+        assert.equal(await tipp.locator("strong").textContent(),text);
+        const {x,y,width,height} = await tipp.boundingBox();
+        assert(x>=0 && y>=0 && x+width<=seite.viewportSize().width && y+height<=seite.viewportSize().height);
+        await seite.keyboard.press("Escape");
+        assert(!await tipp.isVisible());
+        await seite.mouse.move(5,300);
+    };
+    for (const taste of ["a","b","p","z"]) {
+        await seite.keyboard.press("Alt+"+taste);
+        if (taste==="p") await knoten.click({modifiers:["Shift"]});
+        await pruefe();
+        assert(!await seite.isVisible("dialog[open]"));
+        if (taste==="p") assert.equal(await knoten.getAttribute("aria-pressed"),"true","Esc erhält die Auswahl");
+    }
+    await seite.keyboard.press("Alt+a");
+    await knoten.click();
+    await pruefe();
+    assert(await knoten.locator(".faltzeichen").isVisible());
+    await knoten.click();
+    await post("changes",{mode:"preview",baseRevision:revision,operations:[aenderung("**Vorschlag**")]});
+    await seite.locator("#vorschau").waitFor();
+    await pruefe(symbol,"Vorschlag");
+    await seite.click("#verwerfen");
+    await seite.locator("#vorschau").waitFor({state:"hidden"});
+    await seite.click("#hauptmenue");
+    await seite.click("#druckansicht");
+    const imDruck = seite.locator("#seiten [data-beschreibung]");
+    await pruefe(imDruck);
+    await seite.emulateMedia({media:"print"});
+    assert(!await imDruck.isVisible());
+    await seite.emulateMedia({media:"screen"});
+    await seite.click("#zurueckZumBoard");
+    assert.equal(lesen().revision,revision);
+    await seite.goto(url+"/#editor");
+    await seite.locator("body:not(.betrachter)").waitFor({state:"attached"});
+    await pruefe();
+    const fenster = seite.viewportSize();
+    try {
+        await seite.setViewportSize({width:360,height:420});
+        await seite.goto(url+"/#aufwaerts");
+        await seite.locator("body.betrachter").waitFor({state:"attached"});
+        await pruefe();
+        await symbol.hover();
+        await tipp.waitFor();
+        await post("changes",{baseRevision:revision,operations:[aenderung("")]});
+        await symbol.waitFor({state:"detached"});
+        assert(!await tipp.isVisible());
+    } finally {
+        await seite.setViewportSize(fenster);
     }
 }
 
@@ -291,6 +385,7 @@ export async function pruefeProfile({seite,starte,post,lesen,gespeichert}) {
             const knoten = lesen().nodes.find(n=>n.id===id);
             assert.deepEqual(knoten.tagIds,["a"]);
             assert.equal(knoten.description,`**${key}**`);
+            assert.equal(await box.locator("[data-beschreibung]").count(),1);
             await box.press("e");
             assert.equal(await seite.textContent("#knotenBeschreibung .markdown strong"),key);
             await seite.keyboard.press("Escape");

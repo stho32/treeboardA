@@ -80,3 +80,65 @@ export function beschreibung(bereich,quelle="") {
     // Ein unveränderter Quelltext behält auch originale CRLF-Zeilenenden.
     return ()=>eingabe.value!==quelle.replace(/\r\n?/g,"\n") ? eingabe.value : quelle;
 }
+
+export function bindeBeschreibungstipp(leseKnoten) {
+    const tipp = document.getElementById("beschreibungstipp");
+    const inhalt = tipp.querySelector(".markdown");
+    let symbol,timer;
+    // Die Zeichnung wird häufig ersetzt, die Druckseiten enthalten Kopien derselben SVG-Elemente.
+    for (const id of ["zeichnung","seiten"]) {
+        const bereich = document.getElementById(id);
+        bereich.addEventListener("pointerover",ereignis=>{
+            const ziel = ereignis.target;
+            if (ereignis.buttons || ereignis.pointerType==="touch" || !ziel.hasAttribute("data-beschreibung")) return;
+            if (ziel===symbol) return clearTimeout(timer);
+            schliesse();
+            symbol = ziel;
+            timer = setTimeout(zeige,300);
+        });
+        bereich.addEventListener("pointerout",ereignis=>{
+            if (ereignis.target===symbol) verlasse();
+        });
+    }
+    tipp.onpointerenter = ()=>clearTimeout(timer);
+    tipp.onpointerleave = verlasse;
+    document.getElementById("druck").addEventListener("scroll",schliesse);
+    document.addEventListener("pointerdown",ereignis=>{
+        if (!tipp.contains(ereignis.target)) schliesse();
+    },true);
+    window.addEventListener("blur",schliesse);
+    return schliesse;
+
+    function zeige() {
+        if (!symbol.isConnected || !symbol.matches(":hover")) return schliesse();
+        const box = leseKnoten().find(n=>n.id===symbol.dataset.beschreibung);
+        if (!box?.description) return schliesse();
+        formatiere(inhalt,box.description);
+        const {left,right,top,bottom} = symbol.getBoundingClientRect();
+        const unten = innerHeight-bottom;
+        tipp.style.setProperty("--platz",Math.max(top,unten)-20+"px");
+        tipp.hidden = false;
+        inhalt.scrollTo(0,0);
+        const {width,height} = tipp.getBoundingClientRect();
+        tipp.style.left = Math.max(8,Math.min((left+right-width)/2,innerWidth-width-8))+"px";
+        tipp.style.top = (unten<height+8 && top>unten ? top-height : bottom)+"px";
+        symbol.setAttribute("aria-describedby",tipp.id);
+    }
+
+    function verlasse() {
+        if (tipp.hidden) return schliesse();
+        // Beim Wechsel vom kleinen Symbol in den scrollbaren Text kurz offen halten.
+        timer = setTimeout(schliesse,120);
+    }
+
+    function schliesse() {
+        if (!symbol) return;
+        clearTimeout(timer);
+        const offen = !tipp.hidden;
+        symbol.removeAttribute("aria-describedby");
+        symbol = undefined;
+        tipp.hidden = true;
+        inhalt.replaceChildren();
+        return offen;
+    }
+}

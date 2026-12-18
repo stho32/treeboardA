@@ -4,7 +4,7 @@ import {pruefe} from "./review.mjs";
 import {istZielknoten} from "./board/profile.mjs";
 import {eindeutigeEltern} from "./board/ast.mjs";
 
-import {umbruch,zeilenhoehe,kopfzeile,aussenkopf,einzug} from "./text.mjs";
+import {umbruch,zeilenhoehe,kopfzeile,aussenkopf,einzug,formfaktor,textbreite} from "./text.mjs";
 import {masse} from "./schrift.mjs";
 import {gruppenrahmen,istErgaenzung} from "./platz.mjs";
 let zeichnungDomElement;
@@ -26,6 +26,7 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
     const eltern = editieren && eindeutigeEltern(board);
     for (const box of board.nodes) {
         const knotenDomElement = zeichneForm(box,auswahl,betroffen);
+        if (box.description?.trim()) zeichneBeschreibungssymbol(knotenDomElement,box);
         if (board.faltbar && zielDomElement.id==="zeichnung") knotenDomElement.setAttribute("tabindex","-1");
         if (board.faltbar?.get(box.id)?.length) {
             const geschlossen = board.eingeklappt.has(box.id);
@@ -47,6 +48,20 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
         }
     }
     return konflikte.length;
+}
+
+function zeichneBeschreibungssymbol(knotenDomElement,box) {
+    // Die untere rechte Ecke des eingeschriebenen Textbereichs liegt auch bei Rauten und Ellipsen in der Form.
+    const anteil = .5+.5/formfaktor(box);
+    const x = box.x+box.width*anteil-einzug(box)-7;
+    const y = box.y+box.height*anteil-7;
+    // Nur eine bis in die Trefferfläche reichende Schlusszeile braucht etwas mehr Platz rechts.
+    const zeilen = knotenDomElement.getElementsByClassName(box.grundbereich?"grundtext":"aussage");
+    const letzte = zeilen[zeilen.length-1];
+    const breite = textbreite(letzte.textContent)*(box.grundbereich?13/masse.groesse:1);
+    if (box.x+(box.width+breite)/2>x-7) letzte.classList.add("vorBeschreibung");
+    svg("use",{href:"#zeichen-beschreibung",x,y,"data-beschreibung":box.id,role:"img",
+        "aria-label":"Beschreibung vorhanden"},knotenDomElement);
 }
 
 function aktiviereBox(knotenDomElement,box,editieren,eltern,modus) {
@@ -119,6 +134,7 @@ function zeichneEbenen(board) {
         let x,y;
         if (box) {
             x = box.x+box.width-breite;
+            if (teilDomElement.querySelector("[data-beschreibung]")) x -= 14+einzug(box);
             y = box.y+box.height;
         } else {
             const pfadDomElement = teilDomElement.querySelector("path:nth-child(2)");
