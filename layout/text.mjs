@@ -17,6 +17,7 @@ export function vermesse(box) {
     if (box.header) {
         breite -= 2;
         hoehe = zeilen.length*20+36;
+        breite = Math.max(breite,innenkopfbreite(box));
     }
     if (box.lagegrund) {
         const faktor = 13/masse.groesse;
@@ -31,6 +32,13 @@ export function vermesse(box) {
     const faktor = formfaktor(box);
     box.width = Math.ceil(breite*faktor)+2*einzug(box);
     box.height = Math.ceil(hoehe*faktor);
+}
+
+// Das Label ist der kürzeste Kopf, den kopfzeile zeichnet; passt es, steht der Kopf im Kasten.
+function innenkopfbreite(box) {
+    if (["ellipse","diamond"].includes(box.shape)) return 0;
+    const kennung = box.label || box.header;
+    return (Math.ceil(textbreite(kennung)*.82)+8)/formfaktor(box);
 }
 
 export function kopfzeile(box) {
