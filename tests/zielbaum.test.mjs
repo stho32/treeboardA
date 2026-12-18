@@ -11,6 +11,21 @@ import {liesZielbaum,gleicheAb} from "../import/zielbaum.mjs";
 
 const leer = {version:1,revision:0,nodes:[],edges:[],groups:[],strokes:[]};
 
+test("Markdown-Abgleich aktualisiert Aussagen und behält Beschreibungen sowie Tag-IDs",()=>{
+    const importiere = (board,text)=>entwirf(board,{operations:gleicheAb(board,liesZielbaum(text)).operationen});
+    const basis = importiere(leer,listenform);
+    const mitTag = entwirf(basis,{operations:[
+        {op:"addTag",id:"risiko",name:"Risiko",description:"**Definition**"},
+        {op:"update",id:"NC #100",description:"  Beispiel\n",tagIds:["risiko"]}
+    ]});
+    const neu = importiere(mitTag,listenform.replace("Jedes Element","Jeder Teil"));
+    const n = neu.nodes.find(box=>box.id==="NC #100");
+    assert.match(n.text,/Jeder Teil/);
+    assert.equal(n.description,"  Beispiel\n");
+    assert.deepEqual(n.tagIds,["risiko"]);
+    assert.deepEqual(neu.tags,mitTag.tags);
+});
+
 const listenform = `**ZB00005** · [[Zielbaum-Register|Register]]
 
 ## Der Tree

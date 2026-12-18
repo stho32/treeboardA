@@ -99,11 +99,11 @@ Unter **Hauptmenü → Arbeitsmodus** wählst du einen der vier Modi. Mit den Ta
 
 - **Navigation:** Ziehen oder Scrollen verschiebt den Ausschnitt, Strg+Mausrad zoomt. Im Hauptmenü findest du unter **Navigation** die Suche und den Zoom, unter **Darstellung** die Minimap und Querverbindungen und unter **Baumstruktur** das schrittweise Aufdecken.
 - **Minimap:** Ist die Zeichnung bei 100 % größer als das Fenster, erscheint unten rechts eine Übersicht. Klicke darin auf das gewünschte Ziel oder ziehe den violetten Ausschnitt. Der Zoom bleibt erhalten. Die Karte folgt Faltungen, Änderungen und Ebenenfarben. Im Menü kannst du sie für diese Ansicht ein- oder ausschalten.
-- **Knoten suchen:** Strg+F (Mac: Cmd+F) öffnet die Suche. Sie ist auch im Hauptmenü und im Editor über die Lupe erreichbar. ID, Kennung oder Text eingeben, etwa `NC #205`, `nc205` oder `psychologische Sicherheit`. Treffer anklicken oder mit den Pfeiltasten auswählen und mit Enter bestätigen. Treeboard öffnet bei Bedarf den Ast und zentriert den Knoten. Esc bricht die Suche ab.
+- **Knoten suchen:** Strg+F (Mac: Cmd+F) öffnet die Suche. Sie ist auch im Hauptmenü und im Editor über die Lupe erreichbar. ID, Kennung oder Text aus Aussage oder Beschreibung eingeben, etwa `NC #205`, `nc205` oder `psychologische Sicherheit`. Treffer anklicken oder mit den Pfeiltasten auswählen und mit Enter bestätigen. Treeboard öffnet bei Bedarf den Ast und zentriert den Knoten. Esc bricht die Suche ab.
 - **Lagebild (nur Goal Tree):** Mit dem Stift neben „Lagebild“ den Stichtag anlegen. Danach ist der Modus verfügbar. `1` bis `6` speichern die Schulnote sofort, `0` setzt sie zurück. Beim Wechsel zu einem anderen Baumtyp bleiben die Bewertungen gespeichert und werden ausgeblendet.
 - **Prüfmodus:** In allen Baumtypen im Hauptmenü oder über `/#pruefmodus` öffnen. `1` markiert einen Knoten als geprüft, `2` zur Klärung mit der KI und `0` oder `3` als ungeprüft.
 - **Zeichenwerkzeuge:** `/#editor` an die Serveradresse anhängen. Mehrere Knoten mit Umschalt+Klick auswählen, gruppieren und den Gruppennamen eingeben.
-- **Automatisieren:** Unter **Schnittstelle** die API-Adresse kopieren. Die [API-Dokumentation](Dokumentation/API.md) beschreibt Änderungen, Vorschau, Konflikterkennung und geometrische Prüfung.
+- **Automatisieren:** Unter **Schnittstelle** die API-Adresse kopieren. Ein GET auf diese Adresse liefert die Links zum Board und zur OpenAPI-Beschreibung. Die [API-Dokumentation](Dokumentation/API.md) zeigt Beispiele. Bei Vorschlägen für Tags und Beschreibungen zeigt **Details** den bisherigen Inhalt neben dem Änderungsvorschlag.
 
 ### Im Baum navigieren
 
@@ -167,12 +167,18 @@ Knoten anklicken oder mit den Pfeiltasten auswählen. Rechtsklick öffnet das Kn
 
 | Bedienung | Taste | Aktion |
 |---|---|---|
-| Stift oben links | `E` | Text, Knotentyp, Nummernkreis und Nummer bearbeiten |
+| Stift oben links | `E` | Text, Knotentyp, Nummernkreis, Nummer, Tags und Beschreibung bearbeiten |
 | Plus unten | `C` | Kind mit Verbindung zum gewählten Knoten anlegen |
 | Rechtsklick → Nachbarn hinzufügen | `N` | Direkt hinter der Auswahl einen Knoten mit demselben Elternknoten einfügen |
 | Kreuz oben rechts | `Entf` | Den Ast einschließlich eingeklappter Nachfolger löschen. Anderweitig verknüpfte Schritte bleiben erhalten. |
 
 `Strg+Enter` speichert aus jedem Feld, im Textfeld genügt `Enter`. `Umschalt+Enter` fügt eine neue Zeile ein, `Esc` bricht ab. Nach jeder Änderung ordnet sich der Baum neu an. Der bearbeitete oder neue Knoten rückt bei gleichem Zoom in die Mitte, nach dem Löschen der Elternknoten. `Strg+Z` macht den gesamten Schritt rückgängig, `Strg+Y` wiederholt ihn.
+
+**Beschreibung:** Im Dialog siehst du die formatierte Beschreibung. Der Stift neben „Beschreibung“ öffnet den Markdown-Quelltext. Hier fügt `Enter` eine Zeile ein, **Vorschau** zeigt die Formatierung. `Strg+Enter` bzw. `Cmd+Enter` speichert den ganzen Dialog. Treeboard verarbeitet Markdown lokal. HTML bleibt Text, Bilder werden nicht geladen, Links öffnen nur HTTP- oder HTTPS-Adressen. Die Beschreibung ändert die Größe der Knoten nicht. Bei einem Konflikt bleibt der Entwurf offen. Kopiere ihn, bevor du den Dialog erneut öffnest.
+
+**Tags:** Unter **Hauptmenü → Tags verwalten** kannst du Tags anlegen, beschreiben, umbenennen und löschen. Die Zahl neben jedem Tag zählt auch eingeklappte Knoten. Nach dem Speichern bist du im Bearbeiten-Modus. Im Knotendialog wählst du über **+ Hinzufügen** mehrere Tags aus. Ein Klick auf das × entfernt die Zuordnung. Das Löschen in der Verwaltung entfernt den Tag von allen Knoten. Prüfe die Anzahl vor dem Bestätigen. Nach dem Schließen der Verwaltung stellt `Strg+Z` den Tag samt Beschreibung und Zuordnungen wieder her.
+
+**Tag-Filter:** Unter **Hauptmenü → Darstellung → Tag-Filter** wählst du die Tags für diesen Tab aus. Bei **UND** müssen alle gewählten Tags passen, bei **ODER** genügt einer. Andere Knoten bleiben mit 50 % Deckkraft bedienbar, auch die Minimap und die Druckansicht zeigen die Hervorhebung. Der Zähler umfasst das ganze Board. Klicke unten links auf den Zähler, um den Filter zu ändern oder zurückzusetzen. Der Filter wird weder gespeichert noch an andere Browser übertragen.
 
 **Nummerierung:** Nur wenn Elternknoten und Kind denselben Knotentyp haben, übernimmt das Kind den Nummernkreis des Elternknotens und erhält die erste freie Nummer oberhalb der Elternnummer. Sind `NC #314` und `NC #315` belegt, schlägt Treeboard unter `NC #313` also `NC #316` vor. Bei anderem Typ gilt der eigene Nummernkreis des Kindes. Für Nachbarn zählt der gemeinsame Elternknoten. Die Aktion steht nur bei einem eindeutigen Elternknoten zur Verfügung.
 

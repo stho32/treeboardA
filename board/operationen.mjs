@@ -6,12 +6,21 @@ import {entferne} from "./gruppen.mjs";
 import {pruefeGruppen} from "../layout/platz.mjs";
 import {aktualisiereKennungen,klasse,nummernkreis,standardklassen,vergib} from "./klassen.mjs";
 import {erzeugeVorlage} from "./vorlagen.mjs";
-import {pruefeZusaetze,zusatz} from "./zusaetze.mjs";
-import {setzePruefstand} from "./ebenen.mjs";
+import {pruefeZusaetze,zusatz,sammlungen} from "./zusaetze.mjs";
+import {setzePruefstand,setzeBewertung} from "./ebenen.mjs";
+import {kindAnfuegen,nachbarAnfuegen,astLoeschen} from "./ast.mjs";
 import {ordneBezuegeZu,setzeAbstand} from "../layout/baum.mjs";
+import {pruefeGroesse} from "./grenzen.mjs";
+import {aendereTag} from "./tags.mjs";
+
+export const operationen = new Set(["setCheck","setSpacing","relayout","setTreeType","insertTemplate",
+    "setClass","setNumberRange","addNode","addEdge","orderChildren","group","ungroup","remove","update",
+    "addChild","addSibling","removeBranch","setAssessmentEntry","addTag","removeTag","reviewFinding",...Object.keys(sammlungen)]);
 
 export function entwirf(original,auftrag) {
-    return autoLayout(entwurfsdaten(original,auftrag));
+    const bild = autoLayout(entwurfsdaten(original,auftrag));
+    pruefeGroesse(bild);
+    return bild;
 }
 
 export function entwurfsdaten(original,{operations,layout="bottom-up"}) {
@@ -21,7 +30,7 @@ export function entwurfsdaten(original,{operations,layout="bottom-up"}) {
     const board = structuredClone(baumdaten(original));
     for (const [index,schritt] of operations.entries()) {
         try {
-            anwenden(board,schritt);
+            anwenden(board,schritt,original);
         } catch (fehler) {
             throw Error(`Operation ${index+1} (${schritt?.id || schritt?.op}): ${fehler.message}`);
         }
@@ -32,9 +41,15 @@ export function entwurfsdaten(original,{operations,layout="bottom-up"}) {
     return board;
 }
 
-function anwenden(board,schritt) {
+function anwenden(board,schritt,original) {
     const {op,id,...werte} = schritt;
+    if (op==="moveGroup") throw Error("Der Layouter platziert Gruppen automatisch.");
+    if (!operationen.has(op)) throw Error(`Unbekannte Operation: ${op}`);
     if (op==="setCheck") return setzePruefstand(board,werte);
+    if (op==="setAssessmentEntry") {
+        ordneBezuegeZu(board);
+        return setzeBewertung(board,werte);
+    }
     if (op==="setSpacing") return setzeAbstand(board,werte);
     if (op==="relayout") return setzeLayout(board,werte);
     if (op==="setTreeType") {
@@ -50,6 +65,23 @@ function anwenden(board,schritt) {
         return;
     }
     if (typeof id!=="string" || !id.trim()) throw Error("ID erforderlich.");
+    if (op==="addTag" || op==="removeTag" || (op==="update" && board.tags?.some(tag=>tag.id===id)))
+        return aendereTag(board,schritt,original);
+    if (op==="addChild" || op==="addSibling") {
+        const {parentId,siblingId,edgeId,...daten} = werte;
+        if (typeof daten.text!=="string" || !daten.text.trim()) throw Error("Bitte einen Text eingeben.");
+        const anfuegen = op==="addChild" ? kindAnfuegen : nachbarAnfuegen;
+        const bezug = op==="addChild" ? parentId : siblingId;
+        ordneBezuegeZu(board);
+        for (const teil of anfuegen(board,bezug,{...daten,id,kantenId:edgeId})) anwenden(board,teil);
+        return;
+    }
+    if (op==="removeBranch") {
+        if (!board.nodes.some(n=>n.id===id)) throw Error("Knoten fehlt.");
+        ordneBezuegeZu(board);
+        for (const teil of astLoeschen(board,id).operations) anwenden(board,teil);
+        return;
+    }
     if (op==="setClass" || op==="setNumberRange") {
         standardklassen(board);
         if (op==="setClass") klasse(board,schritt);
@@ -88,7 +120,6 @@ function anwenden(board,schritt) {
             if (!teil?.nodeIds) throw Error("Gruppe fehlt.");
             board.groups.splice(board.groups.indexOf(teil),1);
             return;
-        case "moveGroup": throw Error("Der Layouter platziert Gruppen automatisch.");
         case "remove": return entferne(board,id);
         case "update":
             if (teil?.nodeIds && Object.keys(werte).length===1 && "label" in werte) {
@@ -154,7 +185,7 @@ function setze(teil,werte,erlaubt) {
 
 function aktualisiereBox(board,box,{classId,numberRangeId,number,suffix,...werte}) {
     vergib(board,box,{classId,numberRangeId,number,suffix});
-    setze(box,werte,["text","shape","fill","stroke","maxWidth","role","color"]);
+    setze(box,werte,["text","shape","fill","stroke","maxWidth","role","color","description","tagIds"]);
     if (!formen.includes(box.shape) || !/^#[\da-f]{6}$/i.test(box.fill) ||
         !Number.isFinite(box.maxWidth) || box.maxWidth<60 || box.maxWidth>2000) throw Error("Ungültige Form oder Textbreite.");
 }

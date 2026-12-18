@@ -10,6 +10,10 @@ import {istErgaenzung} from "./platz.mjs";
 import {textgrenze} from "./text.mjs";
 import {entferne} from "./gruppen.mjs";
 import {entwirf} from "./board/operationen.mjs";
+import {groesse} from "./board/grenzen.mjs";
+import {geloeschteTags} from "./board/tags.mjs";
+import {bindeTags,bindeFilter} from "./tags.mjs";
+import {zeigeVorschau} from "./vorschau.mjs";
 import {bindeDialoge,oeffne} from "./werkzeuge.mjs";
 import {bindeDruck} from "./druck.mjs";
 import {bindeFreigabe} from "./freigabe.mjs";
@@ -26,7 +30,11 @@ const verlauf = [];
 const wiederholen = [];
 const ansicht = {x:0,y:0,zoom:1};
 const minimap = bindeMinimap(ansicht,zentrierePunkt);
+const filter = bindeFilter(aktualisiere);
+let treffer;
 let board;
+let gespeichert;
+let zeigeTags;
 let auswahl;
 let werkzeug = "wahl";
 let quelle;
@@ -58,6 +66,7 @@ async function starte() {
     const antwort = await fetch("/api/board");
     if (!antwort.ok) throw Error("Board konnte nicht geladen werden.");
     board = await antwort.json();
+    gespeichert = board;
     document.title = feld("name").textContent = decodeURIComponent(antwort.headers.get("X-Board-Name"));
     feld("dateiname").title = feld("dateiname").textContent = document.title;
     bindeFreigabe();
@@ -70,7 +79,8 @@ async function starte() {
     bindeZusammenarbeit(antwort.headers.get("X-Board-Local")==="true");
     bindeDruck(druckstand);
     bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung);
-    bindeKnotenaktionen({lesen:bearbeitbaresBoard,anwenden,zentriere:zentriereEdit,faltzustand,klappeAst});
+    zeigeTags = bindeTags({lesen:()=>vorschau?undefined:board,speichern:speichereDialog});
+    bindeKnotenaktionen({lesen:bearbeitbaresBoard,anwenden,speichern:speichereDialog,zentriere:zentriereEdit,faltzustand,klappeAst});
     bindeSuche(()=>(vorschau?.board || board).nodes,zeigeSuchtreffer);
     bindeDialoge({lesen:()=>({board,teil:ausgewaehlt(),auswahl:markierung}),anwenden,zeige,
         gesichert:()=>stand===gesichert && !schreiben});
@@ -100,7 +110,7 @@ async function starte() {
             history.replaceState({datei:document.title,revision:board.revision,hash:location.hash,
                 quer:feld("quer").checked,ansicht,schrittweise,eingeklappt},"");
         }
-        if (stand!==gesichert || zug || bewertungsspeicherung) ereignis.preventDefault();
+        if (stand!==gesichert || zug || bewertungsspeicherung || document.querySelector("#knotenDialog[open],#tagDialog[open]")) ereignis.preventDefault();
     };
     const druckansicht = history.state;
     if (druckansicht) history.replaceState(null,"");
@@ -322,7 +332,7 @@ function druckstand() {
     const original = vorschau?.board || board;
     const ids = new Set(sichtbar.edges.map(k=>k.id));
     const edges = original.edges.filter(k=>ids.has(k.id));
-    return structuredClone({...sichtbar,edges,routed:false});
+    return structuredClone({...sichtbar,edges,routed:false,treffer});
 }
 
 function ausschnitt(quelle,nodes,edges) {
@@ -490,6 +500,7 @@ function ansichtsLayout(original,gruende) {
 
 function aktualisiere() {
     const original = vorschau?.board || board;
+    zeigeTags();
     const fokus = document.querySelector("#zeichnung [data-knoten]:is(:focus,.menueziel)")?.dataset.id;
     if (feld("knotenmenue").matches(":popover-open")) feld("knotenmenue").hidePopover();
     if (!vorschau && eingeklappt.size) {
@@ -511,7 +522,8 @@ function aktualisiere() {
     feld("alleZu").disabled = schrittweise && !sichtbar.edges.some(k=>k.role!=="secondary");
     feld("weiter").hidden = !schrittweise;
     feld("alleAuf").hidden = !eingeklappt.size;
-    const anzahl = zeichne(sichtbar,auswahl);
+    treffer = filter(board,original);
+    const anzahl = zeichne(sichtbar,auswahl,feld("zeichnung"),treffer);
     minimap.zeichne();
     if (bisherigerModus!==sichtbar.bewerten) bewertungsauswahl.clear();
     zeigeBewertungsauswahl();
@@ -901,16 +913,21 @@ function merke(vorher,fortsetzung=false) {
 }
 
 function protokolliere(vorher,{fortsetzung=false,fokus}={}) {
-    if (!fortsetzung) verlauf.push({board:vorher,fokus});
-    if (verlauf.length>100) verlauf.shift();
+    if (!fortsetzung) merkeStand(verlauf,vorher,fokus);
     wiederholen.length = 0;
     geaendert();
+}
+
+function merkeStand(liste,board,fokus) {
+    liste.push({board,fokus,bytes:groesse(board)});
+    let bytes = liste.reduce((summe,e)=>summe+e.bytes,0);
+    while (liste.length>1 && (liste.length>100 || bytes>32*1024*1024)) bytes -= liste.shift().bytes;
 }
 
 function wechsleStand(von,nach) {
     if (!von.length) return;
     const {board:gespeichert,fokus} = von.pop();
-    nach.push({board,fokus});
+    merkeStand(nach,board,fokus);
     board = {...gespeichert,revision:board.revision};
     if (sichtbar.editieren) {
         geaendert();
@@ -946,10 +963,15 @@ async function schreibeStand() {
     const nummer = stand;
     feld("status").textContent = "Speichert …";
     try {
-        const antwort = await fetch("/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(baumdaten(board))});
+        const datenstand = baumdaten(board);
+        // Wiederholen einer bestätigten Löschung überträgt die Zuordnungen der aktuellen Revision.
+        const entfernt = geloeschteTags(gespeichert,board);
+        if (entfernt.length) datenstand.confirmTagRemovals = entfernt.map(({id,usageCount})=>({id,usageCount}));
+        const antwort = await fetch("/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(datenstand)});
         const daten = await antwort.json();
         if (!antwort.ok) throw Error(daten.error);
         board.revision = daten.revision;
+        gespeichert = daten;
         gesichert = nummer;
         feld("fehler").hidden = true;
         if (stand===gesichert) feld("status").textContent = "Gespeichert";
@@ -963,8 +985,36 @@ async function schreibeStand() {
     }
 }
 
+// Erst nach bestätigtem Schreiben schließen: 409, Größenlimit und Dateifehler lassen den Entwurf offen.
+async function speichereDialog(grundlage,operations,fokus) {
+    if (entscheidet || zug || vorschau || grundlage!==board) throw Error("Board geändert. Dialog neu öffnen.");
+    entwirf(board,{operations});
+    while (schreiben || stand!==gesichert) {
+        clearTimeout(timer);
+        if (!await speichere()) throw Error("Vorherige Änderung konnte nicht gespeichert werden.");
+    }
+    if (grundlage!==board || vorschau) throw Error("Board geändert. Dialog neu öffnen.");
+    entscheidet = true;
+    feld("status").textContent = "Speichert …";
+    try {
+        const body = JSON.stringify({baseRevision:board.revision,operations});
+        const antwort = await fetch("/api/changes",{method:"POST",headers:{"Content-Type":"application/json"},body});
+        const daten = await antwort.json();
+        if (!antwort.ok) throw Error(antwort.status===409 ? "Board geändert. "+daten.error : daten.error);
+        merkeStand(verlauf,board,fokus);
+        wiederholen.length = 0;
+        board = gespeichert = daten;
+        if (betrachter && !sichtbar.editieren) feld("edit").click();
+        else aktualisiere();
+    } finally {
+        entscheidet = false;
+        feld("status").textContent = "Gespeichert";
+        verarbeiteWartendes();
+    }
+}
+
 async function sichereStand() {
-    if (zug || entscheidet || document.querySelector("#knotenDialog[open],#dialog[open],#ebenen[open],#bewertung[open]")) return false;
+    if (zug || entscheidet || document.querySelector("#knotenDialog[open],#tagDialog[open],#tagLoeschen[open],#dialog[open],#ebenen[open],#bewertung[open]")) return false;
     if (feld("knotensuche").open && !feld("suchbezug").hidden) return false;
     if (bewertungsspeicherung && !await bewertungsspeicherung) return false;
     if (!feld("notenFehler").hidden) return false;
@@ -1001,15 +1051,13 @@ function verarbeiteWartendes() {
     const warLeer = !board.nodes.length;
     if (geaendert) {
         verlauf.length = wiederholen.length = 0;
-        if (!betrachter && neu.revision===board.revision+1) verlauf.push({board});
-        board = neu;
+        if (!betrachter && neu.revision===board.revision+1) merkeStand(verlauf,board);
+        board = gespeichert = neu;
+        if (feld("knotenDialog").open) feld("knotenFehler").textContent = "Board geändert. Entwurf vor dem erneuten Öffnen sichern.";
     }
+    zeigeVorschau(board,preview,vorschau);
     vorschau = preview;
     document.querySelector("nav").inert = !!preview || !!bildschirm;
-    if (preview) {
-        const differenz = preview.board.nodes.length-board.nodes.length;
-        feld("vorschau").querySelector("span").textContent = `Vorschau · ${preview.board.nodes.length} Formen (${differenz}) · ${preview.board.edges.length} Pfeile`;
-    }
     wechsle("wahl");
     if (warLeer) startansicht();
 }
@@ -1035,7 +1083,7 @@ async function entscheide(mode) {
         const daten = await antwort.json();
         if (!antwort.ok) throw Error(daten.error);
         if (mode==="reload") {
-            board = daten;
+            board = gespeichert = daten;
             gesichert = stand;
             verlauf.length = wiederholen.length = 0;
             vorschau = null;
@@ -1138,7 +1186,7 @@ function bewertungsziele(zielDomElement) {
 async function speichereDirekt() {
     const fehlerDomElement = feld("notenFehler");
     fehlerDomElement.hidden = true;
-    // Jede Änderung ersetzt die gesamte Eintragsliste. Folgeeingaben brauchen den bestätigten Stand.
+    // Folgeeingaben brauchen die bestätigte Revision.
     let grundlage = board;
     try {
         while (offeneBewertungen.length) {
@@ -1172,6 +1220,9 @@ function weiterNachBewertung(id,richtung,gespeichert) {
         uebernimmBewertung(gespeichert);
     }
     if (!sichtbar.bewerten || !board.nodes.some(n=>n.id===id)) return;
+    // Das verzögerte close-Ereignis nach Esc darf einem inzwischen gewählten Knoten nicht den Fokus nehmen.
+    const fokus = document.activeElement.closest("[data-knoten]")?.dataset.id;
+    if (!richtung && !gespeichert && fokus && fokus!==id) return;
     const weiter = geheImBaum(id,richtung);
     if (richtung && weiter && weiter!==id) waehleBewertung(weiter);
 }

@@ -6,7 +6,17 @@ import {wirkungsnetz} from "../layout/netz.mjs";
 import {istErgaenzung} from "../layout/platz.mjs";
 
 export function eindeutigeEltern(board) {
-    if (!istNetz(board)) return struktur(board).eltern;
+    if (!istNetz(board)) {
+        const {eltern} = struktur(board);
+        const haupt = new Set(board.edges.filter(k=>k.role==="primary").map(k=>k.from));
+        // Die Zeichenreihenfolge entscheidet bei mehreren gleichrangigen Pfeilen
+        // über die Darstellung, aber nicht darüber, wo ein Nachbar entstehen soll.
+        for (const {from,to,role} of board.edges) {
+            if (role!=="primary" && (role || haupt.has(from))) continue;
+            if (eltern.get(from)!==to) eltern.delete(from);
+        }
+        return eltern;
+    }
     const eltern = new Map();
     for (const [id,ziele] of wirkungsnetz(board).ziele) {
         if (ziele.length===1) eltern.set(id,ziele[0]);
@@ -94,7 +104,7 @@ export function nachbarAnfuegen(board,id,daten) {
     const neben = board.nodes.find(n=>n.id===id);
     const pfeil = board.edges.find(k=>k.from===id && k.to===elternId && k.role!=="secondary" && k.role!=="feedback");
     if (!pfeil) throw Error("Hauptpfeil zum Elternknoten fehlt.");
-    const operations = kindAnfuegen(board,elternId,{classId:neben.classId,...daten});
+    const operations = kindAnfuegen(board,elternId,{classId:neben.classId || "",...daten});
     // Im Baum bestimmt die Pfeilfolge die Reihenfolge, im Netz die Knotenfolge.
     const [kind,verbindung] = operations;
     kind.afterId = id;
@@ -113,7 +123,7 @@ export function vorgabeKlasse(board,eltern) {
     return "condition";
 }
 
-export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRangeId,number,suffix}) {
+export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRangeId,number,suffix,description,tagIds}) {
     const eltern = board.nodes.find(n=>n.id===elternId);
     if (!eltern) throw Error("Elternknoten fehlt.");
     if (classId===undefined) classId = vorgabeKlasse(board,eltern);
@@ -121,6 +131,8 @@ export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRang
     if (classId==="solution" && !istErgaenzung(eltern) && !istZielbaum(board)) throw Error("Lösungen nur im Goal Tree anfügen.");
     const kennung = editKennung(board,{classId,numberRangeId,number,suffix},eltern);
     const kind = {op:"addNode",id,text,...kennung};
+    if (description!==undefined) kind.description = description;
+    if (tagIds!==undefined) kind.tagIds = tagIds;
     const muster = board.nodes.find(n=>n.classId===classId);
     if (muster) Object.assign(kind,{fill:muster.fill,stroke:muster.stroke,maxWidth:muster.maxWidth});
     const pfeil = {op:"addEdge",id:kantenId,from:id,to:elternId,role:"primary"};

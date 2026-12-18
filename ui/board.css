@@ -93,7 +93,12 @@ body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80p
 #lanFehler:not(:empty){margin-top:12px}
 #lanAktiv,#lanAus{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 #lan label{width:100%;margin:0 0 4px}
-#vorschau{bottom:76px;left:50%;transform:translateX(-50%);padding-left:16px;z-index:2;max-width:96vw}
+#vorschau,#vorschauEnde{bottom:76px;left:50%;transform:translateX(-50%);padding-left:16px;z-index:2;width:max-content;max-width:96vw;flex-wrap:wrap}
+#vorschauEnde{padding:10px 16px;pointer-events:none}
+#metadatenDiff{width:min(94vw,740px);overflow-wrap:anywhere}
+#differenzen section{border-top:1px solid #dfe3ed;margin-top:12px}
+#differenzen section>strong{display:block;margin:10px 0}
+#differenzen .markdown{min-height:0}
 #annehmen,#gruppieren{background:#5545c9;color:white}
 #zeichnung .markiert>:first-child{stroke:#6653df;stroke-width:3}
 #zeichnung .vorschlag>*:not(text):not(.trefferflaeche){stroke-dasharray:6 4;stroke:#6754db}
@@ -224,6 +229,54 @@ dialog h2{margin:0 0 18px;font-size:19px}
 dialog label,dialog label:first-of-type{display:flex;gap:12px;margin:9px 0}
 dialog :is(input,select,textarea){width:60%;margin:0}
 dialog input[type=checkbox],#druck input[type=checkbox]{width:auto}
+#knotenDialog,#tagDialog{width:min(94vw,740px);max-height:92dvh;overscroll-behavior:contain}
+.beschreibung{margin-top:16px;min-width:0}
+.beschreibungKopf,.beschreibungKopf button{display:flex;align-items:center;gap:6px}
+.beschreibungKopf{justify-content:space-between;margin-bottom:6px}
+.beschreibungKopf button{color:#5141c7;background:#f2f0ff;padding-inline:12px}
+.beschreibungKopf svg{width:17px;height:17px}
+.markdown,.beschreibung textarea{border:1px solid #dce1ec;border-radius:10px;padding:14px 18px;font:15px/1.6 system-ui,sans-serif;overflow:auto;overflow-wrap:anywhere;outline-color:#5545c9}
+.markdown{min-height:clamp(9em,25dvh,17em);max-height:42dvh;background:#f8f9fc}
+.markdown>*{max-width:72ch;margin:0 auto .8em}
+.markdown>:last-child{margin-bottom:0}
+.markdown p{color:inherit;margin:0 0 .8em}
+.markdown h1{font-size:1.55em}
+.markdown h2{font-size:1.3em}
+.markdown a{color:#4733b9}
+.markdown code{background:#e8ebf3;border-radius:4px;padding:.1em .3em}
+.markdown pre{white-space:pre-wrap;background:#e8ebf3;padding:10px;border-radius:6px}
+.markdown blockquote{border-left:3px solid #aaa1ef;padding-left:12px}
+.markdown :is(th,td){border:1px solid #ced5e3;padding:4px}
+.beschreibung textarea{width:100%;height:34dvh;min-height:10em;margin:0;font:14px/1.55 monospace}
+body:not(.betrachter) :is(#tagsVerwalten,#tagFilter) span{display:none}
+#filterAktiv{left:18px;bottom:18px;padding:8px 14px;background:#5141c7;color:white;font-weight:600;white-space:nowrap}
+#filterAktiv:hover{background:#4638ac}
+body:not(.betrachter) #filterAktiv{bottom:86px}
+body:has(#druck:not([hidden])) #filterAktiv{display:none}
+#filterDialog label{justify-content:flex-start;gap:8px;overflow-wrap:anywhere;cursor:pointer}
+#filterDialog input{width:16px;height:16px;flex:none;accent-color:#5141c7}
+#filterDialog fieldset{margin:12px 0;border:1px solid #dce1ec;border-radius:10px}
+#filterListe{display:flex;flex-wrap:wrap;gap:8px}
+#filterListe label{padding:7px 12px;border:1px solid #dce1ec;border-radius:20px;margin:0}
+#filterListe label:has(:checked){background:#efedff;border-color:#c8bfff;color:#4734b4}
+#filterAnzahl{color:#5141c7;font-weight:600}
+#filterDialog .abschluss{justify-content:space-between;flex-wrap:wrap}
+#tagListe>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:6px;border-bottom:1px solid #e5e8f0;padding-block:8px}
+#tagListe strong,#tagFrage,#tagFehler{overflow-wrap:anywhere}
+#tagListe>div button:last-child,#tagFehler,#tagLoeschFehler{color:#b03141}
+#tagListe>div button:last-child:hover,#tagBestaetigen{background:#fff0f2;color:#a52a38}
+#tagSpeichern,#tagNeu{background:#5141c7;color:white;padding-inline:14px}
+#tagName{width:100%}
+#tagDialog .abschluss,#tagLoeschen .abschluss{flex-wrap:wrap}
+.zuordnung,#zugeordnet{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+#zugeordnet:empty{display:none}
+#zugeordnet button,#tagHinzufuegen{font-size:13px;border-radius:20px;padding:5px 12px;color:#4734b4;background:#eeebff;border:1px solid #ddd7ff;min-height:32px;height:auto;overflow-wrap:anywhere}
+#tagHinzufuegen{width:auto;max-width:100%;background:white}
+@media(max-width:500px){
+ #tagListe>div{grid-template-columns:minmax(0,1fr) auto}
+ #tagListe strong{grid-column:1/-1}
+ #tagListe small{grid-row:2/4}
+}
 #knotensuche{width:min(94vw,540px);margin:12dvh auto auto;padding:16px 20px 20px;max-height:82dvh}
 .suchkopf{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .suchkopf h2{margin:0}

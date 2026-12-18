@@ -60,7 +60,7 @@ function zeigePlan(plan) {
     if (plan.errors) hinweise.push(`${plan.errors} Layoutkonflikte`);
     feld("druckinfo").textContent = hinweise.join(" · ");
     const graphDomElement = svg("g",{});
-    zeichne(plan.board,undefined,graphDomElement);
+    zeichne(plan.board,undefined,graphDomElement,vorlage.treffer);
     feld("seiten").replaceChildren(...plan.pages.map((seite,index)=>blatt(plan,seite,index,graphDomElement)));
 }
 

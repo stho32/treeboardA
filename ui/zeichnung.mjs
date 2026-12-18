@@ -9,7 +9,7 @@ import {masse} from "./schrift.mjs";
 import {gruppenrahmen,istErgaenzung} from "./platz.mjs";
 let zeichnungDomElement;
 
-export function zeichne(board,auswahl,zielDomElement=document.querySelector("#zeichnung")) {
+export function zeichne(board,auswahl,zielDomElement=document.querySelector("#zeichnung"),treffer) {
     zeichnungDomElement = zielDomElement;
     zeichnungDomElement.setAttribute("font-size",masse.groesse);
     let bild = board;
@@ -39,6 +39,13 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
     for (const marke of marks) zeichneMarke(marke);
     if (board.markierungen?.size) zeichneEbenen(board);
     if (editieren) for (const box of board.nodes) zeichneKnotenaktionen(box);
+    if (treffer) {
+        const knoten = new Set(board.nodes.map(n=>n.id));
+        for (const teil of zeichnungDomElement.querySelectorAll("[data-knoten],[data-ziel]")) {
+            const id = teil.dataset.id ?? teil.dataset.ziel;
+            if (knoten.has(id) && !treffer.has(id)) teil.setAttribute("opacity","0.5");
+        }
+    }
     return konflikte.length;
 }
 
@@ -192,6 +199,7 @@ function zeichneMarke(marke) {
     }
     if (marke.type==="header") {
         gruppeDomElement.removeAttribute("data-marke");
+        gruppeDomElement.dataset.ziel = marke.id;
         gruppeDomElement.setAttribute("pointer-events","none");
         svg("rect",{x,y,width,height,rx:4,fill:marke.color,stroke},gruppeDomElement);
         beschrifte(gruppeDomElement,marke.lines,x+8,cy,"kopf");

@@ -12,6 +12,64 @@ import {drucklayout} from "../layout/druck.mjs";
 import {vorlagen} from "../board/vorlagen.mjs";
 import {aktivesProfil} from "../board/profile.mjs";
 import {pruefkontext} from "../board/ebenen.mjs";
+import {einstieg,openapi} from "./openapi.mjs";
+import {maxAnfrage} from "../board/grenzen.mjs";
+import {tagTreffer,verwendung} from "../board/tags.mjs";
+import {findeKnoten} from "../board/klassen.mjs";
+
+export const routen = {
+    "GET /api":()=>einstieg,
+    "GET /api/":()=>einstieg,
+    "GET /api/openapi.json":()=>openapi,
+    "GET /api/docs":({antwort})=>dateiSenden(antwort,"Dokumentation/API.md","text/plain"),
+    "GET /api/lan":({lan})=>lan.status(),
+    "GET /api/board":({datei,antwort,lokal,query})=>{
+        if (query.has("label")) return datei.lesen().nodes.filter(box=>box.label===query.get("label"));
+        if (lokal) antwort.setHeader("X-Board-Local","true");
+        antwort.setHeader("X-Board-Name",encodeURIComponent(datei.name));
+        antwort.setHeader("X-Board-Access","write");
+        return datei.lesen();
+    },
+    "GET /api/checks":({datei,query})=>pruefkontext(datei.lesen(),query.get("status")),
+    "GET /api/tags":({datei})=>{
+        const board = datei.lesen();
+        return {revision:board.revision,tags:verwendung(board)};
+    },
+    "GET /api/nodes":({datei,query})=>{
+        const board = datei.lesen();
+        const ids = query.getAll("tagId");
+        const bekannt = new Set(board.tags?.map(tag=>tag.id));
+        if (new Set(ids).size!==ids.length || ids.some(id=>!bekannt.has(id))) throw Error("Unbekannte oder doppelte Tag-ID.");
+        const knoten = tagTreffer(board.nodes,ids,query.get("operator") ?? "and");
+        const q = query.get("q")?.trim();
+        return {revision:board.revision,nodes:q?findeKnoten(knoten,q):knoten};
+    },
+    "GET /api/templates":()=>vorlagen(),
+    "GET /api/rules":({datei})=>aktivesProfil(datei.lesen()),
+    "GET /api/events":({datei,antwort,query})=>datei.verbinde(antwort,query.has("browser")),
+    "PUT /api/board":({datei},daten)=>datei.speichern(daten),
+    "POST /api/review":(_,daten)=>bericht(daten),
+    "POST /api/changes":({datei},daten)=>datei.aendern(daten),
+    "POST /api/reload":({datei})=>datei.neuLaden(),
+    "POST /api/print-layout":({datei},daten)=>drucklayout(datei.lesen(),daten),
+    "PUT /api/lan":async ({lan,antwort},daten)=>{
+        if (daten?.address===null) lan.beende(antwort);
+        else await lan.starte(daten?.address);
+        return lan.status();
+    },
+    "POST /api/shutdown/ready":({datei},daten)=>{
+        datei.quittiere(daten);
+        return {};
+    },
+    "POST /api/shutdown":async ({datei,lan,server,antwort})=>{
+        await datei.abschliessen(()=>{
+            lan.beende(antwort);
+            server.close();
+            antwort.once("close",()=>server.closeAllConnections());
+        });
+        return {revision:datei.lesen().revision};
+    }
+};
 
 export async function starte(datei,port=0,lanAdresse) {
     const gemeinsam = sitzung(datei);
@@ -56,52 +114,17 @@ async function beantworte(anfrage,antwort,dienst) {
     antwort.setHeader("X-Content-Type-Options","nosniff");
     if (headers.host!==host || (headers.origin && headers.origin!==`http://${host}`))
         return sende(antwort,403,{error:"Unzulässiger Host oder Ursprung."});
-    if (url==="/api/shutdown" && !lokal) return sende(antwort,403,{error:"Beenden ist nur lokal möglich."});
-    if (method==="GET" || method==="HEAD") {
-        if (url==="/api/lan") return sende(antwort,200,dienst.lan.status());
-        if (lokal && url==="/api/board") antwort.setHeader("X-Board-Local","true");
-        return liefere(url,antwort,dienst.datei);
-    }
-    return bearbeite(anfrage,antwort,dienst);
-}
-
-async function bearbeite(anfrage,antwort,{datei,lan,server}) {
-    const {method,url,headers} = anfrage;
-    const freigeben = method==="PUT" && url==="/api/lan";
-    const speichern = method==="PUT" && url==="/api/board";
-    const pruefen = method==="POST" && url==="/api/review";
-    const aendern = method==="POST" && url==="/api/changes";
-    const laden = method==="POST" && url==="/api/reload";
-    const drucken = method==="POST" && url==="/api/print-layout";
-    const beenden = method==="POST" && url==="/api/shutdown";
-    const quittieren = method==="POST" && url==="/api/shutdown/ready";
-    if (!freigeben && !speichern && !pruefen && !aendern && !laden && !drucken && !beenden && !quittieren)
-        return sende(antwort,404,{error:"Unbekannte Operation."});
-    if (headers["content-type"]?.split(";")[0]!=="application/json")
+    const lesen = method==="GET" || method==="HEAD";
+    const [pfad,suche] = url.split(/\?(.*)/s);
+    if (pfad==="/api/shutdown" && !lokal) return sende(antwort,403,{error:"Beenden ist nur lokal möglich."});
+    const route = routen[`${lesen?"GET":method} ${pfad}`];
+    if (!route && lesen) return liefere(url,antwort);
+    if (!route) return sende(antwort,404,{error:"Unbekannte Operation."});
+    if (!lesen && headers["content-type"]?.split(";")[0]!=="application/json")
         return sende(antwort,415,{error:"JSON erwartet."});
-    const daten = await liesJson(anfrage);
-    if (quittieren) {
-        datei.quittiere(daten);
-        return sende(antwort,200,{});
-    }
-    if (beenden) {
-        await datei.abschliessen(()=>{
-            lan.beende(antwort);
-            server.close();
-            antwort.once("close",()=>server.closeAllConnections());
-        });
-        return sende(antwort,200,{revision:datei.lesen().revision});
-    }
-    if (freigeben) {
-        if (daten?.address===null) lan.beende(antwort);
-        else await lan.starte(daten?.address);
-        return sende(antwort,200,lan.status());
-    }
-    if (drucken) return sende(antwort,200,drucklayout(datei.lesen(),daten));
-    if (pruefen) return sende(antwort,200,bericht(daten));
-    if (aendern) return sende(antwort,200,datei.aendern(daten));
-    if (laden) return sende(antwort,200,datei.neuLaden());
-    sende(antwort,200,datei.speichern(daten));
+    const daten = lesen ? undefined : await liesJson(anfrage);
+    const ergebnis = await route({...dienst,antwort,lokal,query:new URLSearchParams(suche)},daten);
+    if (!antwort.headersSent) sende(antwort,200,ergebnis);
 }
 
 function bericht(daten) {
@@ -110,27 +133,11 @@ function bericht(daten) {
     return begutachte({...bild,search:daten.search},mitWegen);
 }
 
-function liefere(url,antwort,datei) {
-    if (url==="/api/checks" || url.startsWith("/api/checks?")) {
-        const status = new URL(url,"http://localhost").searchParams.get("status");
-        return sende(antwort,200,pruefkontext(datei.lesen(),status));
-    }
-    if (url==="/api/templates") return sende(antwort,200,vorlagen());
-    if (url==="/api/rules") return sende(antwort,200,aktivesProfil(datei.lesen()));
-    if (url.startsWith("/api/board?label=")) {
-        const label = new URL(url,"http://localhost").searchParams.get("label");
-        return sende(antwort,200,datei.lesen().nodes.filter(box=>box.label===label));
-    }
-    if (url==="/api/events" || url==="/api/events?browser") return datei.verbinde(antwort,url==="/api/events?browser");
+function liefere(url,antwort) {
     if (url==="/schrift.mjs" || url==="/layout/schrift.mjs") {
         antwort.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});
         antwort.end(`export const masse = ${JSON.stringify(masse)};`);
         return;
-    }
-    if (url==="/api/board") {
-        antwort.setHeader("X-Board-Name",encodeURIComponent(datei.name));
-        antwort.setHeader("X-Board-Access","write");
-        return sende(antwort,200,datei.lesen());
     }
     const dateien = new Map([
         ["/",["ui/index.html","text/html"]],
@@ -138,13 +145,16 @@ function liefere(url,antwort,datei) {
         ["/favicon.ico",["ui/favicon.svg","image/svg+xml"]],
         ["/board.mjs",["ui/board.mjs","text/javascript"]],
         ["/edit.mjs",["ui/edit.mjs","text/javascript"]],
+        ["/markdown.mjs",["ui/markdown.mjs","text/javascript"]],
+        ["/tags.mjs",["ui/tags.mjs","text/javascript"]],
+        ["/vorschau.mjs",["ui/vorschau.mjs","text/javascript"]],
+        ["/markdown-it.min.js",["node_modules/markdown-it/dist/markdown-it.min.js","text/javascript"]],
         ["/minimap.mjs",["ui/minimap.mjs","text/javascript"]],
         ["/browser.mjs",["ui/browser.mjs","text/javascript"]],
         ["/ebenen.mjs",["board/ebenen.mjs","text/javascript"]],
         ["/panel.mjs",["ui/panel.mjs","text/javascript"]],
         ["/freigabe.mjs",["ui/freigabe.mjs","text/javascript"]],
         ["/beenden.mjs",["ui/beenden.mjs","text/javascript"]],
-        ["/api/docs",["Dokumentation/API.md","text/plain"]],
         ["/gruppen.mjs",["board/gruppen.mjs","text/javascript"]],
         ["/zusaetze.mjs",["board/zusaetze.mjs","text/javascript"]],
         ["/marken.mjs",["layout/marken.mjs","text/javascript"]],
@@ -159,11 +169,14 @@ function liefere(url,antwort,datei) {
         ["/review.mjs",["layout/review.mjs","text/javascript"]],
         ["/wege.mjs",["layout/wege.mjs","text/javascript"]]
     ]);
-    for (const name of ["board/ast","board/dokument","board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
+    for (const name of ["board/ast","board/dokument","board/grenzen","board/tags","board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
         "layout/baum","layout/platz","layout/review","layout/marken","layout/text","layout/wege","layout/druck"])
         dateien.set(`/${name}.mjs`,[`${name}.mjs`,"text/javascript"]);
     if (!dateien.has(url)) return sende(antwort,404,{error:"Nicht gefunden."});
-    const [pfad,typ] = dateien.get(url);
+    dateiSenden(antwort,...dateien.get(url));
+}
+
+function dateiSenden(antwort,pfad,typ) {
     const inhalt = readFileSync(new URL("../"+pfad,import.meta.url));
     antwort.writeHead(200,{"Content-Type":typ+"; charset=utf-8"});
     antwort.end(inhalt);
@@ -172,9 +185,12 @@ function liefere(url,antwort,datei) {
 async function liesJson(anfrage) {
     const teile = [];
     let groesse = 0;
-    for await (const teil of anfrage) {
+    for await (const teil of anfrage.iterator({destroyOnReturn:false})) {
         groesse += teil.length;
-        if (groesse>2_000_000) throw Object.assign(Error("Maximal 2 MB."),{status:413});
+        if (groesse>maxAnfrage) {
+            anfrage.resume();
+            throw Object.assign(Error("Maximal 10 MiB pro Anfrage."),{status:413});
+        }
         teile.push(teil);
     }
     return JSON.parse(Buffer.concat(teile).toString("utf8"));

@@ -11,6 +11,7 @@ import {profil,istZielbaum} from "../board/profile.mjs";
 import {pruefeGruppen,pruefeRahmen} from "../layout/platz.mjs";
 import {aktualisiereKennungen} from "../board/klassen.mjs";
 import {pruefeZusaetze} from "../board/zusaetze.mjs";
+import {pruefeGroesse} from "../board/grenzen.mjs";
 
 export function oeffne(pfad) {
     const status = lstatSync(pfad,{throwIfNoEntry:false});
@@ -29,6 +30,7 @@ export function oeffne(pfad) {
         if (text===original) return board;
         const neu = validiere(JSON.parse(text));
         neu.revision = Math.max(board.revision+1,neu.revision);
+        pruefeGroesse(neu);
         original = text;
         board = neu;
         return board;
@@ -81,6 +83,7 @@ export function validiere(board) {
     const daten = baumdaten(board);
     pruefeInhalte(daten);
     const bild = autoLayout(daten);
+    pruefeGroesse(bild);
     pruefeRahmen(bild);
     const ueberdeckungen = pruefe(bild).issues.filter(befund=>befund.type==="overlap");
     if (ueberdeckungen.length)

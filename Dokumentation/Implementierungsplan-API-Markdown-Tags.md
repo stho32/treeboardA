@@ -1,6 +1,6 @@
 # Treeboard: Implementierungsplan für API, Markdown und Tags
 
-**Stand: 18.12.2026 · Status: geplant** · [Aktuelle HTTP-API](API.md) · [Bedienung](../README.md)
+**Stand: 18.12.2026 · Status: umgesetzt** · [Aktuelle HTTP-API](API.md) · [Bedienung](../README.md)
 
 Eine KI soll mit der kopierten API-Adresse allein ein Board verstehen, gezielt ändern und die Änderung zur Prüfung vorlegen können. Im Browser bleibt die Aussage eines Knotens kurz. Seine ausführliche Begründung steht im Bearbeitungsdialog. Tags heben zusammengehörige Knoten hervor, während der gesamte sichtbare Baum als Kontext erhalten bleibt.
 
@@ -196,14 +196,27 @@ Die Antworten enthalten die Revision des gespeicherten Stands. Die Suche berück
 3. Für [Änderungsoperationen](../board/operationen.mjs), vollständiges Speichern und [Dateiprüfung](../server/datei.mjs) dieselben Inhaltsregeln verwenden. Beim [Markdown-Abgleich](../import/zielbaum.mjs) bleiben Beschreibungen und Tags fortbestehender Knoten erhalten.
 4. Bei einer konkurrierenden Änderung den offenen Text erhalten und den Konflikt anzeigen. Offene Bearbeitungsdialoge beim [Beenden der Sitzung](../server/sitzung.mjs) berücksichtigen. Vorschau, Übernahme und Verwerfen auch bei reinen Änderungen an Beschreibungen oder Tags sichtbar machen.
 
+### Messergebnisse und Entscheidung
+
+Der Lastfall verwendet den Softwarequalitätsbaum mit 58 Knoten, zehn Tags und 18 Zuordnungen. Alle Knoten und Tags erhalten je 33.012 Zeichen Markdown (`## Gründe`, Leerzeile und 33.001 Wiederholungen eines Zeichens). Die Vorschau ergänzt am Ziel ein Ausrufezeichen. Größen in Byte:
+
+| Zeichen | Datei | Laufzeitboard | Ereignis mit Vorschau | Stände je 32 MiB |
+|---|---:|---:|---:|---:|
+| `A` | 2.284.954 | 2.274.505 | 4.549.118 | 14 |
+| `Ä` | 4.529.022 | 4.518.573 | 9.037.254 | 7 |
+
+8 MiB für das kompakte Laufzeitboard lassen auch beim zweiten Fall Platz für weitere Texte und Geometrie. 10 MiB pro Anfrage lassen Spielraum für die JSON-Hülle und Prüfparameter. Das Ereignis mit Vorschau überträgt zwei Stände als Antwort. Rückgängig und Wiederholen halten je höchstens 100 Stände und begrenzen ihre summierte JSON-Größe auf 32 MiB. Das ist eine Abschätzung für den Verlauf, keine Obergrenze für den Arbeitsspeicher des Browsers.
+
+Die [HTTP-Tests](../tests/vertrag.test.mjs) prüfen auch mehrbyteige Texte, das vollständige Ereignis, Überschreitungen und einen Neustart. Die [Browserabnahme](../tests/metadaten.mjs) prüft den Verlauf mit 58 Langtexten, das Wiederherstellen der 18 Zuordnungen und den Erhalt eines zu großen Entwurfs.
+
 ## Gemeinsame Abnahme
 
-- [ ] Die kopierte Adresse genügt, um die vollständige JSON-Dokumentation und alle fachlichen Aktionen zu finden.
-- [ ] Browser und API liefern bei denselben Eingaben übereinstimmende Ergebnisse für Äste, Nummern, Bewertungen und Tags.
-- [ ] Knoten- und Tag-Beschreibungen sind zunächst schreibgeschützt. Lange Texte, Sonderzeichen und Markdown überstehen Speichern und Neustart. Unsichere Inhalte bleiben wirkungslos.
-- [ ] Tag-Pflege, Zuordnung, bestätigtes Löschen, Rückgängigmachen und Wiederholen funktionieren zusammen.
-- [ ] UND, ODER, leere Auswahl und Zurücksetzen ergeben die erwartete Deckkraft und Trefferzahl. Die Board-Datei bleibt beim Filtern unverändert.
-- [ ] Alte Boards, Markdown-Abgleich, Größenüberschreitungen, ungültige Stapel und konkurrierende Änderungen sind mit Datei- und HTTP-Tests abgedeckt.
-- [ ] Vorschau und Live-Änderungen funktionieren in zwei Browsern. Alle fünf Baumtypen bestehen die Abnahme.
+- [x] Die kopierte Adresse genügt, um die vollständige JSON-Dokumentation und alle fachlichen Aktionen zu finden.
+- [x] Browser und API liefern bei denselben Eingaben übereinstimmende Ergebnisse für Äste, Nummern, Bewertungen und Tags.
+- [x] Knoten- und Tag-Beschreibungen sind zunächst schreibgeschützt. Lange Texte, Sonderzeichen und Markdown überstehen Speichern und Neustart. Unsichere Inhalte bleiben wirkungslos.
+- [x] Tag-Pflege, Zuordnung, bestätigtes Löschen, Rückgängigmachen und Wiederholen funktionieren zusammen.
+- [x] UND, ODER, leere Auswahl und Zurücksetzen ergeben die erwartete Deckkraft und Trefferzahl. Die Board-Datei bleibt beim Filtern unverändert.
+- [x] Alte Boards, Markdown-Abgleich, Größenüberschreitungen, ungültige Stapel und konkurrierende Änderungen sind mit Datei- und HTTP-Tests abgedeckt.
+- [x] Vorschau und Live-Änderungen funktionieren in zwei Browsern. Alle fünf Baumtypen bestehen die Abnahme.
 
 **Testläufe:** `npm test` für Fachlogik, Dateien und HTTP, `npm run test:browser` und `npm run test:abnahme` für die Bedienung. Die Freigabe mit `npm run test:lan -- <private IPv4-Adresse>` auf einem temporären Testboard prüfen.

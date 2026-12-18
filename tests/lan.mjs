@@ -65,7 +65,8 @@ async function aendere(operations,mode="apply") {
 
 async function pruefeZugriff(link) {
     const vorher = lesen();
-    for (const weg of ["/","/board.css","/board.mjs","/panel.mjs","/api/docs","/api/lan","/api/rules","/api/templates"]) {
+    for (const weg of ["/","/board.css","/board.mjs","/panel.mjs","/api/docs","/api/lan","/api/rules","/api/templates",
+        "/api","/api/","/api/openapi.json","/api/tags","/api/nodes","/markdown-it.min.js"]) {
         const antwort = await fetch(link+weg);
         assert.equal(antwort.status,200,weg);
         assert.equal(await antwort.text(),await (await fetch(url+weg)).text());
@@ -145,6 +146,18 @@ async function pruefeEditor(link) {
 
 async function pruefeGemeinsameVorschau() {
     const gespeichert = lesen();
+    await aendere([{op:"addTag",id:"neu",name:"LAN-Tag",description:"**Definition**"},
+        {op:"update",id:"GOAL",description:"## Entwurf",tagIds:["neu"]}],"preview");
+    for (const tab of [lokal,lan]) {
+        await tab.locator("#vorschau").filter({hasText:"Tag"}).waitFor();
+        await tab.click("#vorschauDetails");
+        await tab.locator("#metadatenDiff strong").filter({hasText:"Definition"}).waitFor();
+        await tab.locator("#metadatenDiff h2").filter({hasText:"Entwurf"}).waitFor();
+        await tab.keyboard.press("Escape");
+    }
+    await lokal.click("#verwerfen");
+    await lan.locator("#vorschau").waitFor({state:"hidden"});
+    assert.deepEqual(lesen(),gespeichert);
     await aendere([{op:"addNode",id:"entwurf",text:"Lokaler Entwurf"}],"preview");
     await lokal.locator("#vorschau").waitFor();
     await lan.locator("#vorschau").waitFor();

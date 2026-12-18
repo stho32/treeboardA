@@ -1,10 +1,12 @@
 "use strict";
-import {kindAnfuegen,nachbarAnfuegen,astLoeschen,eindeutigeEltern,vorgabeKlasse} from "./board/ast.mjs";
+import {astLoeschen,eindeutigeEltern,vorgabeKlasse} from "./board/ast.mjs";
 import {klassenangebot,nummernvorgabe,naechsteNummer,editKennung,liesNummer,nummerntext} from "./board/klassen.mjs";
 import {istZielbaum} from "./board/profile.mjs";
 import {istErgaenzung} from "./platz.mjs";
 import {neueId} from "./browser.mjs";
 import {waehleLoesung} from "./panel.mjs";
+import {beschreibung} from "./markdown.mjs";
+import {zuordnung} from "./tags.mjs";
 
 const feld = id=>document.getElementById(id);
 const menueDomElement = feld("knotenmenue");
@@ -27,6 +29,9 @@ export function bindeKnotenaktionen(kontext) {
     document.addEventListener("focusin",schliesseBeiVerlassen);
     menueDomElement.oncontextmenu = ereignis=>ereignis.preventDefault();
     feld("knotenAbbrechen").onclick = ()=>dialogDomElement.close();
+    dialogDomElement.oncancel = ereignis=>{
+        if (dialogDomElement.inert) ereignis.preventDefault();
+    };
     dialogDomElement.onkeydown = ereignis=>{
         if (ereignis.key!=="Enter" || ereignis.shiftKey || ereignis.isComposing) return;
         if (ereignis.target!==feld("knotenText") && !ereignis.ctrlKey && !ereignis.metaKey) return;
@@ -191,19 +196,35 @@ function oeffneDialog(aktion,board,box,eltern) {
         textDomElement.value = box.text;
     } else if (box) feld("knotenBezug").textContent = [box.label,box.text].filter(Boolean).join(" · ");
     const leseKennung = bindeKennung(board,aktion,box,eltern);
-    feld("knotenFormular").onsubmit = ereignis=>{
+    const original = aktion==="bearbeiten" ? box : {};
+    textDomElement.required = aktion!=="bearbeiten" || !!box.text;
+    const leseBeschreibung = beschreibung(feld("knotenBeschreibung"),original.description);
+    const leseTags = zuordnung(board,original);
+    feld("knotenFormular").onsubmit = async ereignis=>{
         ereignis.preventDefault();
+        if (dialogDomElement.inert) return;
         try {
             if (board!==zugriff.lesen()) throw Error("Board geändert. Dialog neu öffnen.");
-            const text = textDomElement.value.trim();
-            if (!text) throw Error("Bitte einen Text eingeben.");
+            const unveraendert = original.text?.replace(/\r\n?/g,"\n")===textDomElement.value;
+            const text = unveraendert ? original.text : textDomElement.value.trim();
+            if (!text && !unveraendert) throw Error("Bitte einen Text eingeben.");
             const {operations,fokus} = aenderung(aktion,board,box,eltern,text,leseKennung());
-            uebernehme(operations,box?.id,fokus);
+            const description = leseBeschreibung();
+            if (description!==(original.description ?? "")) operations[0].description = description;
+            const tagIds = leseTags();
+            if (JSON.stringify(tagIds)!==JSON.stringify(original.tagIds ?? [])) operations[0].tagIds = tagIds;
+            dialogDomElement.inert = true;
+            await zugriff.speichern(board,operations,{vorher:box?.id,nachher:fokus});
+            dialogDomElement.close();
+            zugriff.zentriere(fokus);
         } catch (fehler) {
             feld("knotenFehler").textContent = fehler.message;
+        } finally {
+            dialogDomElement.inert = false;
         }
     };
     dialogDomElement.showModal();
+    dialogDomElement.scrollTop = 0;
     textDomElement.select();
 }
 
@@ -286,9 +307,10 @@ function aenderung(aktion,board,box,eltern,text,eingabe) {
         const kennung = editKennung(board,eingabe);
         return {operations:[{op:"addNode",id,text,...kennung}],fokus:id};
     }
-    const daten = {id,kantenId:neueId(),text,...eingabe};
-    if (aktion==="nachbar") return {operations:nachbarAnfuegen(board,box.id,daten),fokus:id};
-    return {operations:kindAnfuegen(board,box.id,daten),fokus:id};
+    const daten = {id,edgeId:neueId(),text};
+    if (eingabe.classId) Object.assign(daten,eingabe);
+    if (aktion==="nachbar") return {operations:[{op:"addSibling",siblingId:box.id,...daten}],fokus:id};
+    return {operations:[{op:"addChild",parentId:box.id,...daten}],fokus:id};
 }
 
 function uebernehme(operations,vorher,nachher,abschlussDomElement=dialogDomElement) {

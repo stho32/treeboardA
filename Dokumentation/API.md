@@ -4,8 +4,69 @@
 
 ```bash
 API='http://127.0.0.1:PORT/api' # durch die kopierte Adresse ersetzen
+curl -sS "$API"
+curl -sS "$API/openapi.json"
 curl -sS "$API/board"
 ```
+
+`GET /api` und `GET /api/` liefern `apiVersion:"1"`, den Link `documentation` zum OpenAPI-3.1-Vertrag und `links` für die wichtigsten Abfragen. Diese Pfade beginnen am Ursprung der aufgerufenen URL, auch im LAN. `GET /api/docs` liefert diese Anleitung. Für alle GET-Routen funktioniert auch HEAD ohne Inhalt. Der `Host` muss mit der aufgerufenen IP-Adresse samt Port übereinstimmen, `Origin` (falls vorhanden) mit dem HTTP-Ursprung. POST und PUT erwarten `Content-Type: application/json`. Fehler liefern `{error,revision?,issues?}`. Bei HTTP 409 das Board neu lesen und den Entwurf vor dem erneuten Senden abgleichen.
+
+**Grenzen:** 1–1.200 Operationen pro Stapel, höchstens 500 Knoten und 600 Kanten. Pro Anfrage 10 MiB (10.485.760 Byte), pro Laufzeitboard 8 MiB (8.388.608 Byte als kompaktes UTF-8-JSON einschließlich Geometrie, reserviert sind 16 Stellen für die Revision). So kann ein gespeichertes Board auch vollständig an `/api/board` und `/api/review` gesendet werden. Beim Öffnen und vor der Vorschau oder Übernahme gilt dasselbe Board-Limit. HTTP 413: Inhalte kürzen, für PUT und Review kompaktes JSON verwenden. Ein kleiner Stapel kann das Board-Limit überschreiten. Die bisherige Datei bleibt erhalten.
+
+## Knoten, Beschreibungen und Tags
+
+```bash
+curl -sS "$API/tags"
+curl -sS -G "$API/nodes" --data-urlencode 'q=Begriffe'
+curl -sS "$API/nodes?tagId=workshop&tagId=risiko&operator=or"
+```
+
+`GET /api/tags` liefert `{revision,tags}`. Jeder Tag enthält `id`, `name`, optional `description` sowie die berechnete `usageCount`. `GET /api/nodes` liefert `{revision,nodes}` mit passenden Laufzeitknoten. Beide lesen den gespeicherten Stand einschließlich eingeklappter Äste, unabhängig von offenen Vorschauen und Filtern im Browser. `q` sucht in ID, Kennung, Aussage und Markdown-Quelltext. `tagId` pro gewünschter ID einmal wiederholen. Standard `operator=and` verlangt alle Tags, `or` mindestens einen. Ohne Auswahl entfällt diese Einschränkung. Text und Tags müssen gemeinsam passen. Unbekannte oder doppelte Tag-IDs und andere Operatoren ergeben HTTP 400. `GET /api/board?label=…` liefert weiter eine Liste mit exakter Kennung.
+
+Beispiel für die Vorschau auf einem leeren Board:
+
+```json
+{
+  "baseRevision":0,
+  "mode":"preview",
+  "operations":[
+    {"op":"setTreeType","treeType":"goalTree"},
+    {"op":"addTag","id":"risiko","name":"Risiko","description":"**Offen** bis zur Klärung."},
+    {"op":"addNode","id":"ziel","classId":"goal","text":"Abrechnung stimmt"},
+    {"op":"addChild","id":"team","parentId":"ziel","edgeId":"team-ziel","text":"Teams verwenden dieselben Begriffe","description":"## Prüfung\n\n- Glossar vergleichen","tagIds":["risiko"]},
+    {"op":"addSibling","id":"daten","siblingId":"team","edgeId":"daten-ziel","text":"Daten sind vollständig"}
+  ]
+}
+```
+
+- `tags` am Board und `description` sowie `tagIds` am Knoten sind optional. `addNode`, `addChild`, `addSibling` und `update` akzeptieren die Knotenfelder. Fehlende Felder bei `update` bleiben erhalten. `description:""` und `tagIds:[]` leeren sie. Beschreibungen sind Markdown-Quelltext. Einrückungen und Zeilenumbrüche bleiben erhalten. Die Oberfläche lädt keine externen Inhalte und erlaubt ausschließlich HTTP(S)-Links.
+- `addTag` verlangt eine eindeutige ID und einen Namen. Außen stehende Leerzeichen werden entfernt. Leere und doppelte Namen werden abgewiesen, auch bei unterschiedlicher Großschreibung. `{"op":"update","id":"risiko","name":"Offenes Risiko"}` ändert den Namen und erhält die Zuordnungen. Die IDs in `tagIds` müssen je Knoten eindeutig sein und am Stapelende existieren.
+- `removeTag` benötigt `id`. Bei Verwendung **zuerst** `/api/tags` lesen und die Anzahl bestätigen lassen. Beispiel bei 18 Zuordnungen und Revision 7: `{"baseRevision":7,"operations":[{"op":"removeTag","id":"risiko","confirmUsage":18}]}`. Auch bei einer Vorschau ist diese Bestätigung erforderlich. Bei 409 die Anzahl neu lesen und erneut bestätigen lassen. Alle Knoten bleiben erhalten. Bei einem vollständigen PUT die Bestätigung als zusätzliches Feld `"confirmTagRemovals":[{"id":"risiko","usageCount":18}]` übergeben und den Tag samt Zuordnungen aus den Daten entfernen. Dieses Feld wird nicht gespeichert.
+
+## Bearbeitungsaktionen
+
+| Aktion im Browser | Operation oder Stapel für `/api/changes` |
+|---|---|
+| Erste Aussage, Form, Freitext | `addNode` mit eigener `id`, optional Klasse, Form und Gestaltung |
+| Kind oder neue Lösung | `addChild` mit `parentId`, neuer Knoten-ID `id`, neuer Pfeil-ID `edgeId` und `text`. Für eine Lösung `classId:"solution"` setzen. |
+| Nachbar | `addSibling` mit `siblingId` statt `parentId`. Direkt hinter dem genannten Knoten; ein eindeutiger Elternknoten ist erforderlich. |
+| Ast löschen | `removeBranch` mit `id`. Erfasst gefaltete Nachfolger, bereinigt Verweise und erhält geteilte Ursachen und anderweitig benötigte Ergänzungen. |
+| Knoten bearbeiten, Breite, Farbe, Kennung | `update` mit `id` und geänderten Feldern |
+| Verbindung, bestehende Lösung | `addEdge` mit `from` und `to`, bei zusätzlichem Lösungsbezug `role:"reference"` |
+| Rolle, Rückkopplung, Beschriftung | `update` am Pfeil, z. B. `role:"feedback"` |
+| Reihenfolge, Gruppen | `orderChildren`, `group`, `update` des Gruppenlabels, `ungroup` |
+| Profil, Vorlage, Klassen, Nummernkreise | `setTreeType`, `insertTemplate`, `setClass`, `setNumberRange` |
+| Anordnen | `setSpacing` und `relayout` im selben Stapel |
+| UND/ODER, Spannungsgruppe, Stift und Linie | `addLogicGroup`, `addTensionGroup`, `addStroke`; danach `update` oder `remove` |
+| Fußnote, Anmerkung | `addFootnote` und `addAnnotation` mit `footnoteId`, danach `update` oder `remove` |
+| Notizen, Befunde | `addNote`, `addFinding`, `reviewFinding`; entfernen mit `remove` |
+| Prüfstatus und Prüfhinweis | ein `setCheck` je Knoten |
+| Lagebild anlegen, Stichtag ändern, alle Noten zurücksetzen | `addAssessment`, `update` mit `date` bzw. `update` mit `date`, `entries:[]`, `note:""` |
+| Einzel- oder Mehrfachbewertung | ein `setAssessmentEntry` je Knoten im selben Stapel |
+| Tags verwalten, zuordnen | `addTag`, `update`, `removeTag`; `update` mit `tagIds` am Knoten |
+| Rückgängig, Wiederholen | Vorherigen bzw. folgenden Stand mit aktueller `revision` per `PUT /api/board` speichern; zuvor fremde Änderungen prüfen. |
+
+`addChild` und `addSibling` wählen Klasse, Form, Nummer und Verbindung nach den Regeln des Knotendialogs. Optional `classId`, `numberRangeId`, `number` und `suffix` angeben. Ohne Nummer gilt Automatik. Die eigene Note des bisherigen Blatts bleibt erhalten. Zoom, Fokus, Faltung und aktive Filter sind lokale Ansichtsoptionen.
 
 ## LAN-Freigabe
 
@@ -73,7 +134,7 @@ Für `POST /api/changes` die aktuelle `baseRevision` und beispielsweise folgende
 - `assessments`: höchstens ein Lagebild je Datei. `date` ist der Stichtag (ISO-Kalendertag). Für einen neuen Stand die Datei kopieren und dort den Stichtag ändern, z. B. `{"op":"update","id":"stand-dez","date":"2027-01-15"}`. Bei Altdaten mit mehreren Ständen je Kopie nur einen Eintrag und die dazugehörigen Notizen behalten.
 - **Schulnoten:** `scale` muss `"schulnoten"` sein. Andere Skalen werden auch beim Öffnen einer Datei abgewiesen. `value` ist eine JSON-Zahl von 1 (beste Note) bis 6 (schlechteste Note) in Zehntelschritten, z. B. `"value":2.3`. Fehlende Werte oder `null` bleiben unbewertet. Bewertbar sind Blätter und mit `graded:true` gekennzeichnete innere Knoten. Die Berechnung erfolgt für Hauptbaum und Ergänzungsbäume getrennt.
 - **Auswertung:** Die Note eines Astes ist der auf eine Nachkommastelle gerundete Durchschnitt der bewerteten Bedingungen. Der Lageindex ist `20 × (6 − ungerundeter Durchschnitt)`, auf ganze Punkte gerundet. Ab Note 3,5 ist eine Bewertung kritisch. Eine eigene Note am Elternknoten bestimmt dessen angezeigte Note und Lageindex.
-- **Mehrfachauswahl:** Die Oberfläche aktualisiert `entries` für alle ausgewählten Knoten in einer Operation und behält individuelle Begründungen, Belege und Wiedervorlagen. Die Taste `0` entfernt die eigene Note und beendet bei Eltern die manuelle Bewertung. `0` ist kein gültiger API-Wert für `value`.
+- **Einzel- und Mehrfachauswahl:** `{"op":"setAssessmentEntry","targetId":"NC #218","value":2.3,"note":"Begründung"}` setzt eine einzelne Note im vorhandenen Lagebild. `checked` wird der Stichtag. Fehlende `note` erhält die Begründung. `value:null` entspricht der Taste `0`, entfernt die eigene Note und beendet bei Eltern die manuelle Bewertung. Für eine Mehrfachauswahl eine Operation je Knoten im selben Stapel senden. Belege und Wiedervorlagen bleiben erhalten.
 
 ## Datei und Laufzeitboard
 
@@ -243,7 +304,7 @@ Automatische Anschlüsse verteilen sich pro Seite für Ein- und Ausgänge nach d
 | `*(→ eigener Zielbaum)*` | Zusatz „(→ eigener Zielbaum)“ am Knotentext |
 | `` `⇄ ZB00014#103` ``, `` `[Einflussbereich]` ``, Zeilen ohne Kennung | nicht übernommen |
 
-**Abgleich.** Zum Baum gehören die Knoten `GOAL`, `CSF #…` und `NC #…` sowie die Pfeile zwischen ihnen. Die Reihenfolge der Geschwister folgt dem Markdown. Dabei behalten vorhandene Pfeile ihre IDs und Notizen. Ergänzungen mit ihren Bezügen, Gruppen, Notizen, Feststellungen und Lagebild bleiben erhalten.
+**Abgleich.** Zum Baum gehören die Knoten `GOAL`, `CSF #…` und `NC #…` sowie die Pfeile zwischen ihnen. Die Reihenfolge der Geschwister folgt dem Markdown. Dabei behalten vorhandene Pfeile ihre IDs und Notizen. Ergänzungen mit ihren Bezügen, Gruppen, Notizen, Feststellungen und Lagebild bleiben erhalten. Fortbestehende Knoten behalten ihre Beschreibungen und Tag-Zuordnungen. Die Tag-Liste bleibt unverändert.
 
 Bei älteren Importen erkennt `--pruefen` klassenlose Bedingungen mit Buchstabenkennung. Der Abgleich ohne `--pruefen` ergänzt die Klasse und die Nummer am vorhandenen Knoten und übernimmt aus dem Markdown nur die Aussage als Text. Ein bereits vor dem Update laufender Server benötigt einen Neustart, um die neuen Kennungen zu verarbeiten.
 

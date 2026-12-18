@@ -8,6 +8,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {softwarequalitaet} from "./softwarequalitaet.mjs";
 import {baumdaten} from "../board/dokument.mjs";
+import {pruefeEinstieg,pruefeMarkdown,pruefeTags,pruefeFilter,pruefeProfile,pruefeVerlauf} from "./metadaten.mjs";
 
 const ort = mkdtempSync(join(tmpdir(),"treeboard-abnahme-"));
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || "chrome"});
@@ -2255,6 +2256,17 @@ async function baumprofile() {
 }
 
 try {
+    await oeffneZielbaumMitLagebild("Markdown");
+    await pruefeEinstieg({seite,lesen});
+    await pruefeMarkdown({seite,lesen,gespeichert,url});
+    await oeffneZielbaumMitLagebild("Tags");
+    await pruefeTags({seite,lesen,gespeichert,url,post});
+    await oeffneZielbaumMitLagebild("Filter");
+    await pruefeFilter({browser,seite,lesen,url,post});
+    await pruefeProfile({seite,starte,post,lesen,gespeichert});
+    await starte("Große Beschreibungen");
+    await pruefeVerlauf({seite,lesen,gespeichert,post,url});
+    console.log("Markdown und Tags: fünf Baumtypen, Konflikte, Filter, Druck, zwei Tabs und Verlauf mit 58 Langtexten bestanden.");
     await bestehendeLoesung();
     await loesungsbezuegeImDialog();
     await knotenmenue();

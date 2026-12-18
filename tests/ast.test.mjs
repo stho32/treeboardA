@@ -5,7 +5,7 @@ import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {kindAnfuegen,nachbarAnfuegen,astLoeschen} from "../board/ast.mjs";
-import {entwirf} from "../board/operationen.mjs";
+import {entwirf,entwurfsdaten} from "../board/operationen.mjs";
 import {auswertung} from "../board/ebenen.mjs";
 import {struktur} from "../layout/baum.mjs";
 import {oeffne} from "../server/datei.mjs";
@@ -115,6 +115,20 @@ test("Ein Nachbar im Netz braucht genau eine reguläre Wirkung",()=>{
     assert.equal(neu.nodes.at(-2).classId,"rootCause");
     assert.equal(neu.edges.find(k=>k.id==="p").to,"t:intermediate");
     assert.throws(()=>nachbarAnfuegen(board,"t:intermediate",kind),/eindeutigen Elternknoten/);
+});
+
+test("Bei mehreren gleichrangigen Eltern reicht die Zeichenreihenfolge nicht für einen Nachbarn",()=>{
+    for (const role of [undefined,"primary"]) {
+        // Vor dem Layout (innerhalb desselben Stapels) sind Nebenpfeile noch nicht als solche markiert.
+        const board = entwurfsdaten(leer,{operations:[
+            ...["links","rechts","a"].map(id=>({op:"addNode",id})),
+            {op:"addEdge",id:"al",from:"a",to:"links",role},
+            {op:"addEdge",id:"ar",from:"a",to:"rechts",role}
+        ]});
+        assert.throws(()=>nachbarAnfuegen(board,"a",kind),/eindeutigen Elternknoten/);
+        board.edges[1].role = "secondary";
+        assert.equal(nachbarAnfuegen(board,"a",kind)[1].to,"links");
+    }
 });
 
 test("Ast löschen: Nur betroffene Verweise und Lösungen ohne verbleibenden Bezug entfallen in einer Revision",t=>{

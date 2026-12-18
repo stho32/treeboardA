@@ -46,6 +46,12 @@
    </button>
   </div>
  </div>
+ <div class="menuegruppe" role="group" aria-labelledby="gruppeTags">
+  <h3 id="gruppeTags">Tags</h3>
+  <button type="button" id="tagsVerwalten" aria-haspopup="dialog" aria-controls="tagVerwaltung" title="Tags verwalten">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="8" cy="8" r="1.5"/></svg><span>Tags verwalten</span>
+  </button>
+ </div>
  <div class="menuegruppe" id="navigation" role="group" aria-labelledby="gruppeNavigation">
   <h3 id="gruppeNavigation">Navigation</h3>
   <button type="button" id="suchen" aria-label="Knoten suchen" title="Knoten suchen (Strg+F)" aria-keyshortcuts="Control+F Meta+F" aria-haspopup="dialog" aria-controls="knotensuche">
@@ -112,6 +118,58 @@
   <button type="button" data-aktion="loeschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Ast löschen <kbd>Entf</kbd></button>
  </div>
 </div>
+<template id="beschreibungVorlage">
+ <div class="beschreibungKopf">
+  <strong>Beschreibung</strong>
+  <button type="button" aria-label="Beschreibung bearbeiten">
+   <svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-bearbeiten"/></svg><span>Bearbeiten</span>
+  </button>
+ </div>
+ <div class="markdown" role="region" aria-label="Beschreibung" tabindex="0"></div>
+ <textarea aria-label="Beschreibung (Markdown)" placeholder="Beschreibung in Markdown …" rows="12" hidden></textarea>
+</template>
+<button type="button" class="leiste" id="filterAktiv" aria-haspopup="dialog" aria-controls="filterDialog" hidden></button>
+<dialog id="filterDialog" aria-labelledby="filterTitel">
+ <h2 id="filterTitel">Tag-Filter</h2>
+ <div id="filterListe"></div>
+ <fieldset>
+  <legend>Verknüpfung</legend>
+  <label><input type="radio" name="filterOperator" value="and" checked> Alle ausgewählten Tags (UND)</label>
+  <label><input type="radio" name="filterOperator" value="or"> Mindestens ein ausgewählter Tag (ODER)</label>
+ </fieldset>
+ <output id="filterAnzahl"></output>
+ <div class="abschluss">
+  <button type="button" id="filterReset">Filter zurücksetzen</button>
+  <button type="button" id="filterZu">Schließen</button>
+ </div>
+</dialog>
+<dialog id="tagVerwaltung" aria-labelledby="tagTitel">
+ <div class="suchkopf"><h2 id="tagTitel">Tags verwalten</h2><button type="button" id="tagNeu">+ Neuer Tag</button></div>
+ <div id="tagListe"></div>
+ <div class="abschluss"><button type="button" id="tagZu">Schließen</button></div>
+</dialog>
+<dialog id="tagDialog" aria-labelledby="tagEditTitel">
+ <form id="tagFormular">
+  <h2 id="tagEditTitel"></h2>
+  <label for="tagName">Name</label>
+  <input id="tagName" required autofocus autocomplete="off">
+  <div id="tagBeschreibung" class="beschreibung"></div>
+  <div id="tagFehler" role="alert"></div>
+  <div class="abschluss">
+   <button type="button" id="tagAbbrechen">Abbrechen (Esc)</button>
+   <button type="submit" id="tagSpeichern" aria-keyshortcuts="Control+Enter Meta+Enter">Speichern (Strg+Enter)</button>
+  </div>
+ </form>
+</dialog>
+<dialog id="tagLoeschen" aria-labelledby="tagLoeschTitel">
+ <h2 id="tagLoeschTitel">Tag löschen</h2>
+ <p id="tagFrage"></p>
+ <div id="tagLoeschFehler" role="alert"></div>
+ <div class="abschluss">
+  <button type="button" id="tagBehalten" autofocus>Abbrechen</button>
+  <button type="button" id="tagBestaetigen">Tag löschen</button>
+ </div>
+</dialog>
 <dialog id="knotenDialog" aria-labelledby="knotenTitel">
  <form id="knotenFormular">
   <h2 id="knotenTitel"></h2>
@@ -125,6 +183,11 @@
    <label>Nummer<input id="knotenNummer" type="text" autocapitalize="off" spellcheck="false" aria-describedby="knotenVorschlag"></label>
   </div>
   <div id="knotenVorschlag"></div>
+  <div id="knotenTags">
+   <label for="tagHinzufuegen">Tags</label>
+   <div class="zuordnung"><div id="zugeordnet"></div><select id="tagHinzufuegen" aria-label="Tag hinzufügen"></select></div>
+  </div>
+  <div id="knotenBeschreibung" class="beschreibung"></div>
   <div id="knotenFehler" role="alert"></div>
   <div class="abschluss">
    <button type="button" id="knotenAbbrechen">Abbrechen (Esc)</button>
@@ -156,7 +219,7 @@
   </button>
  </div>
  <div id="suchbezug" hidden></div>
- <input id="suchbegriff" type="search" role="combobox" aria-label="ID, Kennung oder Text" placeholder="ID, Kennung oder Text" autocomplete="off" spellcheck="false" autofocus
+ <input id="suchbegriff" type="search" role="combobox" aria-label="ID, Kennung oder Text" placeholder="ID, Kennung, Text oder Beschreibung" autocomplete="off" spellcheck="false" autofocus
         aria-autocomplete="list" aria-controls="suchtreffer" aria-expanded="false">
  <output id="suchstatus" for="suchbegriff"></output>
  <ul id="suchtreffer" role="listbox" aria-label="Gefundene Knoten" hidden></ul>
@@ -172,9 +235,16 @@
 <h1 id="prueftitel" class="leiste" hidden></h1>
 <div class="leiste" id="vorschau" hidden>
  <span>Vorschau</span>
+ <button type="button" id="vorschauDetails" aria-haspopup="dialog" aria-controls="metadatenDiff" hidden>Details</button>
  <button type="button" id="annehmen">Übernehmen</button>
  <button type="button" id="verwerfen">Verwerfen</button>
 </div>
+<output class="leiste" id="vorschauEnde" hidden></output>
+<dialog id="metadatenDiff" aria-labelledby="diffTitel">
+ <h2 id="diffTitel">Vorschau · Tags und Beschreibungen</h2>
+ <div id="differenzen"></div>
+ <form method="dialog" class="abschluss"><button>Schließen</button></form>
+</dialog>
 <nav class="leiste" aria-label="Werkzeuge">
  <button type="button" data-werkzeug="wahl" aria-label="Auswahl" title="Auswahl (V)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 3l16 9-7 1-3 7z"/></svg></button>
  <button type="button" data-werkzeug="hand" aria-label="Ansicht verschieben" title="Ansicht verschieben (Leertaste)"><svg viewBox="0 0 24 24"><path d="M7 13V6a1.5 1.5 0 0 1 3 0v5-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-13 4l-4-7q0-3 3-1z"/></svg></button>
@@ -201,6 +271,9 @@
  </select>
  <div class="menuegruppe" role="group" aria-labelledby="gruppeDarstellung">
   <h3 id="gruppeDarstellung">Darstellung</h3>
+  <button type="button" id="tagFilter" aria-haspopup="dialog" aria-controls="filterDialog" title="Tag-Filter">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg><span>Tag-Filter</span>
+  </button>
   <label id="kartenwahl" title="Übersicht · Klicken zum Zentrieren, Ausschnitt ziehen zum Verschieben"><input type="checkbox" id="minimapWahl"> Minimap</label>
   <label id="querwahl" hidden title="Querverbindungen anzeigen und aufwärts ausrichten"><input type="checkbox" id="quer" checked> Querverbindungen</label>
  </div>

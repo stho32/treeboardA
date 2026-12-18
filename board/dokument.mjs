@@ -6,7 +6,7 @@ import {istNetz} from "./profile.mjs";
 
 // Strichpunkte sind gezeichneter Inhalt. Nur die Geometrie des Baums ist abgeleitet.
 export function baumdaten(board) {
-    const {routed,marks,markierungen,lagetitel,bewerten,editieren,faltbar,eingeklappt,search,...daten} = board;
+    const {routed,marks,markierungen,lagetitel,bewerten,editieren,faltbar,eingeklappt,search,treffer,confirmTagRemovals,...daten} = board;
     daten.nodes = board.nodes.map(({x,y,width,height,fixed,astabstand,lesespur,lagegrund,grundbereich,level,branch,group,...box})=>box);
     daten.edges = board.edges.map(({via,d,tangente,fixed,...kante})=>kante);
     daten.groups = board.groups.map(({x,y,width,height,labelY,fixed,...gruppe})=>gruppe);

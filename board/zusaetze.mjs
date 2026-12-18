@@ -2,8 +2,9 @@
 
 import {entscheideBefund,pruefeEbenen} from "./ebenen.mjs";
 import {istZielbaum} from "../board/profile.mjs";
+import {pruefeMetadaten} from "../board/tags.mjs";
 
-const sammlungen = {addAnnotation:"annotations",addFootnote:"footnotes",addLogicGroup:"logicGroups",addStroke:"strokes",addTensionGroup:"tensionGroups",
+export const sammlungen = {addAnnotation:"annotations",addFootnote:"footnotes",addLogicGroup:"logicGroups",addStroke:"strokes",addTensionGroup:"tensionGroups",
     addNote:"notes",addFinding:"findings",addAssessment:"assessments"};
 
 export function zusatz(board,{op,id,...werte}) {
@@ -57,6 +58,7 @@ export function pruefeZusaetze(board) {
             ids.add(teil.id);
         }
     }
+    pruefeMetadaten(board,ids);
     const verwendet = new Set();
     pruefeEbenen(board,ziele);
     for (const gruppe of board.logicGroups || []) {

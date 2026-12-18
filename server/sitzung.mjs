@@ -2,13 +2,24 @@
 import {randomUUID} from "node:crypto";
 import {entwurfsdaten} from "../board/operationen.mjs";
 import {validiere} from "./datei.mjs";
+import {geloeschteTags,pruefeBestaetigung} from "../board/tags.mjs";
 
 export function sitzung(datei) {
     const empfaenger = new Set();
     const browser = new Set();
     let vorschau = null;
     let abschluss;
-    return {...datei,speichern,aendern,verbinde,neuLaden,abschliessen,quittiere};
+    return {...datei,speichern:vollstaendigSpeichern,aendern,verbinde,neuLaden,abschliessen,quittiere};
+
+    function vollstaendigSpeichern({confirmTagRemovals=[],...board}) {
+        const vorher = datei.lesen();
+        if (board.revision!==vorher.revision) konflikt("Veraltete Revision.");
+        for (const {id,name,usageCount} of geloeschteTags(vorher,board)) {
+            const bestaetigt = confirmTagRemovals.find(tag=>tag.id===id);
+            pruefeBestaetigung(name,usageCount,bestaetigt?.usageCount);
+        }
+        return speichern(board);
+    }
 
     function verbinde(antwort,istBrowser) {
         if (abschluss) konflikt("Die Sitzung wird gerade beendet.");

@@ -38,6 +38,7 @@ export function bindeMinimap(ansicht,zentriere) {
             const gruppeDomElement = formDomElement.parentElement;
             if (gruppeDomElement.hasAttribute("data-knoten")) {
                 kopieDomElement.dataset.box = gruppeDomElement.dataset.id;
+                if (gruppeDomElement.hasAttribute("opacity")) kopieDomElement.setAttribute("opacity",gruppeDomElement.getAttribute("opacity"));
                 if (kopieDomElement.getAttribute("fill")==="transparent") kopieDomElement.setAttribute("fill","#cbd2e5");
             }
             bildDomElement.append(kopieDomElement);

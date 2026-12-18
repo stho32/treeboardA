@@ -202,7 +202,7 @@ export function findeKnoten(knoten,eingabe) {
         if (box.id===id) genau.unshift(box);
         else if (kompakt.includes(kennung)) genau.push(box);
         else if (kennungen.some(k=>k.includes(begriff)) || kompakt.some(k=>k.includes(kennung))) teilweise.push(box);
-        else if (suchtext(box.text).includes(begriff)) imText.push(box);
+        else if (suchtext(box.text).includes(begriff) || (box.description && suchtext(box.description).includes(begriff))) imText.push(box);
     }
     return [...genau,...teilweise,...imText];
 }

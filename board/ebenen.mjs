@@ -1,5 +1,6 @@
 "use strict";
 import {struktur} from "../layout/baum.mjs";
+import {istZielbaum} from "../board/profile.mjs";
 
 export const statusnamen = {open:"Offen",clarifying:"In Klärung",confirmed:"Bestätigt",
     rejected:"Begründet verworfen",fixed:"Behoben",recheck:"Erneut prüfen",passed:"Ohne Einwand"};
@@ -125,20 +126,29 @@ function gueltigeNote(wert) {
 }
 
 export function notenAenderung(board,ids,bewertung) {
-    const stand = board.assessments[0];
-    const {kinder} = struktur(board);
-    const eintraege = new Map(stand.entries.map(e=>[e.targetId,e]));
-    let geaendert = false;
-    for (const targetId of ids) {
-        const bisher = eintraege.get(targetId);
-        if (bewertung.value==null && bisher?.value==null && bewertung.note===undefined) continue;
-        const eintrag = {...bisher,targetId,...bewertung,checked:stand.date};
-        if (bisher?.graded || kinder.get(targetId).length) eintrag.graded = eintrag.value!=null;
-        eintraege.set(targetId,eintrag);
-        geaendert = true;
+    const bewertet = new Set(board.assessments[0].entries.filter(e=>e.value!=null).map(e=>e.targetId));
+    return ids.filter(id=>bewertung.value!=null || bewertung.note!==undefined || bewertet.has(id))
+        .map(targetId=>({op:"setAssessmentEntry",targetId,...bewertung,value:bewertung.value ?? null}));
+}
+
+export function setzeBewertung(board,{targetId,value,note}) {
+    if (!istZielbaum(board)) throw Error("Das Lagebild ist nur beim Goal Tree aktiv.");
+    const stand = board.assessments?.[0];
+    if (!stand) throw Error("Zuerst ein Lagebild anlegen.");
+    const kinder = struktur(board).kinder.get(targetId);
+    if (!kinder) throw Error("Ziel der Bewertung fehlt.");
+    if (value!==null && !gueltigeNote(value)) throw Error("Ungültige Bewertung. Zum Zurücksetzen null verwenden.");
+    let eintrag = stand.entries.find(e=>e.targetId===targetId);
+    if (value===null && eintrag?.value==null && note===undefined) return;
+    if (!eintrag) {
+        eintrag = {targetId};
+        stand.entries.push(eintrag);
     }
-    if (!geaendert) return [];
-    return [{op:"update",id:stand.id,entries:[...eintraege.values()]}];
+    if (value===null) delete eintrag.value;
+    else eintrag.value = value;
+    if (eintrag.graded || kinder.length) eintrag.graded = value!==null;
+    if (note!==undefined) eintrag.note = note;
+    eintrag.checked = stand.date;
 }
 
 // Für Kanten zählt die Quellbedingung. Zweitnennungen erzeugen keinen zweiten Teilbaum.
