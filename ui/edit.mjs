@@ -7,6 +7,7 @@ import {neueId} from "./browser.mjs";
 import {waehleLoesung} from "./panel.mjs";
 import {beschreibung} from "./markdown.mjs";
 import {zuordnung} from "./tags.mjs";
+import {bindeLayerwahl,zeigeLayermenue} from "./layer.mjs";
 
 const feld = id=>document.getElementById(id);
 const menueDomElement = feld("knotenmenue");
@@ -109,9 +110,12 @@ function zeigeMenuegruppen(id,board,{faltbar,eingeklappt}) {
     if (eingeklappt) aktion = "Ast ausklappen";
     klappenDomElement.querySelector("span").textContent = aktion;
     for (const gruppeDomElement of menueDomElement.querySelectorAll(".editgruppe")) gruppeDomElement.hidden = !board;
+    const {layer} = zugriff;
+    zeigeLayermenue(layer,id);
     if (!board) return;
     const box = board.nodes.find(n=>n.id===id);
-    menueDomElement.querySelector("[data-aktion=nachbar]").hidden = !eindeutigeEltern(board).has(id);
+    menueDomElement.querySelector("[data-aktion=nachbar]").hidden = id===layer.id || !eindeutigeEltern(board).has(id);
+    menueDomElement.querySelector("[data-aktion=loeschen]").hidden = id===layer.id || layer.eltern.has(id);
     loesungstasteDomElement.hidden = !istErgaenzung(box) && !istZielbaum(board);
 }
 
@@ -152,17 +156,24 @@ function navigiereMenue(ereignis) {
 
 export function knotenaktion(aktion,id) {
     if (aktion==="klappen") return zugriff.klappeAst(id);
+    if (aktion.startsWith("layer")) return zugriff.layeraktion(aktion,id);
     const board = zugriff.lesen();
     if (!board) return;
     const box = board.nodes.find(n=>n.id===id);
     if (!box && aktion!=="anfang") return;
     if (aktion==="verknuepfen") return verknuepfeLoesung(board,box);
     if (aktion==="loeschen") {
+        if (id===zugriff.layer.id || zugriff.layer.eltern.has(id)) {
+            zugriff.fehler("Die Layer-Wurzel ist geschützt. Zuerst den Layer verlassen oder auflösen.");
+            return;
+        }
         try {
             const {operations,elternId} = astLoeschen(board,id);
-            uebernehme(operations,id,elternId);
+            const {layer} = zugriff;
+            const fokus = layer.teil.nodes.some(n=>n.id===elternId) ? elternId : layer.id;
+            uebernehme(operations,id,fokus);
         } catch (fehler) {
-            feld("hinweis").textContent = fehler.message;
+            zugriff.fehler(fehler.message);
         }
         return;
     }
@@ -171,7 +182,7 @@ export function knotenaktion(aktion,id) {
         const elternId = eindeutigeEltern(board).get(id);
         eltern = board.nodes.find(n=>n.id===elternId);
     }
-    if (aktion==="nachbar" && !eltern) return;
+    if (aktion==="nachbar" && (!eltern || id===zugriff.layer.id)) return;
     oeffneDialog(aktion,board,box,eltern);
 }
 
@@ -196,6 +207,7 @@ function oeffneDialog(aktion,board,box,eltern) {
         textDomElement.value = box.text;
     } else if (box) feld("knotenBezug").textContent = [box.label,box.text].filter(Boolean).join(" · ");
     const leseKennung = bindeKennung(board,aktion,box,eltern);
+    const leseLayer = bindeLayerwahl(board,aktion==="bearbeiten" && box);
     const original = aktion==="bearbeiten" ? box : {};
     textDomElement.required = aktion!=="bearbeiten" || !!box.text;
     const leseBeschreibung = beschreibung(feld("knotenBeschreibung"),original.description);
@@ -209,6 +221,11 @@ function oeffneDialog(aktion,board,box,eltern) {
             const text = unveraendert ? original.text : textDomElement.value.trim();
             if (!text && !unveraendert) throw Error("Bitte einen Text eingeben.");
             const {operations,fokus} = aenderung(aktion,board,box,eltern,text,leseKennung());
+            if (aktion!=="bearbeiten") operations[0].layerParentId = zugriff.layer.id;
+            else {
+                const layerParentId = leseLayer();
+                if (layerParentId!==undefined && layerParentId!==(box.layerParentId ?? null)) operations[0].layerParentId = layerParentId;
+            }
             const description = leseBeschreibung();
             if (description!==(original.description ?? "")) operations[0].description = description;
             const tagIds = leseTags();

@@ -82,6 +82,80 @@ test("Von der kopierten Adresse über OpenAPI zur Vorschau, Verwerfen, Übernahm
     assert.equal(konflikt.revision,neu.revision);
 });
 
+test("Layer: API, Vorschau, Speicherung, Druck und ungültige Zuordnungen bleiben konsistent",async t=>{
+    const {hole,sende,lesen,pfad} = await start(t);
+    const {components:{schemas},paths} = await hole("/api/openapi.json");
+    for (const typ of ["Node","RuntimeNode","Stroke","Op_addChild","Op_addSibling","Op_addNode","Op_insertTemplate"])
+        assert(schemas[typ].properties.layerParentId,typ);
+    assert(schemas.Op_update.anyOf.some(s=>s.properties.layerParentId));
+    assert(paths["/api/print-layout"].post.requestBody.content["application/json"].schema.properties.layerParentId);
+    const ausgang = await sende("/api/changes",{baseRevision:0,operations:[
+        {op:"insertTemplate",template:"goalTree",id:"t"},
+        {op:"addChild",id:"detail",parentId:"t:condition1",text:"Detail",edgeId:"d"}
+    ]});
+    const entwurf = await sende("/api/changes",{mode:"preview",baseRevision:1,operations:[
+        {op:"moveBranchToLayer",id:"t:factor1"},{op:"moveBranchToLayer",id:"t:condition1"}
+    ]});
+    assert.equal(entwurf.board.nodes.at(-1).layerParentId,"t:condition1");
+    assert.deepEqual(await hole("/api/board"),ausgang);
+    const board = await sende("/api/changes",{baseRevision:1,previewId:entwurf.previewId});
+    assert.equal(board.revision,2);
+    assert.deepEqual(oeffne(pfad).lesen(),board);
+    const datei = lesen();
+    assert.equal(datei.nodes.length,6);
+    assert(datei.nodes.every(n=>!("x" in n)));
+    assert.equal((await hole("/api/nodes?q=detail")).nodes[0].layerParentId,"t:condition1");
+    for (const [layerParentId,ids] of [[null,["t:goal","t:factor1","t:factor2","t:condition2"]],
+        ["t:factor1",["t:factor1","t:condition1"]],["t:condition1",["t:condition1","detail"]]]) {
+        const druck = await sende("/api/print-layout",layerParentId?{layerParentId}:{});
+        assert.deepEqual(druck.board.nodes.map(n=>n.id),ids);
+        assert.deepEqual(druck.pages.flatMap(s=>s.nodeIds),ids);
+    }
+    await sende("/api/print-layout",{layerParentId:"unbekannt"},400);
+    const ungueltig = structuredClone(datei);
+    ungueltig.nodes[0].layerParentId = "fehlt";
+    await sende("/api/review",ungueltig,400);
+    await sende("/api/board",ungueltig,400,"PUT");
+    await sende("/api/board",{...datei,nodes:[],edges:[]},400,"PUT");
+    for (const mode of ["preview","apply"]) {
+        const fehler = await sende("/api/changes",{baseRevision:2,mode,operations:[
+            {op:"update",id:"detail",text:"Wird verworfen"},{op:"update",id:"t:factor1",layerParentId:"detail"}
+        ]},400);
+        assert.match(fehler.error,/Kreis/);
+    }
+    await sende("/api/changes",{baseRevision:2,operations:[{op:"removeBranch",id:"t:factor1"}]},400);
+    assert.deepEqual(lesen(),datei);
+    const stand = await sende("/api/board",datei,200,"PUT");
+    assert.deepEqual(stand,{...board,revision:3});
+    const operations = [{op:"dissolveLayer",id:"t:factor1"},{op:"update",id:"detail",layerParentId:null}];
+    await sende("/api/changes",{baseRevision:2,operations},409);
+    const flach = await sende("/api/changes",{baseRevision:3,operations});
+    assert.deepEqual(flach,{...ausgang,revision:4});
+});
+
+test("PUT schützt auch vor dem Speichern der bloßen Übersicht und erlaubt bestätigtes Rückgängig",async t=>{
+    const {hole,sende,lesen} = await start(t);
+    const vorher = await hole("/api/board");
+    const neu = await sende("/api/changes",{baseRevision:0,operations:[
+        {op:"addNode",id:"wurzel"},{op:"addNode",id:"innen",layerParentId:"wurzel"},
+        {op:"addStroke",id:"stift",layerParentId:"wurzel",points:[{x:1,y:2},{x:2,y:3}],stroke:"#111111"}
+    ]});
+    const zurueck = {...vorher,revision:neu.revision};
+    const uebersicht = {...zurueck,nodes:[neu.nodes[0]]};
+    for (const daten of [zurueck,uebersicht]) {
+        for (const memberCount of [undefined,0,1,"2"]) {
+            const confirmLayerRemovals = [{id:"wurzel",memberCount}];
+            const fehler = await sende("/api/board",{...daten,confirmLayerRemovals},400,"PUT");
+            assert.match(fehler.error,/Layer.*2 direkte Mitglieder/);
+        }
+    }
+    assert.deepEqual(await hole("/api/board"),neu);
+    const confirmLayerRemovals = [{id:"wurzel",memberCount:2}];
+    await sende("/api/board",{...vorher,confirmLayerRemovals},409,"PUT");
+    await sende("/api/board",{...zurueck,confirmLayerRemovals},200,"PUT");
+    assert.deepEqual(lesen(),{...vorher,revision:2});
+});
+
 test("Fachliche API-Aktionen entsprechen der Astbearbeitung, inklusive eigener Note und Aufräumen",async t=>{
     const {sende,lesen} = await start(t);
     const aendere = (baseRevision,...operations)=>sende("/api/changes",{baseRevision,operations});

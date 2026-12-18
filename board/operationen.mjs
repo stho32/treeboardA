@@ -8,14 +8,15 @@ import {aktualisiereKennungen,klasse,nummernkreis,standardklassen,vergib} from "
 import {erzeugeVorlage} from "./vorlagen.mjs";
 import {pruefeZusaetze,zusatz,sammlungen} from "./zusaetze.mjs";
 import {setzePruefstand,setzeBewertung} from "./ebenen.mjs";
-import {kindAnfuegen,nachbarAnfuegen,astLoeschen} from "./ast.mjs";
+import {kindAnfuegen,nachbarAnfuegen,astLoeschen,astInLayer} from "./ast.mjs";
+import {loeseLayerAuf,setzeLayer} from "./layer.mjs";
 import {ordneBezuegeZu,setzeAbstand} from "../layout/baum.mjs";
 import {pruefeGroesse} from "./grenzen.mjs";
 import {aendereTag} from "./tags.mjs";
 
 export const operationen = new Set(["setCheck","setSpacing","relayout","setTreeType","insertTemplate",
     "setClass","setNumberRange","addNode","addEdge","orderChildren","group","ungroup","remove","update",
-    "addChild","addSibling","removeBranch","setAssessmentEntry","addTag","removeTag","reviewFinding",...Object.keys(sammlungen)]);
+    "addChild","addSibling","removeBranch","moveBranchToLayer","dissolveLayer","setAssessmentEntry","addTag","removeTag","reviewFinding",...Object.keys(sammlungen)]);
 
 export function entwirf(original,auftrag) {
     const bild = autoLayout(entwurfsdaten(original,auftrag));
@@ -61,10 +62,18 @@ function anwenden(board,schritt,original) {
         const teile = erzeugeVorlage(board,schritt);
         if (board.treeType && board.treeType!==schritt.template) throw Error("Zuerst das Darstellungsprofil wechseln.");
         board.treeType = schritt.template;
-        for (const teil of teile) anwenden(board,teil);
+        for (const teil of teile) {
+            if (teil.op==="addNode") setzeLayer(teil,schritt.layerParentId);
+            anwenden(board,teil);
+        }
         return;
     }
     if (typeof id!=="string" || !id.trim()) throw Error("ID erforderlich.");
+    if (op==="dissolveLayer") return loeseLayerAuf(board,id);
+    if (op==="moveBranchToLayer") {
+        ordneBezuegeZu(board);
+        return astInLayer(board,id);
+    }
     if (op==="addTag" || op==="removeTag" || (op==="update" && board.tags?.some(tag=>tag.id===id)))
         return aendereTag(board,schritt,original);
     if (op==="addChild" || op==="addSibling") {
@@ -183,8 +192,9 @@ function setze(teil,werte,erlaubt) {
     if (typeof teil.text!=="string" || !/^#[\da-f]{6}$/i.test(teil.stroke)) throw Error("Ungültiger Text oder Kontur.");
 }
 
-function aktualisiereBox(board,box,{classId,numberRangeId,number,suffix,...werte}) {
+function aktualisiereBox(board,box,{classId,numberRangeId,number,suffix,layerParentId,...werte}) {
     vergib(board,box,{classId,numberRangeId,number,suffix});
+    if (layerParentId!==undefined) setzeLayer(box,layerParentId);
     setze(box,werte,["text","shape","fill","stroke","maxWidth","role","color","description","tagIds"]);
     if (!formen.includes(box.shape) || !/^#[\da-f]{6}$/i.test(box.fill) ||
         !Number.isFinite(box.maxWidth) || box.maxWidth<60 || box.maxWidth>2000) throw Error("Ungültige Form oder Textbreite.");

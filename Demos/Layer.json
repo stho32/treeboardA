@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "revision": 0,
+  "treeType": "goalTree",
+  "levelGap": 58,
+  "nodes": [
+    {
+      "id": "ziel",
+      "text": "Bestellungen kommen vollständig und pünktlich an",
+      "classId": "goal", "numberRangeId": "goal", "number": 1,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 260
+    },
+    {
+      "id": "lieferung",
+      "text": "Lieferfähigkeit ist gesichert",
+      "classId": "factor", "numberRangeId": "csf", "number": 1,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 195
+    },
+    {
+      "id": "auftrag",
+      "text": "Auftragsdaten sind verlässlich",
+      "classId": "factor", "numberRangeId": "csf", "number": 2,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 195
+    },
+    {
+      "id": "pruefung",
+      "text": "Menge und Termin werden bei der Auftragsannahme geprüft",
+      "classId": "condition", "numberRangeId": "nc", "number": 100,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 210
+    },
+    {
+      "id": "bestand",
+      "layerParentId": "lieferung",
+      "text": "Der Bestand deckt den Bedarf",
+      "classId": "condition", "numberRangeId": "nc", "number": 101,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 195
+    },
+    {
+      "id": "transport",
+      "layerParentId": "lieferung",
+      "text": "Der Transport ist gesichert",
+      "classId": "condition", "numberRangeId": "nc", "number": 102,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 195
+    },
+    {
+      "id": "spedition",
+      "layerParentId": "lieferung",
+      "text": "Die Spedition hat die Abholung bestätigt",
+      "classId": "condition", "numberRangeId": "nc", "number": 103,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 195
+    },
+    {
+      "id": "menge",
+      "layerParentId": "bestand",
+      "text": "Die verfügbare Menge ist täglich bekannt",
+      "classId": "condition", "numberRangeId": "nc", "number": 104,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 195
+    },
+    {
+      "id": "meldung",
+      "layerParentId": "bestand",
+      "text": "Beim Meldebestand wird nachbestellt",
+      "classId": "condition", "numberRangeId": "nc", "number": 105,
+      "shape": "rect", "fill": "#edeaff", "stroke": "#5545c9", "maxWidth": 195
+    }
+  ],
+  "edges": [
+    {"id":"lieferung-ziel","from":"lieferung","to":"ziel","role":"primary","type":"arrow","stroke":"#39435a","text":""},
+    {"id":"auftrag-ziel","from":"auftrag","to":"ziel","role":"primary","type":"arrow","stroke":"#39435a","text":""},
+    {"id":"pruefung-auftrag","from":"pruefung","to":"auftrag","role":"primary","type":"arrow","stroke":"#39435a","text":""},
+    {"id":"bestand-lieferung","from":"bestand","to":"lieferung","role":"primary","type":"arrow","stroke":"#39435a","text":""},
+    {"id":"transport-lieferung","from":"transport","to":"lieferung","role":"primary","type":"arrow","stroke":"#39435a","text":""},
+    {"id":"spedition-transport","from":"spedition","to":"transport","role":"primary","type":"arrow","stroke":"#39435a","text":""},
+    {"id":"menge-bestand","from":"menge","to":"bestand","role":"primary","type":"arrow","stroke":"#39435a","text":""},
+    {"id":"meldung-bestand","from":"meldung","to":"bestand","role":"primary","type":"arrow","stroke":"#39435a","text":""},
+    {"id":"menge-pruefung","from":"menge","to":"pruefung","role":"secondary","type":"arrow","stroke":"#106b76","text":"Verfügbarkeit abgleichen"}
+  ],
+  "classes": [
+    {"id":"goal","name":"Ziel","color":"#cec6ff","symbol":"","showHeader":true,"numberRangeId":"goal"},
+    {"id":"factor","name":"Erfolgsfaktor","color":"#ade6d5","symbol":"","showHeader":true,"numberRangeId":"csf"},
+    {"id":"condition","name":"Bedingung","color":"#c1d9ff","symbol":"","showHeader":true,"numberRangeId":"nc"}
+  ],
+  "numberRanges": [
+    {"id":"goal","prefix":"GOAL","separator":" ","digits":2,"start":1,"step":1,"next":2},
+    {"id":"csf","prefix":"CSF","separator":" ","digits":2,"start":1,"step":1,"next":3},
+    {"id":"nc","prefix":"NC","separator":" ","digits":2,"start":100,"step":1,"next":106}
+  ],
+  "groups": [],
+  "strokes": []
+}

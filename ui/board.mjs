@@ -2,8 +2,10 @@
 import {zeichne} from "./zeichnung.mjs";
 import {aufwaertslayout,mitWegen,ruecklauf} from "./wege.mjs";
 import {struktur} from "./baum.mjs";
-import {autoLayout,baumdaten} from "./board/dokument.mjs";
-import {baumnavigation,beruecksichtigeBezuege} from "./board/ast.mjs";
+import {autoLayout,baumdaten,layerAnsicht} from "./board/dokument.mjs";
+import {baumnavigation,beruecksichtigeBezuege,layerKandidaten} from "./board/ast.mjs";
+import {ausschnitt,layerEltern,layerPfad,gemeinsamerLayer,setzeLayer,geloeschteLayer} from "./board/layer.mjs";
+import {bindeLayer,bindeLayerwahl,zeigeLayerpfad} from "./layer.mjs";
 import {istNetz,istZielbaum,istZielknoten} from "./board/profile.mjs";
 import {wirkungsnetz,netzausschnitt} from "./layout/netz.mjs";
 import {istErgaenzung} from "./platz.mjs";
@@ -56,12 +58,18 @@ let betrachter = true;
 let vergleich;
 let sichtbar;
 let navigation;
-const herkunft = new Map();
+let herkunft = new Map();
 const bewertungsauswahl = new Set();
 const offeneBewertungen = [];
 let bewertungsspeicherung;
-const eingeklappt = new Map();
+let eingeklappt = new Map();
 let schrittweise = false;
+const layer = {id:null,entwurf:false,pfad:[],zurueck:null};
+const layerStaende = new Map();
+const layerVerlauf = [];
+let layerWechsel;
+let layerVorVorschau;
+let zeigeVerweise;
 
 async function starte() {
     await document.fonts.load("1em Board");
@@ -83,9 +91,11 @@ async function starte() {
     schliesseBeschreibungstipp = bindeBeschreibungstipp(()=>druckknoten() ?? sichtbar.nodes);
     bindePanel(aktualisiere,fokussiereZiel,weiterNachBewertung);
     zeigeTags = bindeTags({lesen:()=>vorschau?undefined:board,speichern:speichereDialog});
-    bindeKnotenaktionen({lesen:bearbeitbaresBoard,anwenden,speichern:speichereDialog,zentriere:zentriereEdit,faltzustand,klappeAst});
+    zeigeVerweise = bindeLayer(layer,oeffneLayer,zeigeSuchtreffer,id=>knotenaktion("kind",id));
+    bindeKnotenaktionen({lesen:bearbeitbaresBoard,anwenden,speichern:speichereDialog,zentriere:zentriereEdit,
+        faltzustand,klappeAst,layer,layeraktion,fehler:zeigeFehler});
     bindeSuche(()=>(vorschau?.board || board).nodes,zeigeSuchtreffer);
-    bindeDialoge({lesen:()=>({board,teil:ausgewaehlt(),auswahl:markierung}),anwenden,zeige,
+    bindeDialoge({lesen:()=>({board,teil:ausgewaehlt(),auswahl:markierung,layerParentId:layer.id}),anwenden,zeige,
         gesichert:()=>stand===gesichert && !schreiben});
     feld("bildschirm").onclick = ()=>bildschirmmodus(!bildschirm);
     feld("quer").onchange = ()=>waehle();
@@ -111,7 +121,8 @@ async function starte() {
     window.onbeforeunload = ereignis=>{
         if (betrachter && !feld("druck").hidden && !vorschau) {
             history.replaceState({datei:document.title,revision:board.revision,hash:location.hash,
-                quer:feld("quer").checked,ansicht,schrittweise,eingeklappt},"");
+                quer:feld("quer").checked,ansicht,schrittweise,eingeklappt,layerId:layer.id,entwurf:layer.entwurf,
+                layerStaende,layerVerlauf},"");
         }
         if (stand!==gesichert || zug || bewertungsspeicherung || document.querySelector("#knotenDialog[open],#tagDialog[open]")) ereignis.preventDefault();
     };
@@ -131,6 +142,10 @@ async function starte() {
 function stelleAnsichtWiederHer(stand) {
     ordneMenue();
     feld("quer").checked = stand.quer;
+    layer.id = stand.layerId ?? null;
+    layer.entwurf = !!stand.entwurf;
+    for (const [id,daten] of stand.layerStaende || []) layerStaende.set(id,daten);
+    layerVerlauf.push(...stand.layerVerlauf || []);
     schrittweise = stand.schrittweise;
     for (const [id,anker] of stand.eingeklappt) eingeklappt.set(id,anker);
     bildschirmmodus(true);
@@ -189,16 +204,145 @@ function bindeMenuefokus() {
     };
 }
 
+function knotenmitte(id) {
+    const box = sichtbar.nodes.find(n=>n.id===id);
+    if (box) return {x:box.x+box.width/2,y:box.y+box.height/2};
+}
+
+function layerStand(fokus) {
+    return {ansicht:{...ansicht},breite:innerWidth,fokus,anker:knotenmitte(fokus),
+        eingeklappt,schrittweise,herkunft,quer:feld("quer").checked};
+}
+
+// Ein Layerwechsel ist reine Navigation. Nur die vollständigen Board-Daten gelangen in den Änderungsverlauf.
+function oeffneLayer(id,{entwurf=false,sprung=false,bisher}={}) {
+    if (id===layer.id || zug || entscheidet || !feld("druck").hidden) return;
+    if (id!==null && !layer.board.nodes.some(n=>n.id===id)) return;
+    const fokus = document.activeElement.closest("[data-knoten]")?.dataset.id ||
+        document.activeElement.closest("[data-layer]")?.dataset.ziel || auswahl || id;
+    if (!layer.entwurf) layerStaende.set(layer.id,bisher || layerStand(fokus));
+    const vorher = layerVerlauf.lastIndexOf(id);
+    if (vorher>=0 && !sprung) layerVerlauf.length = vorher;
+    else if (!layer.entwurf && (sprung || id!==layer.zurueck)) {
+        layerVerlauf.push(layer.id);
+        if (layerVerlauf.length>100) layerVerlauf.shift();
+    }
+    ladeLayer(id,entwurf);
+    wechsle("wahl");
+}
+
+function ladeLayer(id,entwurf=false) {
+    layer.id = id;
+    layer.entwurf = entwurf;
+    layerWechsel = layerStaende.get(id) || {};
+    // Der Zeicheneditor zeigt den ganzen Layer, auch nach einem Wechsel aus der gefalteten Ansicht.
+    eingeklappt = betrachter && layerWechsel.eingeklappt || new Map();
+    schrittweise = betrachter && !!layerWechsel.schrittweise;
+    herkunft = layerWechsel.herkunft || new Map();
+    if (layerWechsel.quer!==undefined) feld("quer").checked = layerWechsel.quer;
+    bewertungsauswahl.clear();
+}
+
+function aktualisiereLayer(original) {
+    layer.board = original;
+    layer.eltern = layerEltern(original);
+    const vorhanden = id=>id===null || layer.eltern.has(id);
+    if (!vorschau) {
+        for (const id of layerStaende.keys()) if (!vorhanden(id)) layerStaende.delete(id);
+    }
+    if (vorschau && layer.id!==null && !layerVorVorschau && (!vorhanden(layer.id) || layer.entwurf)) {
+        const fokus = document.activeElement.closest("[data-knoten]")?.dataset.id || layer.id;
+        layerVorVorschau = structuredClone({id:layer.id,entwurf:layer.entwurf,stand:layerStand(fokus),verlauf:layerVerlauf});
+    }
+    if (!zug?.strich && layer.eltern.has(layer.id)) layer.entwurf = false;
+    if (!vorhanden(layer.id)) {
+        const wurzel = original.nodes.find(n=>n.id===layer.id);
+        if (!layer.entwurf || !wurzel) {
+            // Auflösung, Rückgängig oder Löschung in einem anderen Tab.
+            const id = wurzel ? wurzel.layerParentId : layer.pfad.findLast(n=>vorhanden(n.id))?.id;
+            ladeLayer(id ?? null);
+            const index = layerVerlauf.lastIndexOf(layer.id);
+            if (index>=0) layerVerlauf.length = index;
+        }
+    }
+    // Eine Vorschau kann den vorigen Layer vorübergehend ausblenden. Nach einer
+    // Auflösung kann hinter ihm erneut der gerade sichtbare Layer stehen.
+    const vorher = layerVerlauf.findLastIndex(id=>id!==layer.id && vorhanden(id));
+    if (!vorschau) layerVerlauf.length = vorher+1;
+    layer.pfad = layerPfad(original,layer.id);
+    layer.zurueck = vorher>=0 ? layerVerlauf[vorher] : layer.pfad.at(-2)?.id ?? null;
+    Object.assign(layer,layerAnsicht(original,layer.id,feld("quer").checked,layer.eltern));
+    if (feld("layerVerweise").open) zeigeVerweise(feld("layerVerweise").dataset.quelle);
+}
+
+function zeigeLayerwechsel() {
+    const stand = layerWechsel;
+    layerWechsel = undefined;
+    const ziel = gezeichnetesTeil(stand.fokus) || gezeichnetesTeil(layer.id);
+    ziel?.focus({preventScroll:true});
+    if (!stand.ansicht) return passeZeichnungEin();
+    Object.assign(ansicht,stand.ansicht);
+    ansicht.x += (innerWidth-stand.breite)/2;
+    // Nach Umbau oder Textänderung hat der Knoten auf dem Papier eine neue Position.
+    // Der Rückweg soll ihn trotzdem am selben Ort im Fenster zeigen.
+    const neu = knotenmitte(stand.fokus);
+    if (stand.anker && neu) {
+        ansicht.x += (stand.anker.x-neu.x)*ansicht.zoom;
+        ansicht.y += (stand.anker.y-neu.y)*ansicht.zoom;
+    } else if (stand.anker) return passeZeichnungEin();
+    zeigeAnsicht();
+}
+
+function layeraktion(aktion,id) {
+    if (aktion==="layerOeffnen") return oeffneLayer(id);
+    if (aktion==="layerVerweise") return zeigeVerweise(id);
+    if (!layer.bearbeitbar || zug || entscheidet || vorschau) return;
+    try {
+        const fokus = {vorher:id,nachher:id};
+        if (aktion==="layerAufloesen") return anwenden([{op:"dissolveLayer",id}],fokus);
+        if (aktion!=="layerAnlegen") return;
+        // Auch eingeklappte Kinder gehören zum Ast. Nur ein Blatt startet ohne Änderung an der Datei.
+        if (!layerKandidaten(board,id).length) return oeffneLayer(id,{entwurf:true});
+        const bisher = layerStand(id);
+        anwenden([{op:"moveBranchToLayer",id}],fokus);
+        oeffneLayer(id,{bisher});
+    } catch (fehler) {
+        zeigeFehler(fehler.message);
+    }
+}
+
+function zeigeFehler(text) {
+    feld("hinweis").classList.add("fehler");
+    feld("hinweis").textContent = text;
+}
+
+function wechsleZumZiel(id) {
+    const original = vorschau?.board || board;
+    const kante = original.edges.find(k=>k.id===id);
+    const box = original.nodes.find(n=>n.id===(kante?.from ?? id)) || original.strokes.find(s=>s.id===id);
+    if (!box || (!kante && box.id===layer.id)) return;
+    let ziel = box.layerParentId ?? null;
+    if (kante) {
+        const gemeinsam = gemeinsamerLayer(box,original.nodes.find(n=>n.id===kante.to));
+        if (gemeinsam!==undefined) ziel = gemeinsam;
+    }
+    if (ziel!==layer.id) oeffneLayer(ziel,{sprung:true});
+}
+
 function zeigeSuchtreffer(id) {
+    wechsleZumZiel(id);
     if (!bildschirm && !vorschau) wechsle("wahl",id);
     else macheSichtbar(id);
     const knotenDomElement = gezeichnetesTeil(id);
+    if (!knotenDomElement) return;
     if (!knotenDomElement.hasAttribute("tabindex")) knotenDomElement.setAttribute("tabindex","-1");
     knotenDomElement.focus({preventScroll:true});
     zentriere([sichtbar.nodes.find(n=>n.id===id)]);
 }
 
 function macheSichtbar(id) {
+    if (sichtbar.nodes.some(box=>box.id===id)) return;
+    wechsleZumZiel(id);
     if (sichtbar.nodes.some(box=>box.id===id)) return;
     oeffnePfade(new Set([id]),sichtbar.faltbar);
     aktualisiere();
@@ -222,9 +366,8 @@ function zentriereTastaturfokus(ereignis) {
 }
 
 function zentriereKnoten(id) {
-    const box = sichtbar.nodes.find(n=>n.id===id);
-    if (!box) return;
-    zentrierePunkt({x:box.x+box.width/2,y:box.y+box.height/2},true);
+    const mitte = knotenmitte(id);
+    if (mitte) zentrierePunkt(mitte,true);
 }
 
 function zentrierePunkt({x,y},fokusfahrt=false) {
@@ -234,11 +377,12 @@ function zentrierePunkt({x,y},fokusfahrt=false) {
 }
 
 function fokussiereZiel(id) {
+    wechsleZumZiel(id);
     const original = vorschau?.board || board;
     const kante = original.edges.find(k=>k.id===id);
     if (kante?.role==="secondary") feld("quer").checked = true;
     const ziele = new Set([id,kante?.from,kante?.to]);
-    oeffnePfade(ziele,bestimmeNachfolger(original,original.edges));
+    oeffnePfade(ziele,bestimmeNachfolger(layer.teil,layer.teil.edges));
     aktualisiere();
     const zielDomElement = gezeichnetesTeil(id);
     if (!zielDomElement) return;
@@ -248,7 +392,7 @@ function fokussiereZiel(id) {
 
 function oeffnePfade(ziele,nachfolger) {
     if (!eingeklappt.size) return;
-    ergaenzeBezugspfade(vorschau?.board || board,ziele);
+    ergaenzeBezugspfade(layer.teil,ziele);
     for (const eltern of eingeklappt.keys()) {
         if ([...alleNachfolger(eltern,nachfolger)].some(kind=>ziele.has(kind))) eingeklappt.delete(eltern);
     }
@@ -294,6 +438,7 @@ function zentriere(teile) {
 }
 
 function zeigeFamilie(id) {
+    macheSichtbar(id);
     const kinder = sichtbar.edges.filter(k=>k.to===id && k.role!=="secondary" && k.role!=="reference").map(k=>k.from);
     const familie = sichtbar.nodes.filter(k=>k.id===id || kinder.includes(k.id));
     const links = Math.min(...familie.map(k=>k.x));
@@ -315,6 +460,7 @@ function anwenden(operations,fokus) {
 }
 
 function zeige(id) {
+    wechsleZumZiel(id);
     waehle(id);
     const teilDomElement = gezeichnetesTeil(id);
     if (!teilDomElement) return;
@@ -339,30 +485,13 @@ function druckstand() {
     const original = vorschau?.board || board;
     const ids = new Set(sichtbar.edges.map(k=>k.id));
     const edges = original.edges.filter(k=>ids.has(k.id));
-    return structuredClone({...sichtbar,edges,routed:false,treffer});
-}
-
-function ausschnitt(quelle,nodes,edges) {
-    if (istNetz(quelle) && quelle.logicGroups?.length) {
-        const sichtbar = new Set(edges.map(k=>k.id));
-        const unvollstaendig = quelle.logicGroups.filter(g=>g.edgeIds.some(id=>!sichtbar.has(id)));
-        const entfaellt = new Set(unvollstaendig.flatMap(g=>g.edgeIds));
-        edges = edges.filter(k=>!entfaellt.has(k.id));
-    }
-    const ids = new Set([...edges,...nodes].map(teil=>teil.id));
-    const annotations = quelle.annotations?.filter(a=>ids.has(a.targetId));
-    const footnotes = quelle.footnotes?.filter(f=>annotations?.some(a=>a.footnoteId===f.id));
-    const logicGroups = quelle.logicGroups?.filter(g=>g.edgeIds.every(id=>ids.has(id)));
-    const groups = quelle.groups.map(g=>({...g,nodeIds:g.nodeIds.filter(id=>ids.has(id))})).filter(g=>g.nodeIds.length);
-    const tensionGroups = quelle.tensionGroups?.map(g=>({...g,nodeIds:g.nodeIds.filter(id=>ids.has(id)),
-        edgeIds:g.edgeIds?.filter(id=>ids.has(id))})).filter(g=>g.nodeIds.length);
-    return {...quelle,nodes,edges,annotations,footnotes,logicGroups,groups,tensionGroups};
+    return structuredClone({...sichtbar,edges,routed:false,treffer,seitenraender:layer.raender});
 }
 
 function allesEinklappen() {
     eingeklappt.clear();
     schrittweise = true;
-    const original = vorschau?.board || board;
+    const original = layer.teil;
     const kinder = bestimmeNachfolger(original,original.edges);
     for (const [id,ids] of kinder) {
         if (ids.length) eingeklappt.set(id,{id});
@@ -398,7 +527,7 @@ function ordneAusschnitt(original,edges,verborgen,gruende) {
     const nodes = original.nodes.filter(n=>!verborgen.has(n.id));
     const pfeile = edges.filter(k=>!verborgen.has(k.from) && !verborgen.has(k.to));
     const teil = ausschnitt(original,nodes,pfeile);
-    return mitWegen(richteQuerverbindungenAus(autoLayout(teil,gruende)));
+    return mitWegen(richteQuerverbindungenAus(autoLayout(teil,gruende,layer.raender)));
 }
 
 function aktiviereKnoten(id) {
@@ -447,6 +576,7 @@ function klappeAst(id) {
 
 function startansicht() {
     const {nodes,columns} = sichtbar;
+    if (layer.id!==null) return einpassen();
     const ziel = nodes.find(istZielknoten);
     if (!ziel || columns) return einpassen();
     const breite = innerWidth-64;
@@ -470,7 +600,7 @@ function bestimmeNachfolger(original,edges) {
     // Eine Querverbindung darf in der Präsentation keine Hierarchieebene überspringen.
     if (schrittweise) return struktur(original).kinder;
     const nachfolger = new Map(original.nodes.map(n=>[n.id,[]]));
-    for (const k of edges) if (k.role!=="reference") nachfolger.get(k.to).push(k.from);
+    for (const k of edges) if (k.role!=="reference" && k.from!==original.layerRootId) nachfolger.get(k.to).push(k.from);
     return nachfolger;
 }
 
@@ -492,8 +622,10 @@ function ansichtsLayout(original,gruende) {
         edges = edges.filter(k=>k.role!=="primary" || !eingeklappt.has(k.to));
         beruecksichtigeBezuege({nodes:original.nodes,edges},verborgen);
     }
+    if (original.layerRootId) verborgen.delete(original.layerRootId);
     let bild;
-    if (verborgen.size || gruende?.size || edges!==original.edges) bild = ordneAusschnitt(original,edges,verborgen,gruende);
+    if (original!==layer.board || verborgen.size || gruende?.size || edges!==original.edges)
+        bild = ordneAusschnitt(original,edges,verborgen,gruende);
     else if (istNetz(original) || !original.edges.some(k=>k.role==="secondary")) bild = original;
     else {
         // Nur beim Zeichnen und Bewegen eines Strichs ändert sich das Board während des Zugs am selben Objekt.
@@ -508,11 +640,12 @@ function ansichtsLayout(original,gruende) {
 function aktualisiere() {
     schliesseBeschreibungstipp();
     const original = vorschau?.board || board;
+    aktualisiereLayer(original);
     zeigeTags();
     const fokus = document.querySelector("#zeichnung [data-knoten]:is(:focus,.menueziel)")?.dataset.id;
     if (feld("knotenmenue").matches(":popover-open")) feld("knotenmenue").hidePopover();
     if (!vorschau && eingeklappt.size) {
-        const eltern = new Set(original.edges.filter(k=>k.role!=="reference").map(k=>k.to));
+        const eltern = new Set(layer.teil.edges.filter(k=>k.role!=="reference").map(k=>k.to));
         for (const id of eingeklappt.keys()) if (!eltern.has(id)) eingeklappt.delete(id);
         if (!eingeklappt.size) schrittweise = false;
     }
@@ -520,18 +653,21 @@ function aktualisiere() {
     feld("querwahl").hidden = !original.edges.some(k=>k.role==="secondary");
     const bisherigerModus = sichtbar?.bewerten;
     const ebene = betrachter && ebenenansicht(original);
-    sichtbar = ansichtsLayout(original,ebene.gruende);
+    sichtbar = ansichtsLayout(layer.teil,ebene.gruende);
     if (betrachter) {
         navigation = baumnavigation(sichtbar,herkunft);
         sichtbar.markierungen = zeigeEbenen(original,sichtbar,!!vorschau,ebene);
     }
     document.body.classList.toggle("editieren",!!sichtbar.editieren);
-    feld("alleZu").hidden = !betrachter || !original.edges.length;
+    layer.bearbeitbar = !vorschau && (!bildschirm || sichtbar.editieren);
+    feld("loeschen").disabled = auswahl===layer.id || layer.eltern.has(auswahl);
+    zeigeLayerpfad(layer,oeffneLayer,sichtbar.editieren);
+    feld("alleZu").hidden = !betrachter || !layer.teil.edges.length;
     feld("alleZu").disabled = schrittweise && !sichtbar.edges.some(k=>k.role!=="secondary");
     feld("weiter").hidden = !schrittweise;
     feld("alleAuf").hidden = !eingeklappt.size;
     treffer = filter(board,original);
-    const anzahl = zeichne(sichtbar,auswahl,feld("zeichnung"),treffer);
+    const anzahl = zeichne(sichtbar,auswahl,feld("zeichnung"),treffer,layer);
     minimap.zeichne();
     if (bisherigerModus!==sichtbar.bewerten) bewertungsauswahl.clear();
     zeigeBewertungsauswahl();
@@ -560,7 +696,7 @@ function aktualisiere() {
     if (anzahl) hinweis = `${anzahl} Konflikte · Rot markiert`;
     if (bildschirm) hinweis = "Klick: Nachfolger ein-/ausklappen · Ziehen: Ansicht verschieben";
     if (betrachter) hinweis = "Links/rechts: Geschwister · Oben: Elternknoten · Unten: erstes Kind · Mittelklick: Fokus";
-    if (schrittweise) hinweis = `${sichtbar.nodes.length} von ${original.nodes.length} Knoten sichtbar`;
+    if (schrittweise) hinweis = `${sichtbar.nodes.length} von ${layer.teil.nodes.length} Knoten sichtbar`;
     if (sichtbar.routed) {
         const ruecklaeufe = sichtbar.edges.filter(ruecklauf).length;
         if (ruecklaeufe===1) hinweis = "Eine Querverbindung mit Rücklauf";
@@ -568,7 +704,10 @@ function aktualisiere() {
     }
     if (sichtbar.bewerten) hinweis = feld(sichtbar.bewerten).labels[0].title;
     if (sichtbar.editieren) hinweis = "E: Bearbeiten · C: Kind · N: Nachbar · Entf: Ast löschen · Rechtsklick: Menü";
+    if (layer.entwurf && sichtbar.editieren) hinweis = "Leerer Layer · C: erstes Kind hinzufügen · Zurück verwirft den leeren Layer";
+    feld("hinweis").classList.remove("fehler");
     feld("hinweis").textContent = hinweis;
+    if (layerWechsel) zeigeLayerwechsel();
 }
 
 function ausgewaehlt() {
@@ -592,6 +731,7 @@ function waehle(id) {
         feld("art").textContent = {rect:"Rechteck",roundRect:"Rechteck",squareRect:"Rechteck",hexagon:"Sechseck",octagon:"Achteck",ellipse:"Ellipse",diamond:"Raute",text:"Freitext"}[teil.shape] || art;
         feld("text").parentElement.hidden = !!teil.points;
         feld("kennung").hidden = !teil.shape;
+        if (!betrachter) bindeLayerwahl(board,!teil.from && teil,feld("editorLayer"));
         feld("logik").hidden = feld("rolle").hidden = !teil.from || teil.role==="reference";
         feld("rueckweg").hidden = feld("rolle").hidden || !istNetz(board);
         feld("rueckweg").textContent = "Als Rückkopplung";
@@ -704,7 +844,7 @@ function taste(ereignis) {
         wechsle("wahl");
         return;
     }
-    if (ereignis.target.matches("input,textarea") || zug) return;
+    if (ereignis.target.matches("input,textarea,select") || zug) return;
     if (mitSteuerung) return verlaufstaste(ereignis,name);
     if (name===" ") {
         ereignis.preventDefault();
@@ -734,7 +874,7 @@ function wechsle(neu,id) {
 
 function beginne(ereignis) {
     halteFokusfahrtAn();
-    if (ereignis.target.closest("[data-ebene],[data-aktion]")) return;
+    if (ereignis.target.closest("[data-ebene],[data-aktion],[data-layer]")) return;
     if (zug || entscheidet || ereignis.button>1) return;
     const {clientX,clientY,target} = ereignis;
     const id = target.closest("[data-id]")?.dataset.id;
@@ -749,8 +889,10 @@ function beginne(ereignis) {
         flaecheDomElement.setPointerCapture(ereignis.pointerId);
         const start = punkt(clientX,clientY);
         const strich = {id:neueId(),stroke:"#39435a",points:[start,start]};
-        zug = {strich,vorher:structuredClone(board)};
-        board.strokes.push(strich);
+        setzeLayer(strich,layer.id);
+        // Der provisorische Strich darf die Mitgliederzahl der gespeicherten Revision nicht ändern.
+        zug = {strich,vorher:board};
+        board = {...board,strokes:[...board.strokes,strich]};
         return;
     }
     if (!hand && werkzeug==="wahl" && ereignis.shiftKey && id) return erweitereAuswahl(id);
@@ -837,7 +979,7 @@ function beende(abbruch) {
 }
 
 function erstelle(shape) {
-    schliesseAb({op:"addNode",id:neueId(),shape,text:"Aussage"});
+    schliesseAb({op:"addNode",id:neueId(),shape,text:"Aussage",layerParentId:layer.id});
 }
 
 function verbinde(id) {
@@ -879,13 +1021,27 @@ function bearbeite() {
 
 function loesche() {
     if (!auswahl) return;
-    const vorher = structuredClone(board);
+    if (auswahl===layer.id || layer.eltern.has(auswahl))
+        return zeigeFehler("Die Layer-Wurzel ist geschützt. Zuerst den Layer verlassen oder auflösen.");
+    const vorher = board;
+    board = structuredClone(board);
     entferne(board,auswahl);
     waehle();
     merke(vorher);
 }
 
 function bindeEigenschaften() {
+    feld("editorLayer").onchange = ereignis=>{
+        const id = auswahl;
+        const layerParentId = ereignis.target.value || null;
+        try {
+            anwenden([{op:"update",id,layerParentId}]);
+            zeige(id);
+        } catch (fehler) {
+            waehle(id);
+            zeigeFehler(fehler.message);
+        }
+    };
     for (const eingabeDomElement of eigenschaftenDomElement.querySelectorAll("input,textarea")) {
         let begonnen = false;
         eingabeDomElement.onblur = ()=>{
@@ -976,6 +1132,9 @@ async function schreibeStand() {
         // Wiederholen einer bestätigten Löschung überträgt die Zuordnungen der aktuellen Revision.
         const entfernt = geloeschteTags(gespeichert,board);
         if (entfernt.length) datenstand.confirmTagRemovals = entfernt.map(({id,usageCount})=>({id,usageCount}));
+        // Mehrere schnelle Rückgängig-Schritte können Wurzel und erstes Mitglied zusammen entfernen.
+        const layer = geloeschteLayer(gespeichert,board);
+        if (layer.length) datenstand.confirmLayerRemovals = layer;
         const antwort = await fetch("/api/board",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(datenstand)});
         const daten = await antwort.json();
         if (!antwort.ok) throw Error(daten.error);
@@ -1066,6 +1225,15 @@ function verarbeiteWartendes() {
     }
     zeigeVorschau(board,preview,vorschau);
     vorschau = preview;
+    if (!preview && layerVorVorschau) {
+        if (!geaendert) {
+            const {id,entwurf,stand,verlauf} = layerVorVorschau;
+            layerStaende.set(id,stand);
+            layerVerlauf.splice(0,layerVerlauf.length,...verlauf);
+            ladeLayer(id,entwurf);
+        }
+        layerVorVorschau = undefined;
+    }
     document.querySelector("nav").inert = !!preview || !!bildschirm;
     wechsle("wahl");
     if (warLeer) startansicht();
@@ -1299,7 +1467,12 @@ function zoome(zoom,x=innerWidth/2,y=innerHeight/2) {
 function einpassen() {
     if (!(vorschau?.board || board).nodes.length && !board.strokes.length) return;
     waehle();
+    passeZeichnungEin();
+}
+
+function passeZeichnungEin() {
     const {x,y,width,height} = feld("zeichnung").getBBox();
+    if (!width && !height) return;
     ansicht.zoom = Math.min(1,(innerWidth-80)/width,Math.max(40,innerHeight-320)/height);
     ansicht.x = innerWidth/2-(x+width/2)*ansicht.zoom;
     ansicht.y = innerHeight/2-(y+height/2)*ansicht.zoom;

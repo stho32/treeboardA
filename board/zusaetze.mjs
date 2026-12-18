@@ -3,6 +3,7 @@
 import {entscheideBefund,pruefeEbenen} from "./ebenen.mjs";
 import {istZielbaum} from "../board/profile.mjs";
 import {pruefeMetadaten} from "../board/tags.mjs";
+import {pruefeLayer,setzeLayer} from "../board/layer.mjs";
 
 export const sammlungen = {addAnnotation:"annotations",addFootnote:"footnotes",addLogicGroup:"logicGroups",addStroke:"strokes",addTensionGroup:"tensionGroups",
     addNote:"notes",addFinding:"findings",addAssessment:"assessments"};
@@ -23,6 +24,7 @@ export function zusatz(board,{op,id,...werte}) {
             if (Object.hasOwn(werte,"__proto__")) throw Error("Ungültiges Feld.");
             const alt = teil.footnoteId;
             Object.assign(teil,werte);
+            if (liste==="strokes" && werte.layerParentId!==undefined) setzeLayer(teil,werte.layerParentId);
             if (liste==="annotations" && alt && alt!==teil.footnoteId) verweiseAufraeumen(board);
         } else if (op==="remove") {
             board[liste] = board[liste].filter(e=>e!==teil);
@@ -34,6 +36,7 @@ export function zusatz(board,{op,id,...werte}) {
     if (!Object.hasOwn(sammlungen,op)) return false;
     const name = sammlungen[op];
     if (!board[name]) board[name] = [];
+    if (name==="strokes") setzeLayer(werte,werte.layerParentId);
     if (name==="findings") {
         werte.status = "open";
         if (werte.severity==="pass") werte.status = "passed";
@@ -48,6 +51,7 @@ export function verweiseAufraeumen(board) {
 }
 
 export function pruefeZusaetze(board) {
+    pruefeLayer(board);
     const knoten = new Set(board.nodes.map(box=>box.id));
     const kanten = new Map(board.edges.map(k=>[k.id,k]));
     const ziele = new Set([...knoten,...kanten.keys()]);

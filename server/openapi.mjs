@@ -1,5 +1,5 @@
 "use strict";
-import {schemas,ref,auswahl,liste,objekt,text,id,revision,zahl,bool,punkt,rechteck,pruefstatus} from "./schemata.mjs";
+import {schemas,ref,auswahl,liste,objekt,text,id,revision,zahl,bool,punkt,rechteck,pruefstatus,layerParentId} from "./schemata.mjs";
 import {maxAnfrage,maxBoard} from "../board/grenzen.mjs";
 
 export const einstieg = {
@@ -15,6 +15,7 @@ export const openapi = {
     "x-browser-actions":{
         "Erste Aussage, Form, Freitext":["addNode"],"Kind, neue Lösung":["addChild"],"Nachbar":["addSibling"],
         "Ast löschen":["removeBranch"],"Verknüpfung, bestehende Lösung":["addEdge"],
+        "Layer anlegen":["moveBranchToLayer","addChild","addNode","addStroke"],"Layer auflösen":["dissolveLayer"],
         "Knoten, Pfeil, Farbe, Breite, Kennung, Beschreibung, Tag-Zuordnung":["update"],
         "Reihenfolge":["orderChildren"],"Gruppe":["group","update","ungroup"],"Einzelnes Element löschen":["remove"],
         "Prüfstatus und Hinweis":["setCheck"],"Stichtag und Lagebild":["addAssessment","update"],"Note und Begründung":["setAssessmentEntry"],
@@ -66,8 +67,9 @@ route("get","/api/board","Gespeichertes Laufzeitboard oder bei label eine Treffe
         antworten:{empty:beispiel(leer)}
     });
 route("put","/api/board","Ganzes Board speichern",ref("Board"),{body:{allOf:[ref("BoardFile"),
-    objekt({confirmTagRemovals:liste(objekt({id,usageCount:revision},["id","usageCount"]))})]},
-    description:"Aktuelle revision erforderlich. Für Rückgängig oder Wiederholen vorherigen bzw. folgenden Stand nach Abgleich mit der aktuellen Revision senden. Entfernen verwendeter Tags mit confirmTagRemovals bestätigen. Auch Laufzeitboards sind zulässig; Geometrie wird neu berechnet. Jede Speicherung beendet eine Vorschau."});
+    objekt({confirmTagRemovals:liste(objekt({id,usageCount:revision},["id","usageCount"])),
+        confirmLayerRemovals:liste(objekt({id,memberCount:revision},["id","memberCount"]))})]},
+    description:"Aktuelle revision erforderlich. Für Rückgängig oder Wiederholen den vollständigen Stand nach Abgleich mit der aktuellen Revision senden. Entfernen verwendeter Tags mit confirmTagRemovals bestätigen. Wegfall einer belegten Layer-Wurzel oder aller direkten Mitglieder mit confirmLayerRemovals bestätigen (Anzahl der direkt zugeordneten Knoten und Striche). Auch Laufzeitboards sind zulässig; Geometrie wird neu berechnet. Jede Speicherung beendet eine Vorschau."});
 route("post","/api/reload","Datei neu laden und Vorschau verwerfen",ref("Board"),{body:objekt({})});
 const previewId = {...text,format:"uuid"};
 schemas.Preview = objekt({previewId,baseRevision:revision,board:ref("Board")},["previewId","baseRevision","board"]);
@@ -135,4 +137,5 @@ const seite = objekt({...rechteck.properties,nodeIds:liste(id),notes:liste(text)
 route("post","/api/print-layout","Drucklayout des gespeicherten Boards",objekt({...papier,widthMm:zahl,heightMm:zahl,titelhoehe:zahl,
     scale:zahl,fontPt:zahl,pages:liste(seite),board:ref("Board"),splitGroups:liste(id),oversized:liste(id),
     errors:revision,crossings:revision,issues:liste(ref("Issue"))}),
-    {body:objekt({...papier,mode:{...auswahl("keep","layout"),default:"keep"},multiPage:{...bool,default:false}})});
+    {body:objekt({...papier,layerParentId,mode:{...auswahl("keep","layout"),default:"keep"},multiPage:{...bool,default:false}}),
+        description:"Standard: Übersicht. Für einen inneren Layer dessen layerParentId übergeben. Die Faltung eines Browsers bleibt lokal."});

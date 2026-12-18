@@ -119,7 +119,8 @@ function sende(operations) {
 
 function vorlage() {
     dialog("Vorlage einfügen");
-    for (const {key,name} of vorlagen()) taste(name,()=>sende([{op:"insertTemplate",template:key}]));
+    const {layerParentId} = kontext.lesen();
+    for (const {key,name} of vorlagen()) taste(name,()=>sende([{op:"insertTemplate",template:key,layerParentId}]));
 }
 
 function profilwahl() {

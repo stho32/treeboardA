@@ -12,6 +12,8 @@
   <path id="zeichen-bearbeiten" d="M-7 7l1-4L4-7a2.1 2.1 0 0 1 3 3L-3 6zM2-5l3 3"/>
   <path id="zeichen-kind" d="M-6 0H6M0-6V6"/>
   <path id="zeichen-loeschen" d="M-5-5L5 5M5-5L-5 5"/>
+  <path id="zeichen-layer" d="M-8-4 0-8 8-4 0 0Z M-8 0 0 4 8 0 M-8 4 0 8 8 4"/>
+  <path id="zeichen-verweise" d="M-2 2 7-7 M0-7h7v7 M-3-5h-4V7H5V3"/>
   <g id="zeichen-beschreibung">
    <rect x="-7" y="-7" width="14" height="14" fill="transparent"/>
    <circle r="5.75" fill="currentColor" stroke="white"/>
@@ -35,6 +37,19 @@
  <button type="button" id="zurueck" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12M9 5l-5 5 5 5"/></svg></button>
  <button type="button" id="vor" title="Wiederholen (Strg+Y)" aria-label="Wiederholen" disabled><svg viewBox="0 0 24 24"><path d="M20 10H10a6 6 0 0 0 0 12M15 5l5 5-5 5"/></svg></button>
 </header>
+<div class="leiste" id="layerleiste" role="navigation" aria-label="Layer" hidden>
+ <button type="button" id="layerZurueck" aria-label="Zum vorherigen Layer" title="Zum vorherigen Layer">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+ </button>
+ <div id="layerpfad"></div>
+ <button type="button" id="layerAnfang" hidden>Erstes Kind</button>
+</div>
+<dialog id="layerVerweise" aria-labelledby="verweisTitel">
+ <h2 id="verweisTitel">Verbindungen zu anderen Layern</h2>
+ <p id="verweisQuelle"></p>
+ <div id="verweisListe"></div>
+ <form method="dialog" class="abschluss"><button>Schließen</button></form>
+</dialog>
 <button type="button" class="leiste" id="hauptmenue" popovertarget="api" aria-label="Hauptmenü" title="Hauptmenü">
  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
 </button>
@@ -119,6 +134,13 @@
   <h3 id="gruppeAnsicht">Ansicht</h3>
   <button type="button" data-aktion="klappen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span></span></button>
  </div>
+ <div class="menuegruppe" id="layermenue" role="group" aria-labelledby="gruppeLayer">
+  <h3 id="gruppeLayer">Layer</h3>
+  <button type="button" data-aktion="layerOeffnen"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-layer"/></svg>Layer öffnen</button>
+  <button type="button" data-aktion="layerAnlegen" title="Öffnet den Knoten als Wurzel und nimmt alle eigenen Nachfolger aus diesem Layer mit."><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-layer"/></svg>Layer anlegen</button>
+  <button type="button" data-aktion="layerAufloesen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13V3m-4 4 4-4 4 4M3 13v7h18v-7"/></svg>Layer auflösen</button>
+  <button type="button" data-aktion="layerVerweise" aria-haspopup="dialog" aria-controls="layerVerweise"><svg viewBox="-12 -12 24 24" aria-hidden="true"><use href="#zeichen-verweise"/></svg>Andere Layer anzeigen</button>
+ </div>
  <div class="menuegruppe editgruppe" role="group" aria-labelledby="gruppeEntfernen">
   <h3 id="gruppeEntfernen">Entfernen</h3>
   <button type="button" data-aktion="loeschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Ast löschen <kbd>Entf</kbd></button>
@@ -189,6 +211,7 @@
    <label>Nummer<input id="knotenNummer" type="text" autocapitalize="off" spellcheck="false" aria-describedby="knotenVorschlag"></label>
   </div>
   <div id="knotenVorschlag"></div>
+  <label id="layerwahl" hidden>Layer-Parent<select id="knotenLayer"></select></label>
   <div id="knotenTags">
    <label for="tagHinzufuegen">Tags</label>
    <div class="zuordnung"><div id="zugeordnet"></div><select id="tagHinzufuegen" aria-label="Tag hinzufügen"></select></div>
@@ -345,6 +368,7 @@
  <label id="breite">Max. Textbreite (px)<input id="maxWidth" type="number" min="60" max="2000" step="1"></label>
  <label id="fuellung">Füllung<input id="fill" type="color"></label>
  <label>Kontur<input id="stroke" type="color"></label>
+ <label hidden>Layer-Parent<select id="editorLayer"></select></label>
  <button type="button" id="kennung">Klasse und Nummer</button>
  <button type="button" id="rolle">Pfeilrolle wechseln</button>
  <button type="button" id="rueckweg" hidden>Als Rückkopplung</button>

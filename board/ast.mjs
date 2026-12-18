@@ -4,6 +4,7 @@ import {editKennung} from "./klassen.mjs";
 import {struktur} from "../layout/baum.mjs";
 import {wirkungsnetz} from "../layout/netz.mjs";
 import {istErgaenzung} from "../layout/platz.mjs";
+import {schuetzeLayer,setzeLayer} from "./layer.mjs";
 
 export function eindeutigeEltern(board) {
     if (!istNetz(board)) {
@@ -36,7 +37,7 @@ export function baumnavigation(bild,herkunft=new Map()) {
     }
     wurzeln.sort(reihenfolge);
     const zusatz = bild.nodes.filter(n=>istErgaenzung(n) && !ziele.get(n.id)?.length).map(n=>n.id).sort(linksZuerst);
-    const start = wurzeln[0] || zusatz[0];
+    const start = bild.layerRootId || wurzeln[0] || zusatz[0];
     return {start,gehe};
 
     function gehe(id,taste) {
@@ -104,7 +105,8 @@ export function nachbarAnfuegen(board,id,daten) {
     const neben = board.nodes.find(n=>n.id===id);
     const pfeil = board.edges.find(k=>k.from===id && k.to===elternId && k.role!=="secondary" && k.role!=="feedback");
     if (!pfeil) throw Error("Hauptpfeil zum Elternknoten fehlt.");
-    const operations = kindAnfuegen(board,elternId,{classId:neben.classId || "",...daten});
+    const layerParentId = daten.layerParentId===undefined ? neben.layerParentId ?? null : daten.layerParentId;
+    const operations = kindAnfuegen(board,elternId,{classId:neben.classId || "",...daten,layerParentId});
     // Im Baum bestimmt die Pfeilfolge die Reihenfolge, im Netz die Knotenfolge.
     const [kind,verbindung] = operations;
     kind.afterId = id;
@@ -123,7 +125,7 @@ export function vorgabeKlasse(board,eltern) {
     return "condition";
 }
 
-export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRangeId,number,suffix,description,tagIds}) {
+export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRangeId,number,suffix,description,tagIds,layerParentId}) {
     const eltern = board.nodes.find(n=>n.id===elternId);
     if (!eltern) throw Error("Elternknoten fehlt.");
     if (classId===undefined) classId = vorgabeKlasse(board,eltern);
@@ -131,6 +133,7 @@ export function kindAnfuegen(board,elternId,{id,kantenId,text,classId,numberRang
     if (classId==="solution" && !istErgaenzung(eltern) && !istZielbaum(board)) throw Error("Lösungen nur im Goal Tree anfügen.");
     const kennung = editKennung(board,{classId,numberRangeId,number,suffix},eltern);
     const kind = {op:"addNode",id,text,...kennung};
+    setzeLayer(kind,layerParentId===undefined ? eltern.layerParentId : layerParentId);
     if (description!==undefined) kind.description = description;
     if (tagIds!==undefined) kind.tagIds = tagIds;
     const muster = board.nodes.find(n=>n.classId===classId);
@@ -157,6 +160,10 @@ function erhalteEigeneNote(board,elternId,operations) {
 export function astLoeschen(board,id) {
     const {knoten,elternId} = bestimmeAst(board,id);
     beruecksichtigeBezuege(board,knoten,id);
+    schuetzeLayer(board,knoten);
+    const layer = board.nodes.find(n=>n.id===id)?.layerParentId ?? null;
+    if (board.nodes.some(n=>knoten.has(n.id) && (n.layerParentId ?? null)!==layer))
+        throw Error("Der Ast enthält Knoten in anderen Layern. Bitte zuerst die Layer-Zuordnung prüfen.");
     const betroffeneIds = new Set(knoten);
     for (const k of board.edges) {
         if (knoten.has(k.from) || knoten.has(k.to)) betroffeneIds.add(k.id);
@@ -174,20 +181,38 @@ export function astLoeschen(board,id) {
     return {operations,elternId:elternId || bezug?.to};
 }
 
-function bestimmeAst(board,id) {
+export function astInLayer(board,id) {
+    const mitglieder = layerKandidaten(board,id);
+    if (!mitglieder.length) throw Error("Der Ast hat in diesem Layer keine eigenen Nachfolger.");
+    for (const n of mitglieder) setzeLayer(n,id);
+}
+
+export function layerKandidaten(board,id) {
+    const wurzel = board.nodes.find(n=>n.id===id);
+    if (!wurzel) throw Error("Knoten fehlt.");
+    // Ein bereits eingebetteter Layer wandert mit seiner Wurzel mit.
+    const lokal = new Set(board.nodes.filter(n=>(n.layerParentId ?? null)===(wurzel.layerParentId ?? null)).map(n=>n.id));
+    const {knoten} = bestimmeAst(board,id,lokal);
+    // Die Wurzel gehört für diese Prüfung zum Ast: So folgen auch ausschließlich
+    // hier verwendete Lösungen, während geteilte Lösungen erreichbar bleiben.
+    beruecksichtigeBezuege(board,knoten,id);
+    return board.nodes.filter(n=>n.id!==id && lokal.has(n.id) && knoten.has(n.id));
+}
+
+function bestimmeAst(board,id,lokal) {
     const knoten = new Set([id]);
     if (istNetz(board)) {
         const {kinder,ziele} = wirkungsnetz(board);
         for (const ziel of knoten) {
             for (const kind of kinder.get(ziel)) {
-                if (ziele.get(kind).every(z=>knoten.has(z))) knoten.add(kind);
+                if ((!lokal || lokal.has(kind)) && ziele.get(kind).every(z=>knoten.has(z))) knoten.add(kind);
             }
         }
         return {knoten,elternId:ziele.get(id)[0]};
     }
     const {eltern,kinder} = struktur(board);
     for (const ziel of knoten) {
-        for (const kind of kinder.get(ziel)) knoten.add(kind);
+        for (const kind of kinder.get(ziel)) if (!lokal || lokal.has(kind)) knoten.add(kind);
     }
     return {knoten,elternId:eltern.get(id)};
 }

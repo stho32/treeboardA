@@ -2,7 +2,7 @@
 import {schneidetBox,schnittpunkt} from "./review.mjs";
 import {marken,pfeiltext} from "./marken.mjs";
 import {strichgrenzen} from "../board/zusaetze.mjs";
-import {struktur,mitErgaenzungen} from "./baum.mjs";
+import {struktur,mitErgaenzungen,eigenerErgaenzungsbereich} from "./baum.mjs";
 import {istErgaenzung} from "./platz.mjs";
 import {einzug} from "./text.mjs";
 import {istNetz} from "../board/profile.mjs";
@@ -18,14 +18,14 @@ function faelltAbschnitt(punkte) {
 }
 
 export function aufwaertslayout(original) {
-    if (original.nodes.some(istErgaenzung)) return mitErgaenzungen(original,aufwaertslayout);
+    if (eigenerErgaenzungsbereich(original)) return mitErgaenzungen(original,aufwaertslayout);
     const board = structuredClone(original);
     board.upwardSecondary = true;
     const {kinder,neben} = struktur(board);
     for (const k of neben) kinder.get(k.to).push(k.from);
     const gruppiert = new Set((board.groups || []).flatMap(g=>g.nodeIds));
     let bild = mitWegen(board);
-    for (const originalkante of board.edges.filter(k=>k.role==="secondary" && !k.via?.length)) {
+    for (const originalkante of board.edges.filter(k=>k.role==="secondary" && k.from!==board.layerRootId && !k.via?.length)) {
         const kante = bild.edges.find(k=>k.id===originalkante.id);
         if (!ruecklauf(kante)) continue;
         // Auch die Quellen einmündender Querverbindungen müssen unter ihrem Ziel bleiben.
@@ -79,7 +79,7 @@ export function mitWegen(board) {
     const sortiert = board.edges.slice().sort((a,b)=>Number(a.role==="secondary")-Number(b.role==="secondary"));
     const boxen = new Map(board.nodes.map(box=>[box.id,box]));
     const logik = new Set((board.logicGroups || []).flatMap(gruppe=>gruppe.edgeIds));
-    const zielbaum = !istNetz(board) && board.nodes.some(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL");
+    const zielbaum = !istNetz(board) && (!!board.layerRootId || board.nodes.some(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL"));
     let rueckwege = new Set();
     if (istNetz(board)) rueckwege = wirkungsnetz(board).rueckwege;
     const staffelziele = new Set(sortiert.filter(k=>k.role!=="secondary" && boxen.get(k.from)?.astabstand).map(k=>k.to));

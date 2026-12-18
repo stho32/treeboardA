@@ -127,6 +127,7 @@ body:not(.betrachter) #verbindung,body.editieren #verbindung{top:auto;bottom:80p
 #zeichnung [data-ebene][role=button]:is(:focus,:hover) rect{stroke:#19213e;stroke-width:2}
 #weiter{color:#5141c7;font-weight:600}
 body.betrachter #hinweis{bottom:18px;max-width:52vw}
+body #hinweis.fehler{display:block;color:#a7293d;background:#fff3f4;max-width:90vw;overflow-wrap:anywhere}
 body.betrachter:has(#auswahlzahl:not([hidden])) #hinweis{bottom:68px}
 @media(max-width:850px){
  body.betrachter #hinweis{display:none}
@@ -159,6 +160,37 @@ body:not(.editieren) #editTitel,body.editieren #name,body:not(.betrachter) #leer
 body.editieren header div{max-width:none}
 @media(max-width:380px){body.editieren header .logo{display:none}}
 #editTitel{color:#5141c7}
+#layerleiste{top:18px;left:18px;max-width:calc(100vw - 98px);padding:4px;gap:2px}
+body.editieren #layerleiste{left:320px;max-width:calc(100vw - 400px)}
+body:not(.betrachter) #layerleiste,body.betrachter:has(:is(#lagetitel,#prueftitel):not([hidden])) #layerleiste{top:78px}
+body:not(.betrachter) #layerleiste{max-width:calc(100vw - 288px)}
+body:has(#druck:not([hidden])) #layerleiste{display:none}
+#layerZurueck,#layerpfad button{color:#5141c7}
+#layerpfad{display:flex;align-items:center;overflow-x:auto;scrollbar-width:thin}
+#layerpfad>*{display:block;max-width:clamp(110px,21vw,290px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;padding:7px 10px}
+#layerpfad [aria-current]{background:#f0eefe;border-radius:8px;font-weight:600}
+#layerpfad i{color:#778099;font:18px/1 system-ui;padding:0 2px}
+#layerAnfang{flex:none;padding-inline:12px;background:#5141c7;color:white}
+#layerwahl{display:grid;grid-template-columns:1fr;gap:4px;margin-top:12px}
+#knotenLayer{width:100%;min-width:0;height:38px;outline-color:#5545c9}
+#editorLayer{width:110px;min-width:0;height:30px;padding:3px 6px;font:inherit;color:inherit;text-overflow:ellipsis}
+#verweisListe{display:grid;gap:6px}
+#verweisListe button{height:auto;justify-items:start;text-align:left;background:#f3f2ff;color:#4332ac;padding:10px 14px}
+#verweisListe button:hover{background:#e5e1ff}
+#verweisListe small{font-size:12px;white-space:normal}
+#layerVerweise{overflow-wrap:anywhere}
+#zeichnung [data-layer]{cursor:pointer;color:#5141c7;outline:none}
+#zeichnung [data-layer=verweise]{color:#106b76}
+#zeichnung [data-layer] rect{fill:currentColor;stroke:white;stroke-width:1.5}
+#zeichnung [data-layer] use{fill:none;stroke:white;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#zeichnung [data-layer]:is(:focus,:hover) rect{stroke:#162039;stroke-width:2}
+@media(max-width:980px){
+ body:not(.betrachter) #layerleiste{top:148px;max-width:calc(100vw - 36px)}
+ body:not(.betrachter):has(aside:not([hidden])) #layerleiste{max-width:max(90px,100vw - 278px)}
+}
+@media(max-width:760px){
+ body.editieren #layerleiste{left:18px;top:78px;max-width:calc(100vw - 36px)}
+}
 #zeichnung [data-aktion]{cursor:pointer;color:#5141c7;outline:none}
 #zeichnung [data-aktion=loeschen],#knotenmenue [data-aktion=loeschen],#knotenFehler{color:#b03141}
 #zeichnung [data-aktion] circle{fill:white;stroke:currentColor;stroke-width:1.5}
@@ -208,6 +240,7 @@ body.editieren header div{max-width:none}
 #zeichnung [data-kante]:is(.vorgaenger,.nachfolger) .spitze{stroke-width:3}
 @media(max-width:600px){
  #lagetitel,#prueftitel{top:64px;padding:6px 12px;font-size:16px}
+ body.betrachter:has(:is(#lagetitel,#prueftitel):not([hidden])) #layerleiste{top:12px}
  body.betrachter:has(#auswahlzahl:not([hidden])) #uebersicht{bottom:68px}
 }
 body.lesen #zeichnung [data-id]{cursor:grab}

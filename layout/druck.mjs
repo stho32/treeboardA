@@ -27,7 +27,7 @@ export function drucklayout(board,{format="A4",orientation="auto",margin=10,mode
     return alternativen[0];
 }
 
-function druckvarianten(board,mode) {
+function druckvarianten({seitenraender,...board},mode) {
     const {markierungen,lagetitel,faltbar,eingeklappt} = board;
     const gruende = new Map();
     if (markierungen?.size || lagetitel) {
@@ -38,7 +38,7 @@ function druckvarianten(board,mode) {
         {...board,columns:false,compactWidth:undefined},
         {...board,columns:false,compactWidth:board.compactWidth || 1200}
     ];
-    return vorgaben.map(daten=>({...autoLayout(daten,gruende),markierungen,lagetitel,faltbar,eingeklappt}));
+    return vorgaben.map(daten=>({...autoLayout(daten,gruende,mode==="keep"?seitenraender:undefined),markierungen,lagetitel,faltbar,eingeklappt}));
 }
 
 function druckboxen(board) {

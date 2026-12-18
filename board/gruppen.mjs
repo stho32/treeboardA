@@ -1,5 +1,6 @@
 "use strict";
 import {verweiseAufraeumen} from "./zusaetze.mjs";
+import {schuetzeLayer} from "../board/layer.mjs";
 
 export function entferne(board,id) {
     if (board.strokes.some(s=>s.id===id)) {
@@ -7,6 +8,7 @@ export function entferne(board,id) {
         return;
     }
     if (![...board.nodes,...board.edges].some(teil=>teil.id===id)) throw Error("Knoten oder Kante fehlt.");
+    schuetzeLayer(board,new Set([id]));
     board.nodes = board.nodes.filter(box=>box.id!==id);
     if (board.checks) board.checks = board.checks.filter(e=>e.targetId!==id);
     board.edges = board.edges.filter(kante=>![kante.id,kante.from,kante.to].includes(id));

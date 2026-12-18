@@ -50,6 +50,8 @@ Beispiel für die Vorschau auf einem leeren Board:
 | Erste Aussage, Form, Freitext | `addNode` mit eigener `id`, optional Klasse, Form und Gestaltung |
 | Kind oder neue Lösung | `addChild` mit `parentId`, neuer Knoten-ID `id`, neuer Pfeil-ID `edgeId` und `text`. Für eine Lösung `classId:"solution"` setzen. |
 | Nachbar | `addSibling` mit `siblingId` statt `parentId`. Direkt hinter dem genannten Knoten; ein eindeutiger Elternknoten ist erforderlich. |
+| Layer anlegen | Bei vorhandenen Nachfolgern `moveBranchToLayer` mit der `id` der Wurzel. Bei einem Blatt den ersten Inhalt mit `layerParentId` anlegen. |
+| Knoten zuordnen, Layer auflösen | `addChild`, `addNode` oder `update` mit `layerParentId`; zum Auflösen `dissolveLayer` mit der `id` der Wurzel |
 | Ast löschen | `removeBranch` mit `id`. Erfasst gefaltete Nachfolger, bereinigt Verweise und erhält geteilte Ursachen und anderweitig benötigte Ergänzungen. |
 | Knoten bearbeiten, Breite, Farbe, Kennung | `update` mit `id` und geänderten Feldern |
 | Verbindung, bestehende Lösung | `addEdge` mit `from` und `to`, bei zusätzlichem Lösungsbezug `role:"reference"` |
@@ -67,6 +69,38 @@ Beispiel für die Vorschau auf einem leeren Board:
 | Rückgängig, Wiederholen | Vorherigen bzw. folgenden Stand mit aktueller `revision` per `PUT /api/board` speichern; zuvor fremde Änderungen prüfen. |
 
 `addChild` und `addSibling` wählen Klasse, Form, Nummer und Verbindung nach den Regeln des Knotendialogs. Optional `classId`, `numberRangeId`, `number` und `suffix` angeben. Ohne Nummer gilt Automatik. Die eigene Note des bisherigen Blatts bleibt erhalten. Zoom, Fokus, Faltung und aktive Filter sind lokale Ansichtsoptionen.
+
+## Layer
+
+`nodes[].layerParentId` ist die ID eines Knotens in derselben Datei. Ohne Zuordnung gehört der Knoten zur Übersicht. Der Layer `X` zeigt genau die Wurzel `id === X` und die Mitglieder mit `layerParentId === X`, vor der lokalen Faltung. Die Wurzel behält ihre eigene Zuordnung zum äußeren Layer. Mit dem ersten Mitglied entsteht ein Layer. Fehlende Ziele, Selbstverweise und Kreise ergeben HTTP 400.
+
+Beispiel für `POST /api/changes` auf einem leeren Board:
+
+```json
+{
+  "baseRevision": 0,
+  "operations": [
+    {"op":"setTreeType","treeType":"goalTree"},
+    {"op":"addNode","id":"ziel","classId":"goal","text":"Pünktlich liefern"},
+    {"op":"addChild","id":"lieferung","parentId":"ziel","edgeId":"lz","text":"Lieferfähigkeit"},
+    {"op":"addChild","id":"transport","parentId":"lieferung","layerParentId":"lieferung","edgeId":"tl","text":"Transport"},
+    {"op":"addChild","id":"spedition","parentId":"transport","edgeId":"st","text":"Spedition"},
+    {"op":"addChild","id":"bestand","parentId":"lieferung","layerParentId":"lieferung","edgeId":"bl","text":"Bestand"},
+    {"op":"addChild","id":"menge","parentId":"bestand","layerParentId":"bestand","edgeId":"mb","text":"Verfügbare Menge"}
+  ]
+}
+```
+
+`parentId` bestimmt das Ziel des fachlichen Pfeils. `layerParentId` bestimmt die Ansicht. Im Beispiel erbt `spedition` den Layer `lieferung` von `transport`. `bestand` gehört zum Layer `lieferung` und ist zugleich Wurzel des Layers für `menge`.
+
+- `addChild` übernimmt ohne Angabe den Layer seines Elternknotens, `addSibling` den des Geschwisters. Beim ersten Kind **innerhalb** einer Layer-Wurzel deren ID als `parentId` und `layerParentId` senden. `addNode`, `insertTemplate` und `addStroke` verwenden ohne Angabe die Übersicht.
+- `{"op":"update","id":"spedition","layerParentId":"bestand"}` ändert allein die Zugehörigkeit. `null` legt den Knoten zurück in die Übersicht. Ohne das Feld bleibt die Zuordnung erhalten. Linien und Stiftstriche verwenden `strokes[].layerParentId`.
+- `{"op":"moveBranchToLayer","id":"transport"}` verschiebt alle eigenen Nachfolger aus demselben Layer einschließlich eingeklappter Äste in den Layer von `transport`. Eingebettete Layer behalten ihre Zuordnungen. Ohne eigene Nachfolger öffnet **Layer anlegen** im Browser zunächst nur die Wurzel und sendet keine Änderung.
+- `{"op":"dissolveLayer","id":"bestand"}` setzt alle direkten Mitglieder einschließlich Stiftstrichen in den äußeren Layer. Die Wurzel bleibt erhalten.
+- `remove` und `removeBranch` schützen belegte Layer-Wurzeln. `removeBranch` bricht auch ab, wenn der Ast Knoten eines anderen Layers löschen würde. Zum Entfernen einer belegten Wurzel zuerst den Layer auflösen.
+- Fehlt beim vollständigen `PUT /api/board` eine bisher belegte Wurzel oder fehlen alle ihre bisherigen direkten Mitglieder, ist eine Bestätigung erforderlich. Beispiel für das Zurücknehmen der letzten beiden Knoten im Beispiel oben: `"confirmLayerRemovals":[{"id":"bestand","memberCount":1}]`. Die Anzahl zählt direkte Knoten und Stiftstriche der aktuellen Revision. Die Bestätigung wird nicht gespeichert. Beim reinen Auflösen bleiben alle Mitglieder in der Datei, dadurch entfällt die Bestätigung.
+- `GET /api/board`, `/api/nodes`, Vorschau, Speicherung und Ereignisstrom arbeiten mit allen Layern. Die Grenzen für Knoten, Kanten und Größe gelten pro Datei. Nur die vollständigen Board-Daten an `PUT /api/board` senden. Der aktive Layer gehört zum jeweiligen Browser-Tab.
+- `POST /api/print-layout` erhält optional `layerParentId`, etwa `{"layerParentId":"lieferung","mode":"keep"}`. Ohne Angabe oder mit `null` wird die Übersicht gedruckt. Der Browser berücksichtigt zusätzlich die lokale Faltung. Pfeile zwischen Layern bleiben in der Datei; in einer Zeichnung erscheinen nur Pfeile mit zwei sichtbaren Endpunkten.
 
 ## LAN-Freigabe
 

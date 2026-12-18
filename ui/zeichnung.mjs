@@ -1,5 +1,6 @@
 "use strict";
 import {mitWegen,kurve} from "./wege.mjs";
+import {eigenerErgaenzungsbereich} from "./baum.mjs";
 import {pruefe} from "./review.mjs";
 import {istZielknoten} from "./board/profile.mjs";
 import {eindeutigeEltern} from "./board/ast.mjs";
@@ -9,7 +10,7 @@ import {masse} from "./schrift.mjs";
 import {gruppenrahmen,istErgaenzung} from "./platz.mjs";
 let zeichnungDomElement;
 
-export function zeichne(board,auswahl,zielDomElement=document.querySelector("#zeichnung"),treffer) {
+export function zeichne(board,auswahl,zielDomElement=document.querySelector("#zeichnung"),treffer,layer) {
     zeichnungDomElement = zielDomElement;
     zeichnungDomElement.setAttribute("font-size",masse.groesse);
     let bild = board;
@@ -34,12 +35,13 @@ export function zeichne(board,auswahl,zielDomElement=document.querySelector("#ze
             if (geschlossen) zeichneFaltzeichen(knotenDomElement,box,editieren);
         }
         if (editieren || (board.bewerten && zielDomElement.id==="zeichnung"))
-            aktiviereBox(knotenDomElement,box,editieren,eltern,board.bewerten);
+            aktiviereBox(knotenDomElement,box,editieren,eltern,board.bewerten,layer);
     }
     for (const strich of board.strokes) zeichneStrich(strich,auswahl);
     for (const marke of marks) zeichneMarke(marke);
     if (board.markierungen?.size) zeichneEbenen(board);
-    if (editieren) for (const box of board.nodes) zeichneKnotenaktionen(box);
+    if (editieren) for (const box of board.nodes) zeichneKnotenaktionen(box,layer);
+    if (layer) for (const box of board.nodes) zeichneLayerzeichen(box,layer,auswahl);
     if (treffer) {
         const knoten = new Set(board.nodes.map(n=>n.id));
         for (const teil of zeichnungDomElement.querySelectorAll("[data-knoten],[data-ziel]")) {
@@ -64,14 +66,15 @@ function zeichneBeschreibungssymbol(knotenDomElement,box) {
         "aria-label":"Beschreibung vorhanden"},knotenDomElement);
 }
 
-function aktiviereBox(knotenDomElement,box,editieren,eltern,modus) {
+function aktiviereBox(knotenDomElement,box,editieren,eltern,modus,layer) {
     knotenDomElement.setAttribute("role","button");
     knotenDomElement.setAttribute("tabindex","0");
     let aktion = "Note und Begründung bearbeiten";
     if (editieren) {
         aktion = "Auswählen";
         let tasten = "E Delete C";
-        if (eltern.has(box.id)) tasten += " N";
+        if (layer?.id===box.id || layer?.eltern.has(box.id)) tasten = "E C";
+        if (layer?.id!==box.id && eltern.has(box.id)) tasten += " N";
         knotenDomElement.setAttribute("aria-keyshortcuts",tasten);
     } else if (modus==="pruefmodus") {
         aktion = "Prüfstatus und Hinweis bearbeiten";
@@ -80,11 +83,29 @@ function aktiviereBox(knotenDomElement,box,editieren,eltern,modus) {
     knotenDomElement.setAttribute("aria-label",`${box.label || box.text}: ${aktion}`);
 }
 
-function zeichneKnotenaktionen(box) {
+function zeichneKnotenaktionen(box,layer) {
     const {id,x,y,width,height} = box;
     zeichneAktion(id,"bearbeiten","Bearbeiten (E)",x+11,y-8);
-    zeichneAktion(id,"loeschen","Ast löschen (Entf)",x+width-11,y-8);
+    if (layer?.id!==id && !layer?.eltern.has(id)) zeichneAktion(id,"loeschen","Ast löschen (Entf)",x+width-11,y-8);
     zeichneAktion(id,"kind","Kind hinzufügen (C)",x+width/2,y+height+6);
+}
+
+function zeichneLayerzeichen(box,layer,auswahl) {
+    const {id,x,y,width,height} = box;
+    const name = box.label || box.text || id;
+    if (layer.id!==id && layer.eltern.has(id))
+        zeichen("oeffnen","layer",`Layer öffnen: ${name}`,x,y+height/2);
+    const verweise = layer.verweise.get(id);
+    if (verweise) zeichen("verweise","verweise",`Verbindungen zu anderen Layern: ${name} (${verweise.length})`,
+        x+width,auswahl===id?y:y+height/2);
+
+    function zeichen(aktion,symbol,titel,cx,cy) {
+        const taste = svg("g",{"data-layer":aktion,"data-ziel":id,role:"button",tabindex:0,
+            "aria-label":titel,transform:`translate(${cx} ${cy})`},zeichnungDomElement);
+        svg("title",{},taste).textContent = titel;
+        svg("rect",{x:-11,y:-11,width:22,height:22,rx:6},taste);
+        svg("use",{href:`#zeichen-${symbol}`},taste);
+    }
 }
 
 function zeichneAktion(id,aktion,titel,x,y) {
@@ -102,8 +123,9 @@ function zeichneBereiche(board) {
         svg("rect",{x,y,width,height,rx:14,fill:"none",stroke:"#687893","stroke-width":1.6,"stroke-dasharray":"7 5"},gruppeDomElement);
         svg("text",{x:x+width/2,y:labelY,"font-size":15,"font-weight":600},gruppeDomElement).textContent = label;
     }
+    if (!eigenerErgaenzungsbereich(board)) return;
     const zusatz = board.nodes.filter(istErgaenzung);
-    if (!zusatz.length || zusatz.length===board.nodes.length) return;
+    if (zusatz.length===board.nodes.length) return;
     const ids = new Set(zusatz.map(n=>n.id));
     const oben = board.nodes.filter(n=>!ids.has(n.id));
     const unten = zusatz.slice();

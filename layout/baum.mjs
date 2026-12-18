@@ -52,6 +52,13 @@ export function ordneBezuegeZu(board) {
     }
 }
 
+export function eigenerErgaenzungsbereich(board) {
+    // Im eigenen Layer ist die Lösung selbst die Wurzel, auch über freien Formen.
+    if (board.layerRootId && !istNetz(board) && board.nodes.some(n=>n.id===board.layerRootId && istErgaenzung(n)))
+        return false;
+    return board.nodes.some(istErgaenzung);
+}
+
 // Erst das Hauptdiagramm setzen. Bezüge sind weder Eltern noch Höhenvorgaben.
 export function mitErgaenzungen(original,layout) {
     const nodes = original.nodes.filter(n=>!istErgaenzung(n));
@@ -162,7 +169,8 @@ export function struktur(board) {
     const neben = [];
     const sortiert = board.edges.slice().sort((a,b)=>Number(b.role==="primary")-Number(a.role==="primary"));
     for (const k of sortiert) {
-        if (k.role==="reference") continue;
+        // Auch bei einer abweichenden fachlichen Zuordnung bleibt die Layer-Wurzel oben.
+        if (k.role==="reference" || k.from===board.layerRootId) continue;
         if (k.role==="secondary" || eltern.has(k.from) || zyklus(k,eltern)) {
             neben.push(k);
             continue;
@@ -172,6 +180,21 @@ export function struktur(board) {
     }
     const wurzeln = board.nodes.filter(box=>!istErgaenzung(box) && !eltern.has(box.id)).map(box=>box.id);
     return {eltern,kinder,wurzeln,neben};
+}
+
+// Auch eine freie Form oder ein Ast mit Elternpfeil nach außen steht unter der
+// Layer-Wurzel. Diese Anordnung erzeugt weder fachliche Pfeile noch Löschbezüge.
+function anordnungsbaum(board) {
+    const baum = struktur(board);
+    const id = board.layerRootId;
+    if (!id || !baum.kinder.has(id)) return baum;
+    for (const box of board.nodes) {
+        if (box.id===id || baum.eltern.has(box.id)) continue;
+        baum.kinder.get(id).push(box.id);
+        baum.eltern.set(box.id,id);
+    }
+    baum.wurzeln = [id];
+    return baum;
 }
 
 function zyklus(k,eltern) {
@@ -200,13 +223,13 @@ export function vorschlagGruppen(board) {
 // Die Leserichtung bleibt auch dann erhalten, wenn der Baum breiter als das Fenster ist.
 export function lesebaum(original,breite) {
     if (istNetz(original)) return anordnen(original);
-    if (original.nodes.some(istErgaenzung)) return mitErgaenzungen(original,teil=>lesebaum(teil,breite));
+    if (eigenerErgaenzungsbereich(original)) return mitErgaenzungen(original,teil=>lesebaum(teil,breite));
     const reihen = anordnen(original);
     if (!reihen.nodes.length) return reihen;
     const rechts = Math.max(...reihen.nodes.map(box=>box.x+box.width));
     const links = Math.min(...reihen.nodes.map(box=>box.x));
     if ((rechts-links)*.875<=breite || original.groups.length || original.strokes.length) return reihen;
-    const baum = struktur(original);
+    const baum = anordnungsbaum(original);
     if (baum.wurzeln.length!==1) return reihen;
     const wurzel = baum.wurzeln[0];
     if (!baum.kinder.get(wurzel).length) return reihen;
@@ -402,7 +425,7 @@ function baumreihen({wurzeln,kinder},boxen) {
 }
 
 export function anordnen(original,{columns=false}={}) {
-    if (original.nodes.some(istErgaenzung)) return mitErgaenzungen(original,teil=>anordnen(teil,{columns}));
+    if (eigenerErgaenzungsbereich(original)) return mitErgaenzungen(original,teil=>anordnen(teil,{columns}));
     const board = structuredClone(original);
     for (const box of board.nodes) delete box.astabstand;
     if (istNetz(board)) {
@@ -412,7 +435,7 @@ export function anordnen(original,{columns=false}={}) {
     }
     board.columns = columns;
     if (board.align===undefined) board.align = false;
-    const baum = struktur(board);
+    const baum = anordnungsbaum(board);
     for (const kante of baum.neben) {
         if (!kante.role) kante.role = "secondary";
     }
@@ -452,7 +475,7 @@ export function anordnen(original,{columns=false}={}) {
         positionen.get(id)[achse.quer] += weg;
         for (const kind of baum.kinder.get(id)) verschiebeAst(kind,weg);
     }
-    const zielbaum = !columns && board.nodes.some(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL");
+    const zielbaum = !columns && (!!board.layerRootId || board.nodes.some(box=>box.classId==="goal" || box.role==="goal" || box.id==="GOAL"));
     if (zielbaum) {
         const stege = reihen.map(reihe=>{
             if (reihe.some(box=>logikZiele.has(box.id))) return Math.max(86,masse.step);

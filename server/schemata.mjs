@@ -23,8 +23,9 @@ const compactWidth = {...zahl,minimum:320,maximum:4000};
 const nummer = {classId:id,numberRangeId:id,number:revision,suffix:{...text,pattern:"^[a-z]?$"}};
 const eingabe = {...nummer,number:{oneOf:[revision,{const:"auto"}],description:"Ohne Angabe automatisch, bei update bleibt die Nummer erhalten. Suffix nur bei manueller Nummer."}};
 const beschreibung = {...text,description:"Markdown-Quelltext; leerer String löscht den Inhalt."};
+export const layerParentId = {anyOf:[id,{type:"null"}],description:"ID der Layer-Wurzel. null für die Übersicht. Unabhängig vom fachlichen Elternpfeil."};
 const tag = {name:id,description:beschreibung};
-const metadata = {description:beschreibung,tagIds:liste(id,{uniqueItems:true,description:"Verweise auf tags; [] leert die Zuordnung."})};
+const metadata = {layerParentId,description:beschreibung,tagIds:liste(id,{uniqueItems:true,description:"Verweise auf tags; [] leert die Zuordnung."})};
 const knoten = {shape:auswahl(...formen),text,fill:farbe,stroke:farbe,maxWidth:{...zahl,minimum:60,maximum:2000},role:text,color:farbe,...metadata};
 const kante = {from:id,to:id,type:auswahl("arrow","line","conflict"),text,stroke:farbe,role:auswahl("primary","secondary","reference","feedback")};
 const klasse = {name:id,color:{...farbe,default:"#d6dfff"},numberRangeId:id,symbol:{...text,default:""},showHeader:{...bool,default:true}};
@@ -37,7 +38,7 @@ const extras = {
     Annotation:["annotations",{targetId:id,type:auswahl("text","traffic","symbol"),anchor:auswahl("","left","right","top","bottom"),
         position:{...zahl,minimum:0,maximum:1,default:0.5},dx:zahl,dy:zahl,footnoteId:text,text,value:auswahl("check","question","warning","red","yellow","green")},["targetId"]],
     Footnote:["footnotes",{text:id},["text"]],
-    Stroke:["strokes",{points:liste(punkt,{minItems:2}),stroke:farbe},["points","stroke"]],
+    Stroke:["strokes",{points:liste(punkt,{minItems:2}),stroke:farbe,layerParentId},["points","stroke"]],
     LogicGroup:["logicGroups",{operator:auswahl("and","or"),edgeIds:liste(id,{minItems:2,uniqueItems:true})},["operator","edgeIds"]],
     TensionGroup:["tensionGroups",{strength:auswahl("weak","medium","strong"),nodeIds:liste(id,{minItems:1}),edgeIds:liste(id)},["strength","nodeIds"]],
     Assessment:["assessments",{date:datum,subject:text,scale:{const:"schulnoten"},note:text,entries:liste(ref("AssessmentEntry"))},["date","scale","entries"]],
@@ -56,8 +57,10 @@ const pflicht = ["version","revision","nodes","edges","groups","strokes"];
 const operationen = {
     addTag:[{id,...tag},["id","name"],"Name muss nach Trimmen, Unicode-Normalisierung und Kleinschreibung eindeutig sein."],
     removeTag:[{id,confirmUsage:revision},["id"],"Bei Verwendung confirmUsage mit usageCount aus /api/tags und dessen revision als baseRevision senden. Entfernt alle Zuordnungen."],
-    addChild:[{id,parentId:id,edgeId:id,text:id,...nummer,...metadata},["id","parentId","edgeId","text"],"Neuer Knoten id unter parentId, neuer Pfeil edgeId. Klasse und Nummer automatisch oder explizit. Für eine neue Lösung classId solution."],
-    addSibling:[{id,siblingId:id,edgeId:id,text:id,...nummer,...metadata},["id","siblingId","edgeId","text"],"Direkt hinter siblingId einfügen. Eindeutiger Elternknoten erforderlich."],
+    addChild:[{id,parentId:id,edgeId:id,text:id,...nummer,...metadata},["id","parentId","edgeId","text"],"Neuer Knoten unter parentId. Ohne layerParentId im selben Layer wie der Elternknoten. Für dessen inneren Layer layerParentId gleich parentId setzen. Für eine neue Lösung classId solution."],
+    addSibling:[{id,siblingId:id,edgeId:id,text:id,...nummer,...metadata},["id","siblingId","edgeId","text"],"Direkt hinter siblingId einfügen. Eindeutiger Elternknoten erforderlich. Standard: Layer des Geschwisters."],
+    moveBranchToLayer:[{id},["id"],"Eigene Nachfolger im selben Layer in den Layer von id verschieben. Verschachtelte Layer bleiben erhalten."],
+    dissolveLayer:[{id},["id"],"Direkte Mitglieder des Layers von id in den äußeren Layer verschieben. Löscht keine Inhalte."],
     removeBranch:[{id},["id"],"Ast samt abhängigen Verweisen löschen. Geteilte Ursachen und weiterhin benötigte Ergänzungen bleiben."],
     setAssessmentEntry:[{targetId:id,value:eintrag.value,note:text},["targetId","value"],"Goal Tree mit Lagebild. null setzt die Note zurück, fehlende note erhält die Begründung. checked wird der Stichtag."],
     addNode:[{id,...knoten,...eingabe,afterId:id,x:zahl,y:zahl,fixed:bool,shape:{...knoten.shape,default:"rect"},
@@ -72,7 +75,7 @@ const operationen = {
     setCheck:[kontrolle,["targetId","status"],"Ohne note bleibt der Prüfhinweis erhalten."],
     reviewFinding:[{id,...entscheidung},["id","status"]],
     setTreeType:[{treeType:baumtyp},["treeType"]],
-    insertTemplate:[{id,template:baumtyp,texts:objekt({},[],text)},["template"],"id ist das optionale Präfix. texts nach Rolle aus /api/templates."],
+    insertTemplate:[{id,template:baumtyp,texts:objekt({},[],text),layerParentId},["template"],"id ist das optionale Präfix. texts nach Rolle aus /api/templates."],
     setClass:[{id,...klasse},["id"],"Neue Klasse braucht name und numberRangeId. Standardfarbe #d6dfff, leeres Symbol, showHeader true."],
     setNumberRange:[{id,...kreis},["id"],"Neuer Kreis braucht prefix. Standardseparator: Leerzeichen."],
     setSpacing:[{...abstaende.properties,x:abstaende,y:abstaende,levelGap,align:bool},[]],

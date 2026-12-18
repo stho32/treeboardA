@@ -16,6 +16,7 @@ import {einstieg,openapi} from "./openapi.mjs";
 import {maxAnfrage} from "../board/grenzen.mjs";
 import {tagTreffer,verwendung} from "../board/tags.mjs";
 import {findeKnoten} from "../board/klassen.mjs";
+import {layerAnsicht} from "../board/dokument.mjs";
 
 const projekt = new URL("../",import.meta.url);
 
@@ -53,7 +54,10 @@ export const routen = {
     "POST /api/review":(_,daten)=>bericht(daten),
     "POST /api/changes":({datei},daten)=>datei.aendern(daten),
     "POST /api/reload":({datei})=>datei.neuLaden(),
-    "POST /api/print-layout":({datei},daten)=>drucklayout(datei.lesen(),daten),
+    "POST /api/print-layout":({datei},daten)=>{
+        const {teil,raender} = layerAnsicht(datei.lesen(),daten.layerParentId);
+        return drucklayout({...teil,seitenraender:raender},daten);
+    },
     "PUT /api/lan":async ({lan,antwort},daten)=>{
         if (daten?.address===null) lan.beende(antwort);
         else await lan.starte(daten?.address);
@@ -155,6 +159,7 @@ function liefere(url,antwort) {
         ["/favicon.ico",["ui/favicon.svg","image/svg+xml"]],
         ["/board.mjs",["ui/board.mjs","text/javascript"]],
         ["/edit.mjs",["ui/edit.mjs","text/javascript"]],
+        ["/layer.mjs",["ui/layer.mjs","text/javascript"]],
         ["/markdown.mjs",["ui/markdown.mjs","text/javascript"]],
         ["/tags.mjs",["ui/tags.mjs","text/javascript"]],
         ["/vorschau.mjs",["ui/vorschau.mjs","text/javascript"]],
@@ -178,7 +183,7 @@ function liefere(url,antwort) {
         ["/review.mjs",["layout/review.mjs","text/javascript"]],
         ["/wege.mjs",["layout/wege.mjs","text/javascript"]]
     ]);
-    for (const name of ["board/ast","board/dokument","board/grenzen","board/tags","board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
+    for (const name of ["board/ast","board/dokument","board/grenzen","board/layer","board/tags","board/profile","layout/netz","board/vorlagen","board/klassen","board/operationen","board/gruppen","board/zusaetze","board/ebenen",
         "layout/baum","layout/platz","layout/review","layout/marken","layout/text","layout/wege","layout/druck"])
         dateien.set(`/${name}.mjs`,[`${name}.mjs`,"text/javascript"]);
     if (!dateien.has(url)) return sende(antwort,404,{error:"Nicht gefunden."});

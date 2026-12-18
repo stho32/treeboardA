@@ -7,6 +7,7 @@ import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {softwarequalitaet} from "./softwarequalitaet.mjs";
+import {pruefeLayer} from "./layer-browser.mjs";
 import {baumdaten} from "../board/dokument.mjs";
 import {pruefeEinstieg,pruefeMarkdown,pruefeBeschreibungstipps,pruefeTags,pruefeFilter,pruefeProfile,pruefeVerlauf} from "./metadaten.mjs";
 
@@ -2256,6 +2257,8 @@ async function baumprofile() {
 }
 
 try {
+    await starte("Layer");
+    await pruefeLayer({browser,seite,url,post,lesen,gespeichert,fokus,menueaktion,druckansicht});
     await oeffneZielbaumMitLagebild("Markdown");
     await pruefeEinstieg({seite,lesen});
     await pruefeMarkdown({seite,lesen,gespeichert,url});

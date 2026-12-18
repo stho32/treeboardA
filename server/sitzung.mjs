@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import {entwurfsdaten} from "../board/operationen.mjs";
 import {validiere} from "./datei.mjs";
 import {geloeschteTags,pruefeBestaetigung} from "../board/tags.mjs";
+import {geloeschteLayer} from "../board/layer.mjs";
 
 export function sitzung(datei) {
     const empfaenger = new Set();
@@ -11,9 +12,13 @@ export function sitzung(datei) {
     let abschluss;
     return {...datei,speichern:vollstaendigSpeichern,aendern,verbinde,neuLaden,abschliessen,quittiere};
 
-    function vollstaendigSpeichern({confirmTagRemovals=[],...board}) {
+    function vollstaendigSpeichern({confirmTagRemovals=[],confirmLayerRemovals=[],...board}) {
         const vorher = datei.lesen();
         if (board.revision!==vorher.revision) konflikt("Veraltete Revision.");
+        for (const {id,memberCount} of geloeschteLayer(vorher,board)) {
+            if (!confirmLayerRemovals.some(e=>e.id===id && e.memberCount===memberCount))
+                throw Error(`Der Layer von ${id} hat ${memberCount} ${memberCount===1?"direktes Mitglied":"direkte Mitglieder"}. Bitte zuerst auflösen oder die Anzahl bestätigen.`);
+        }
         for (const {id,name,usageCount} of geloeschteTags(vorher,board)) {
             const bestaetigt = confirmTagRemovals.find(tag=>tag.id===id);
             pruefeBestaetigung(name,usageCount,bestaetigt?.usageCount);
